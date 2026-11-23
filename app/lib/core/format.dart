@@ -21,7 +21,7 @@ String moneyDual(double som, double rate) {
 }
 
 String qty(double v) {
-  final s = v.toStringAsFixed(3);
+  final s = v.toStringAsFixed(4);
   return s.contains('.') ? s.replaceFirst(RegExp(r'\.?0+$'), '') : s;
 }
 

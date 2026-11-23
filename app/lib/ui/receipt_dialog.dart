@@ -242,7 +242,7 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
       final name = cleanName.length > nameMax
           ? '${cleanName.substring(0, nameMax - 2)}..'
           : cleanName.padRight(nameMax);
-      final qStr = it.quantity.toStringAsFixed(1).padLeft(qtyMax);
+      final qStr = qty(it.quantity).padLeft(qtyMax);
       final total = money(it.lineTotal);
       if (is80) {
         final totalStr = total.padLeft(cols - nameMax - qtyMax - 2);
@@ -388,12 +388,12 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
     final itemsHtml = StringBuffer();
     for (final item in sale.items) {
       final name = _cleanAscii(item.productName);
-      final qty = item.quantity.toStringAsFixed(1);
+      final qtyStr = qty(item.quantity);
       final total = _cleanAscii(money(item.lineTotal));
       itemsHtml.writeln('''
         <tr>
           <td style="text-align: left; padding: 2px 0; color: #000000; font-weight: 700;">$name</td>
-          <td style="text-align: center; padding: 2px 0; color: #000000; font-weight: 700;">$qty</td>
+          <td style="text-align: center; padding: 2px 0; color: #000000; font-weight: 700;">$qtyStr</td>
           <td style="text-align: right; padding: 2px 0; color: #000000; font-weight: 800;">$total</td>
         </tr>
       ''');
@@ -638,8 +638,8 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
 
     final double fontSizeBase = is58mm ? 6.5 : 8.0;
     final double fontSizeHeader = is58mm ? 8.5 : 11.0;
-    final double colQtyWidth = is58mm ? 24 : 28;
-    final double colSumWidth = is58mm ? 56 : 76;
+    final double colQtyWidth = is58mm ? 26 : 34;
+    final double colSumWidth = is58mm ? 54 : 72;
 
     doc.addPage(
       pw.Page(
@@ -814,7 +814,7 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
                           width: colQtyWidth,
                           alignment: pw.Alignment.topRight,
                           child: pw.Text(
-                            item.quantity.toStringAsFixed(1),
+                            qty(item.quantity),
                             style: pw.TextStyle(font: fontBold, fontSize: fontSizeBase),
                           ),
                         ),
@@ -1703,7 +1703,7 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
                                     Expanded(
                                       flex: 2,
                                       child: Text(
-                                        item.quantity.toStringAsFixed(1),
+                                        qty(item.quantity),
                                         textAlign: TextAlign.center,
                                         style: const TextStyle(
                                           fontFamily: 'Courier',

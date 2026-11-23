@@ -698,7 +698,7 @@ class _DebtCheckCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final paidPercent = (sale.total > 0 ? (sale.paid / sale.total) : 0.0).clamp(0.0, 1.0);
-    final itemsSummary = sale.items.map((i) => '${i.productName} (${i.quantity.toStringAsFixed(1)})').join(', ');
+    final itemsSummary = sale.items.map((i) => '${i.productName} (${qty(i.quantity)})').join(', ');
 
     return Container(
       decoration: BoxDecoration(

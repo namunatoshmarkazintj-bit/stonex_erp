@@ -1019,7 +1019,7 @@ class _OrderCard extends StatelessWidget {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '${order.items[i].quantity.toStringAsFixed(1)} × ${money(order.items[i].unitPrice)}',
+                              '${qty(order.items[i].quantity)} × ${money(order.items[i].unitPrice)}',
                               style: TextStyle(fontSize: 11.5, color: context.subtextColor),
                             ),
                           ],
@@ -1447,7 +1447,7 @@ class _OrderFulfillDialogState extends State<OrderFulfillDialog> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        ord.items.map((i) => '${i.productName} (${i.quantity.toStringAsFixed(1)})').join(', '),
+                        ord.items.map((i) => '${i.productName} (${qty(i.quantity)})').join(', '),
                         style: TextStyle(fontSize: 11.5, color: context.subtextColor),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
