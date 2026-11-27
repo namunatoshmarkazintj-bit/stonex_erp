@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException
+import time
+from collections import defaultdict
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -11,10 +13,39 @@ from ..security import create_token, verify_password
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
+# Brute-force himoyasi: 10 daqiqada 8 ta noto'g'ri urinishdan keyin 5 daqiqa bloklash
+_FAILED_ATTEMPTS: dict[str, list[float]] = defaultdict(list)
+_BLOCKED_UNTIL: dict[str, float] = {}
+
+
+def _check_rate_limit(key: str) -> None:
+    now = time.time()
+    until = _BLOCKED_UNTIL.get(key, 0.0)
+    if until > now:
+        wait_sec = int(until - now) + 1
+        raise HTTPException(
+            429,
+            f"Juda ko‘p noto‘g‘ri urinish! Xavfsizlik uchun {wait_sec} soniya kutib qayta urinib ko‘ring.",
+        )
+    attempts = [t for t in _FAILED_ATTEMPTS[key] if now - t < 600]
+    _FAILED_ATTEMPTS[key] = attempts
+
+
+def _record_failure(key: str) -> None:
+    now = time.time()
+    attempts = [t for t in _FAILED_ATTEMPTS[key] if now - t < 600]
+    attempts.append(now)
+    _FAILED_ATTEMPTS[key] = attempts
+    if len(attempts) >= 8:
+        _BLOCKED_UNTIL[key] = now + 300
+        _FAILED_ATTEMPTS[key] = []
+
 
 @router.post("/login", response_model=LoginOut)
-def login(data: LoginIn, db: Session = Depends(get_db)):
-    import traceback
+def login(data: LoginIn, request: Request, db: Session = Depends(get_db)):
+    client_ip = request.client.host if request.client else "unknown"
+    rate_key = f"{client_ip}:{data.username.strip().lower()}"
+    _check_rate_limit(rate_key)
     try:
         user = db.scalar(select(User).where(User.username == data.username.strip()))
         if (
@@ -24,16 +55,20 @@ def login(data: LoginIn, db: Session = Depends(get_db)):
             or getattr(user, 'is_archived', False)
             or not verify_password(data.password, user.password_hash)
         ):
+            _record_failure(rate_key)
             raise HTTPException(401, "Login yoki parol noto'g'ri (yoki xodim arxivlangan/faol emas)")
         # Ekranda rol tanlash mosligi tekshiriladi
         if data.role and data.role != user.role:
+            _record_failure(rate_key)
             raise HTTPException(403, "Bu akkaunt tanlangan rol uchun emas")
+        _FAILED_ATTEMPTS.pop(rate_key, None)
+        _BLOCKED_UNTIL.pop(rate_key, None)
         token = create_token(str(user.id), settings.secret_key, settings.token_minutes)
         return LoginOut(access_token=token, user=UserOut.model_validate(user))
     except HTTPException:
         raise
-    except Exception as e:
-        raise HTTPException(500, f"LOGIN_ERROR: {e}\n{traceback.format_exc()}")
+    except Exception:
+        raise HTTPException(500, "Kirish jarayonida ichki xatolik yuz berdi")
 
 
 @router.get("/me", response_model=UserOut)

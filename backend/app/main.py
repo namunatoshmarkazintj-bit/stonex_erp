@@ -70,10 +70,26 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="NTM ERP API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(
+    title="NTM ERP API",
+    version="0.1.0",
+    lifespan=lifespan,
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
+)
 app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins,
                    allow_methods=["*"], allow_headers=["*"])
+
+
+@app.middleware("http")
+async def security_headers_middleware(request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
 
 app.mount("/uploads", StaticFiles(directory=str(uploads_dir)), name="uploads")
 

@@ -151,13 +151,21 @@ def update_customer(id: int, data: CustomerIn, db: Session = Depends(get_db), _:
 
 @router.post("/upload-image")
 def upload_customer_image(file: UploadFile = File(...), _: m.User = Depends(_sellers)):
+    data = file.file.read(5 * 1024 * 1024 + 1)
+    if len(data) > 5 * 1024 * 1024:
+        raise HTTPException(413, "Rasm hajmi 5 MB dan oshmasligi kerak")
+    is_jpg = data.startswith(b"\xff\xd8\xff")
+    is_png = data.startswith(b"\x89PNG\r\n\x1a\n")
+    is_webp = len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+    if not (is_jpg or is_png or is_webp):
+        raise HTTPException(400, "Faqat haqiqiy JPG, PNG yoki WEBP rasm fayllari ruxsat etiladi!")
     ext = Path(file.filename or "").suffix.lower()
     if ext not in [".jpg", ".jpeg", ".png", ".webp"]:
         ext = ".jpg"
     filename = f"cust_{uuid.uuid4().hex}{ext}"
     dest_path = UPLOAD_DIR / filename
     with dest_path.open("wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
+        buffer.write(data)
     return {"image_url": f"/uploads/customers/{filename}"}
 
 
