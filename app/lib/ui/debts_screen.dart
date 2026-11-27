@@ -7,6 +7,7 @@ import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/repositories.dart';
 import '../domain/models.dart';
+import '../state/auth_controller.dart';
 import 'common.dart';
 import 'receipt_dialog.dart';
 
@@ -348,46 +349,58 @@ class _DebtsScreenState extends State<DebtsScreen> {
               padding: const EdgeInsets.all(16),
               children: [
                 // KPI Kartochkalari
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final isNarrow = constraints.maxWidth < 640;
-                    final cardWidth = isNarrow ? (constraints.maxWidth - 12) / 2 : (constraints.maxWidth - 36) / 4;
-                    return Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      children: [
-                        _DebtsKpiCard(
-                          title: 'Jami Nasiyalar',
-                          value: money(totalDebt),
-                          icon: Icons.pending_actions_rounded,
-                          color: const Color(0xFFEF4444),
-                          width: cardWidth,
-                        ),
-                        _DebtsKpiCard(
-                          title: 'Qarzdor Mijozlar',
-                          value: '${uniqueCustomers.length} kishi',
-                          icon: Icons.people_outline_rounded,
-                          color: const Color(0xFFF59E0B),
-                          width: cardWidth,
-                        ),
-                        _DebtsKpiCard(
-                          title: 'Katta Qarzlar (>1M)',
-                          value: '${bigDebts.length} ta chek',
-                          icon: Icons.warning_amber_rounded,
-                          color: const Color(0xFFE11D48),
-                          width: cardWidth,
-                        ),
-                        _DebtsKpiCard(
-                          title: 'Nasiyali Cheklar',
-                          value: '${rawList.length} ta',
-                          icon: Icons.receipt_long_rounded,
-                          color: const Color(0xFF3B82F6),
-                          width: cardWidth,
-                        ),
-                      ],
-                    );
-                  },
-                ),
+                Builder(builder: (context) {
+                  Role? currentRole;
+                  try {
+                    currentRole = Provider.of<AuthController?>(context, listen: true)?.user?.role;
+                  } catch (_) {}
+                  final isCashier = currentRole == Role.kassir;
+
+                  return LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isNarrow = constraints.maxWidth < 640;
+                      final cardCount = isCashier ? 3 : 4;
+                      final cardWidth = isNarrow
+                          ? (constraints.maxWidth - 12) / 2
+                          : (constraints.maxWidth - (12 * (cardCount - 1))) / cardCount;
+                      return Wrap(
+                        spacing: 12,
+                        runSpacing: 12,
+                        children: [
+                          if (!isCashier)
+                            _DebtsKpiCard(
+                              title: 'Jami Nasiyalar',
+                              value: money(totalDebt),
+                              icon: Icons.pending_actions_rounded,
+                              color: const Color(0xFFEF4444),
+                              width: cardWidth,
+                            ),
+                          _DebtsKpiCard(
+                            title: 'Qarzdor Mijozlar',
+                            value: '${uniqueCustomers.length} kishi',
+                            icon: Icons.people_outline_rounded,
+                            color: const Color(0xFFF59E0B),
+                            width: cardWidth,
+                          ),
+                          _DebtsKpiCard(
+                            title: 'Katta Qarzlar (>1M)',
+                            value: '${bigDebts.length} ta chek',
+                            icon: Icons.warning_amber_rounded,
+                            color: const Color(0xFFE11D48),
+                            width: cardWidth,
+                          ),
+                          _DebtsKpiCard(
+                            title: 'Nasiyali Cheklar',
+                            value: '${rawList.length} ta',
+                            icon: Icons.receipt_long_rounded,
+                            color: const Color(0xFF3B82F6),
+                            width: cardWidth,
+                          ),
+                        ],
+                      );
+                    },
+                  );
+                }),
                 const SizedBox(height: 16),
 
                 // Qidiruv va Filtr paneli

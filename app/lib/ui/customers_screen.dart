@@ -280,6 +280,12 @@ class _CustomersScreenState extends State<CustomersScreen> {
                 }
 
                 // Statistika hisoblash
+                Role? currentRole;
+                try {
+                  currentRole = Provider.of<AuthController?>(context, listen: true)?.user?.role;
+                } catch (_) {}
+                final isCashier = currentRole == Role.kassir;
+
                 final totalDebtSum =
                     list.fold<double>(0, (sum, c) => sum + c.totalDebt);
                 final totalSpentSum =
@@ -306,26 +312,28 @@ class _CustomersScreenState extends State<CustomersScreen> {
                               color: context.inkColor,
                             ),
                           ),
-                          Container(
-                              width: 1, height: 28, color: context.borderColor),
-                          Expanded(
-                            child: _StatMini(
-                              label: 'Umumiy xarid',
-                              value: money(totalSpentSum),
-                              color: AppColors.green,
+                          if (!isCashier) ...[
+                            Container(
+                                width: 1, height: 28, color: context.borderColor),
+                            Expanded(
+                              child: _StatMini(
+                                label: 'Umumiy xarid',
+                                value: money(totalSpentSum),
+                                color: AppColors.green,
+                              ),
                             ),
-                          ),
-                          Container(
-                              width: 1, height: 28, color: context.borderColor),
-                          Expanded(
-                            child: _StatMini(
-                              label: 'Umumiy nasiya',
-                              value: money(totalDebtSum),
-                              color: totalDebtSum > 0
-                                  ? AppColors.danger
-                                  : AppColors.muted,
+                            Container(
+                                width: 1, height: 28, color: context.borderColor),
+                            Expanded(
+                              child: _StatMini(
+                                label: 'Umumiy nasiya',
+                                value: money(totalDebtSum),
+                                color: totalDebtSum > 0
+                                    ? AppColors.danger
+                                    : AppColors.muted,
+                              ),
                             ),
-                          ),
+                          ],
                         ],
                       ),
                     ),

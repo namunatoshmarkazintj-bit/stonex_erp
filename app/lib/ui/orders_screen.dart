@@ -6,6 +6,7 @@ import '../core/theme.dart';
 import '../data/local_image_store.dart';
 import '../data/repositories.dart';
 import '../domain/models.dart';
+import '../state/auth_controller.dart';
 import 'deliveries_screen.dart';
 import 'receipt_dialog.dart';
 
@@ -380,6 +381,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Role? currentRole;
+    try {
+      currentRole = Provider.of<AuthController?>(context, listen: true)?.user?.role;
+    } catch (_) {}
+    final isCashier = currentRole == Role.kassir;
+
     final filtered = _filteredOrders;
     final totalOrders = _orders.length;
     final activeOrders = _orders.where((o) => o.status == 'order').length;
@@ -399,7 +406,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
             LayoutBuilder(
               builder: (context, constraints) {
                 final isNarrow = constraints.maxWidth < 640;
-                final cardWidth = isNarrow ? (constraints.maxWidth - 12) / 2 : (constraints.maxWidth - 36) / 4;
+                final cardCount = isCashier ? 3 : 4;
+                final cardWidth = isNarrow
+                    ? (constraints.maxWidth - 12) / 2
+                    : (constraints.maxWidth - (12 * (cardCount - 1))) / cardCount;
                 return Wrap(
                   spacing: 12,
                   runSpacing: 12,
@@ -425,13 +435,14 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       color: const Color(0xFF10B981),
                       width: cardWidth,
                     ),
-                    _KpiCard(
-                      title: 'Avanslar Summasi',
-                      value: money(totalAdvances),
-                      icon: Icons.account_balance_wallet_rounded,
-                      color: AppColors.neonLimeDark,
-                      width: cardWidth,
-                    ),
+                    if (!isCashier)
+                      _KpiCard(
+                        title: 'Avanslar Summasi',
+                        value: money(totalAdvances),
+                        icon: Icons.account_balance_wallet_rounded,
+                        color: AppColors.neonLimeDark,
+                        width: cardWidth,
+                      ),
                   ],
                 );
               },

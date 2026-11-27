@@ -5,6 +5,7 @@ import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/repositories.dart';
 import '../domain/models.dart';
+import '../state/auth_controller.dart';
 import 'common.dart';
 import 'receipt_dialog.dart';
 import 'return_product_dialog.dart';
@@ -259,52 +260,64 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                 const SizedBox(height: 16),
 
                 // KPI Stat cards
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final isSmall = constraints.maxWidth < 440;
-                    final cardWidth = isSmall
-                        ? (constraints.maxWidth < 360 ? constraints.maxWidth : (constraints.maxWidth - 12) / 2)
-                        : (constraints.maxWidth < 800 ? (constraints.maxWidth - 24) / 3 : 210.0);
-                    return Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      children: [
-                        _kpiCard(
-                          context,
-                          title: 'Jami Savdo Summasi',
-                          value: money(totalSum),
-                          icon: Icons.payments_rounded,
-                          color: AppColors.neonLime,
-                          width: cardWidth,
-                        ),
-                        _kpiCard(
-                          context,
-                          title: 'Undirilgan Pul (Kassa)',
-                          value: money(totalPaid),
-                          icon: Icons.account_balance_wallet_rounded,
-                          color: const Color(0xFF10B981),
-                          width: cardWidth,
-                        ),
-                        _kpiCard(
-                          context,
-                          title: 'Nasiyalar (Qarzlar)',
-                          value: money(totalDebt),
-                          icon: Icons.pending_actions_rounded,
-                          color: totalDebt > 0 ? const Color(0xFFEF4444) : const Color(0xFF94A3B8),
-                          width: cardWidth,
-                        ),
-                        _kpiCard(
-                          context,
-                          title: 'Cheklar Soni',
-                          value: '${filtered.length} ta',
-                          icon: Icons.receipt_long_rounded,
-                          color: const Color(0xFF38BDF8),
-                          width: cardWidth,
-                        ),
-                      ],
-                    );
-                  },
-                ),
+                Builder(builder: (context) {
+                  Role? currentRole;
+                  try {
+                    currentRole = Provider.of<AuthController?>(context, listen: true)?.user?.role;
+                  } catch (_) {}
+                  final isCashier = currentRole == Role.kassir;
+                  // Kassirga summalar faqat kunlik ('Bugun') ko'rinadi, boshqa davrlarda faqat cheklar soni va ro'yxati chiqadi
+                  final showMoneyTotals = !isCashier || _dateFilter == 'Bugun';
+
+                  return LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isSmall = constraints.maxWidth < 440;
+                      final cardWidth = isSmall
+                          ? (constraints.maxWidth < 360 ? constraints.maxWidth : (constraints.maxWidth - 12) / 2)
+                          : (constraints.maxWidth < 800 ? (constraints.maxWidth - 24) / 3 : 210.0);
+                      return Wrap(
+                        spacing: 12,
+                        runSpacing: 12,
+                        children: [
+                          if (showMoneyTotals) ...[
+                            _kpiCard(
+                              context,
+                              title: isCashier ? 'Bugungi Savdo' : 'Jami Savdo Summasi',
+                              value: money(totalSum),
+                              icon: Icons.payments_rounded,
+                              color: AppColors.neonLime,
+                              width: cardWidth,
+                            ),
+                            _kpiCard(
+                              context,
+                              title: isCashier ? 'Bugungi Kassa' : 'Undirilgan Pul (Kassa)',
+                              value: money(totalPaid),
+                              icon: Icons.account_balance_wallet_rounded,
+                              color: const Color(0xFF10B981),
+                              width: cardWidth,
+                            ),
+                            _kpiCard(
+                              context,
+                              title: isCashier ? 'Bugungi Nasiya' : 'Nasiyalar (Qarzlar)',
+                              value: money(totalDebt),
+                              icon: Icons.pending_actions_rounded,
+                              color: totalDebt > 0 ? const Color(0xFFEF4444) : const Color(0xFF94A3B8),
+                              width: cardWidth,
+                            ),
+                          ],
+                          _kpiCard(
+                            context,
+                            title: 'Cheklar Soni',
+                            value: '${filtered.length} ta',
+                            icon: Icons.receipt_long_rounded,
+                            color: const Color(0xFF38BDF8),
+                            width: cardWidth,
+                          ),
+                        ],
+                      );
+                    },
+                  );
+                }),
                 const SizedBox(height: 18),
 
                 // Search & Filter controls

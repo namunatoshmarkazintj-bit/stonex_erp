@@ -292,7 +292,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: EdgeInsets.fromLTRB(isNarrow ? 14 : 28, 8, isNarrow ? 14 : 28, 80),
                   children: [
-                    // Yuqori 3 ta mini-statistika kartasi
+                    // Yuqori mini-statistika kartalari (Kassirga ombordagi umumiy qiymat ko'rinmaydi)
                     if (isDesktop)
                       Row(
                         children: [
@@ -306,17 +306,19 @@ class _ProductsScreenState extends State<ProductsScreen> {
                               isHeroCard: true,
                             ),
                           ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: _buildMiniStat(
-                              context: context,
-                              title: 'Ombordagi Tovarlar Qiymati',
-                              value: money(totalStockValue),
-                              icon: Icons.account_balance_wallet_outlined,
-                              accentColor: AppColors.green,
-                              isHeroCard: false,
+                          if (curUser?.role != Role.kassir) ...[
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: _buildMiniStat(
+                                context: context,
+                                title: 'Ombordagi Tovarlar Qiymati',
+                                value: money(totalStockValue),
+                                icon: Icons.account_balance_wallet_outlined,
+                                accentColor: AppColors.green,
+                                isHeroCard: false,
+                              ),
                             ),
-                          ),
+                          ],
                           const SizedBox(width: 14),
                           Expanded(
                             child: _buildMiniStat(
@@ -343,18 +345,20 @@ class _ProductsScreenState extends State<ProductsScreen> {
                       const SizedBox(height: 10),
                       Row(
                         children: [
-                          Expanded(
-                            child: _buildMiniStat(
-                              context: context,
-                              title: 'Umumiy Qiymat',
-                              value: money(totalStockValue),
-                              icon: Icons.account_balance_wallet_outlined,
-                              accentColor: AppColors.green,
-                              isHeroCard: false,
-                              isCompact: isNarrow,
+                          if (curUser?.role != Role.kassir) ...[
+                            Expanded(
+                              child: _buildMiniStat(
+                                context: context,
+                                title: 'Umumiy Qiymat',
+                                value: money(totalStockValue),
+                                icon: Icons.account_balance_wallet_outlined,
+                                accentColor: AppColors.green,
+                                isHeroCard: false,
+                                isCompact: isNarrow,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 10),
+                            const SizedBox(width: 10),
+                          ],
                           Expanded(
                             child: _buildMiniStat(
                               context: context,
