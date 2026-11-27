@@ -87,7 +87,10 @@ def debts(db: Session = Depends(get_db), _: m.User = Depends(_sellers)):
 
 
 @router.get("/inspect-recent-sales")
-def inspect_recent_sales(db: Session = Depends(get_db)):
+def inspect_recent_sales(
+    db: Session = Depends(get_db),
+    _: m.User = Depends(require_roles(roles.ADMIN, roles.MASTER)),
+):
     """Oxirgi savdolarni, ularning mahsulotlarini va ombor harakatlarini ko'rish."""
     from sqlalchemy import text
     try:
@@ -125,7 +128,8 @@ def inspect_recent_sales(db: Session = Depends(get_db)):
 @router.post("/revert-test-sales")
 def revert_test_sales(
     sale_ids: list[int] | None = None,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    _: m.User = Depends(require_roles(roles.MASTER)),
 ):
     """Sinov uchun sotilgan mahsulotlarni ombor qoldig'iga qaytarish va savdoni bekor qilish / tozalash."""
     from sqlalchemy import text
@@ -308,7 +312,10 @@ def clean_old_sales(
 
 
 @router.post("/restore-sale-49")
-def restore_sale_49(db: Session = Depends(get_db)):
+def restore_sale_49(
+    db: Session = Depends(get_db),
+    _: m.User = Depends(require_roles(roles.MASTER)),
+):
     """Sinov uchun bekor qilingan / qaytarilgan #49 chekni asl holatiga qaytarish."""
     from sqlalchemy import text
     try:

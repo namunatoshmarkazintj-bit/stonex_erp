@@ -96,6 +96,7 @@ def adjust(data: AdjustIn, db: Session = Depends(get_db), admin: m.User = Depend
 @router.post("/clean-old-movements")
 def clean_old_movements(
     db: Session = Depends(get_db),
+    _: m.User = Depends(require_roles(roles.MASTER)),
 ):
     """Bugungi kundan oldingi barcha eski ombor harakatlarini tozalash.
     Faqat bugun qo'shilgan va sotilganlar (id >= 181) qoladi.
