@@ -32,7 +32,7 @@ class ApiClient {
 
     http.Response res;
     try {
-      res = await http.Response.fromStream(await _client.send(req).timeout(const Duration(seconds: 15)));
+      res = await http.Response.fromStream(await _client.send(req).timeout(const Duration(seconds: 35)));
     } on Exception {
       throw ApiException('Serverga ulanib bo‘lmadi. Internet va server manzilini tekshiring.');
     }
@@ -106,7 +106,7 @@ class ApiClient {
 
     http.Response res;
     try {
-      res = await http.Response.fromStream(await _client.send(req).timeout(const Duration(seconds: 15)));
+      res = await http.Response.fromStream(await _client.send(req).timeout(const Duration(seconds: 35)));
     } on Exception {
       throw ApiException('Serverga ulanib bo‘lmadi. Internet va server manzilini tekshiring.');
     }

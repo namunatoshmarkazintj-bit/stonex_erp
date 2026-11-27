@@ -1026,6 +1026,17 @@ void main() {
 
     expect(find.textContaining('Sardor Qodirov'), findsNothing);
 
+    // Kunni tanlash kalendari tugmasi mavjudligini va bosganda kalendar ochilishini tekshirish
+    expect(find.text('Kunni tanlash...'), findsOneWidget);
+    await tester.tap(find.text('Kunni tanlash...'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Savdo kunini tanlang'), findsOneWidget);
+    await tester.tap(find.text('Bekor qilish'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Savdo kunini tanlang'), findsNothing);
+
   });
 
 
@@ -1176,6 +1187,22 @@ void main() {
 
     expect(find.textContaining('95'), findsWidgets);
 
+  });
+
+  test('applyCartDiscount correctly adjusts line totals to match discounted amount', () {
+    final productA = Product(id: 1, name: 'Granit', price: 100000, stock: 50, minStock: 5, unit: 'm2', category: 'Granit');
+    final productB = Product(id: 2, name: 'Marmar', price: 200000, stock: 50, minStock: 5, unit: 'm2', category: 'Marmar');
+    final lineA = CartLine(productA, quantity: 5); // 500,000
+    final lineB = CartLine(productB, quantity: 2); // 400,000
+    final lines = [lineA, lineB]; // Jami: 900,000
+
+    expect(lines.fold<double>(0, (sum, l) => sum + l.lineTotal), 900000);
+
+    // 100,000 chegirma qo'llanganda jami 800,000 bo'lishi kerak
+    applyCartDiscount(lines, 100000);
+    final newTotal = lines.fold<double>(0, (sum, l) => sum + l.lineTotal);
+    expect((newTotal - 800000).abs() < 0.05, isTrue);
+    expect(newTotal.round(), 800000);
   });
 
 
@@ -1657,5 +1684,30 @@ void main() {
     expect(find.text('Yopish'), findsOneWidget);
     await tester.tap(find.text('Yopish'));
     await tester.pumpAndSettle();
+  });
+
+  test('generateUniqueProductCode uses name, sort, numbers, max 10 chars, and never repeats used codes', () {
+    final used = <String>{};
+    for (int i = 0; i < 50; i++) {
+      final code = generateUniqueProductCode(
+        name: 'Miramir Tosh',
+        sort: 'sort 1',
+        usedCodes: used,
+      );
+      expect(code.length <= 10, isTrue);
+      expect(code.startsWith('MIRS1'), isTrue);
+      expect(RegExp(r'^MIRS1[0-9]{5}$').hasMatch(code), isTrue);
+      expect(used.contains(code), isFalse);
+      used.add(code);
+    }
+
+    final code15 = generateUniqueProductCode(
+      name: 'Kafel Oq',
+      sort: '1.5',
+      usedCodes: used,
+    );
+    expect(code15.length <= 10, isTrue);
+    expect(code15.startsWith('KAFS15'), isTrue);
+    expect(RegExp(r'^KAFS15[0-9]{4}$').hasMatch(code15), isTrue);
   });
 }

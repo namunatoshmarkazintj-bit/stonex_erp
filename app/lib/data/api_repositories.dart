@@ -141,7 +141,11 @@ class ApiProductRepository implements ProductRepository {
   @override
   Future<Product> create(Product p, {double initialStock = 0}) async {
     final res = await _api.post('/products', body: p.toJson(initialStock: initialStock));
-    final created = Product.fromJson(res as Map<String, dynamic>);
+    final raw = Map<String, dynamic>.from(res as Map);
+    final cached = OfflineCacheStore.loadProducts();
+    cached.add(raw);
+    OfflineCacheStore.saveProducts(cached);
+    final created = Product.fromJson(raw);
     if (p.imageUrl != null && p.imageUrl!.isNotEmpty) {
       LocalImageStore.saveImage(created.id, p.imageUrl, created.name);
       return created.copyWith(imageUrl: p.imageUrl);
@@ -156,7 +160,16 @@ class ApiProductRepository implements ProductRepository {
     }
     final body = p.toJson()..remove('initial_stock');
     final res = await _api.patch('/products/${p.id}', body: body);
-    final updated = Product.fromJson(res as Map<String, dynamic>);
+    final raw = Map<String, dynamic>.from(res as Map);
+    final cached = OfflineCacheStore.loadProducts();
+    final idx = cached.indexWhere((e) => e['id'] == p.id);
+    if (idx >= 0) {
+      cached[idx] = raw;
+    } else {
+      cached.add(raw);
+    }
+    OfflineCacheStore.saveProducts(cached);
+    final updated = Product.fromJson(raw);
     final local = LocalImageStore.getImage(p.id, p.name) ?? p.imageUrl;
     return (updated.imageUrl == null && local != null)
         ? updated.copyWith(imageUrl: local)

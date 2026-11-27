@@ -52,7 +52,7 @@ def _format_sql_value(val, dialect="postgresql"):
 @router.get("/sql")
 def export_sql_backup(
     db: Session = Depends(get_db),
-    # user: m.User = Depends(_admin_only),
+    user: m.User = Depends(_admin_only),
 ):
     """Barcha jadvallar va ma'lumotlarni to'liq SQL dump fayl sifatida yuklab olish."""
     try:
@@ -144,7 +144,7 @@ def export_sql_backup(
 @router.get("/excel")
 def export_excel_csv_backup(
     db: Session = Depends(get_db),
-    # user: m.User = Depends(_admin_only),
+    user: m.User = Depends(_admin_only),
 ):
     """Barcha ma'lumotlarni qulay CSV/Excel arxivi sifatida yuklab olish."""
     try:
@@ -193,7 +193,7 @@ def export_excel_csv_backup(
 async def restore_from_sql(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    # user: m.User = Depends(_admin_only),
+    user: m.User = Depends(_admin_only),
 ):
     """Yuklangan .sql fayl orqali butun bazani qayta tiklash (Disaster Recovery)."""
     try:
@@ -202,6 +202,8 @@ async def restore_from_sql(
 
         if not sql_text.strip():
             raise HTTPException(400, "Yuborilgan SQL fayl bo'sh!")
+
+        products_before = db.execute(text("SELECT COUNT(*) FROM products")).scalar() or 0
 
         # Foreign keys o'chirish
         bind = db.get_bind()
@@ -251,7 +253,11 @@ async def restore_from_sql(
                 db.execute(text(clean))
                 executed_count += 1
             except Exception as stmt_err:
-                print(f"Statement execution warning: {stmt_err} in: {clean[:80]}")
+                db.rollback()
+                raise HTTPException(
+                    500,
+                    f"SQL buyrug'ida xatolik (tiklash bekor qilindi, ma'lumotlar o'chirilmadi): {stmt_err} | Buyruq: {clean[:120]}",
+                )
 
         if dialect == "postgresql":
             try:
@@ -268,6 +274,14 @@ async def restore_from_sql(
                 db.execute(text("PRAGMA foreign_keys = ON;"))
             except Exception:
                 pass
+
+        products_after = db.execute(text("SELECT COUNT(*) FROM products")).scalar() or 0
+        if products_before > 0 and products_after == 0:
+            db.rollback()
+            raise HTTPException(
+                400,
+                "Tiklash bekor qilindi: zaxira fayli mahsulotlarni bo'shatib yuborishi mumkin edi. Mavjud mahsulotlar saqlab qolindi!",
+            )
 
         db.commit()
 

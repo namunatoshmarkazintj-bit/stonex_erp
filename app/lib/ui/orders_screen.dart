@@ -878,7 +878,45 @@ class _OrderCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  if (order.note != null && order.note!.isNotEmpty) ...[
+                  if (order.orderDeliveryDate != null) ...[
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        const Icon(Icons.event_available_rounded, size: 15, color: Color(0xFF2563EB)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '${order.orderDeliveryType == 'Yetkazib berish' ? 'Chiqarish' : 'Olib ketish'} sanasi: ${formatDate(order.orderDeliveryDate!)}',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF2563EB),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (order.debtDueDate != null && order.debt > 0.005) ...[
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        const Icon(Icons.schedule_rounded, size: 15, color: Color(0xFFD97706)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Nasiya muddati: ${formatDate(order.debtDueDate!)}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFFD97706),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (order.cleanNote != null && order.cleanNote!.isNotEmpty) ...[
                     const SizedBox(height: 6),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -887,7 +925,7 @@ class _OrderCard extends StatelessWidget {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Izoh: ${order.note}',
+                            'Izoh: ${order.cleanNote}',
                             style: TextStyle(
                               fontSize: 12,
                               color: context.inkColor,

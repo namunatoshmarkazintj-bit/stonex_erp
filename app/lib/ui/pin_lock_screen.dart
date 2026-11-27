@@ -311,8 +311,11 @@ class _PinLockScreenState extends State<PinLockScreen> with SingleTickerProvider
                   const SizedBox(height: 16),
 
                   // Unutdim va Chiqish
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
                       TextButton.icon(
                         style: TextButton.styleFrom(foregroundColor: const Color(0xFF94A3B8)),

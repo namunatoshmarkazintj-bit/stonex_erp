@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,6 +18,8 @@ import '../core/theme.dart';
 import '../core/units.dart';
 import '../data/api_client.dart';
 import '../data/local_image_store.dart';
+import '../data/local_storage_service.dart';
+import '../data/offline_cache_store.dart';
 import '../data/repositories.dart';
 import '../domain/models.dart';
 import '../state/auth_controller.dart';
@@ -26,6 +29,64 @@ import 'common.dart';
 import 'deleted_products_screen.dart';
 import 'qr_scanner_screen.dart';
 import 'receipt_html_printer.dart';
+
+String generateUniqueProductCode({
+  required String name,
+  required String sort,
+  required Set<String> usedCodes,
+}) {
+  final normalizedUsed = usedCodes.map((e) => e.trim().toUpperCase()).toSet();
+
+  final nameRaw = name
+      .trim()
+      .toUpperCase()
+      .replaceAll('O‘', 'O')
+      .replaceAll('G‘', 'G')
+      .replaceAll(RegExp(r'[^A-Z0-9]'), '');
+  final namePart = nameRaw.isNotEmpty
+      ? nameRaw.substring(0, min(3, nameRaw.length))
+      : 'PRD';
+
+  final sortCleaned = sort
+      .trim()
+      .toUpperCase()
+      .replaceAll(RegExp(r'\bSORT\b', caseSensitive: false), '')
+      .replaceAll(RegExp(r'[^A-Z0-9]'), '');
+  String sortPart = '';
+  if (sortCleaned.isNotEmpty) {
+    final shortSort = sortCleaned.substring(0, min(2, sortCleaned.length));
+    sortPart = RegExp(r'^[0-9]').hasMatch(shortSort) ? 'S$shortSort' : shortSort;
+    if (sortPart.length > 3) sortPart = sortPart.substring(0, 3);
+  }
+
+  final prefix = '$namePart$sortPart';
+  final maxNumLen = (10 - prefix.length).clamp(2, 6);
+  final rng = Random();
+
+  for (int attempt = 0; attempt < 500; attempt++) {
+    final maxVal = pow(10, maxNumLen).toInt();
+    final minVal = pow(10, maxNumLen - 1).toInt();
+    final numVal = minVal + rng.nextInt(maxVal - minVal);
+    final candidate = '$prefix$numVal';
+    if (candidate.length <= 10 && !normalizedUsed.contains(candidate)) {
+      return candidate;
+    }
+  }
+
+  // Fallback ketma-ketlik agar tasodifiy urinishlar to'qnashsa
+  for (int i = 1; i < 999999; i++) {
+    final numStr = i.toString().padLeft(maxNumLen, '0');
+    final trimmedNum = numStr.length > maxNumLen
+        ? numStr.substring(numStr.length - maxNumLen)
+        : numStr;
+    final candidate = '$prefix$trimmedNum';
+    if (candidate.length <= 10 && !normalizedUsed.contains(candidate)) {
+      return candidate;
+    }
+  }
+  return '${prefix.substring(0, min(4, prefix.length))}${DateTime.now().millisecondsSinceEpoch % 1000000}'
+      .substring(0, 10);
+}
 
 class ProductsScreen extends StatefulWidget {
   const ProductsScreen({super.key});
@@ -65,6 +126,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
     if (context.read<AuthController>().user?.role == Role.boshliq) return;
     final saved = await showDialog<bool>(
       context: context,
+      barrierDismissible: false,
       builder: (_) => ProductDialog(repo: _repo, product: p),
     );
     if (saved == true && mounted) {
@@ -163,14 +225,14 @@ class _ProductsScreenState extends State<ProductsScreen> {
           var allProducts = (snap.data ?? []).where((p) => !p.isService).toList();
           var displayList = List<Product>.from(allProducts);
 
-          // Dinamik kategoriyalar
+          // Standart va dinamik kategoriyalar (Marmar, Granit, Kafel va barcha standartlar doim ko'rinadi)
           final presentCategories = allProducts
               .map((p) => p.effectiveCategory.trim())
               .where((c) => c.isNotEmpty)
               .toSet();
           final orderedCategories = <String>[];
           for (final cat in standardProductCategories) {
-            if (presentCategories.contains(cat)) {
+            if (!orderedCategories.contains(cat)) {
               orderedCategories.add(cat);
             }
           }
@@ -1740,17 +1802,67 @@ class _ProductDialogState extends State<ProductDialog> {
     }
   }
 
-  void _autoGenerateBarcode() {
-    final cleanName = _name.text
-        .trim()
-        .toUpperCase()
-        .replaceAll(RegExp(r'[^A-Z0-9]'), '-')
-        .replaceAll(RegExp(r'-+'), '-');
-    final suffix = (DateTime.now().millisecondsSinceEpoch % 900) + 100;
-    final code = cleanName.isNotEmpty ? 'STX-$cleanName' : 'STX-PROD-$suffix';
-    setState(() {
-      _sku.text = code;
-    });
+  Future<void> _autoGenerateBarcode() async {
+    final used = <String>{};
+
+    // 1. Keshdagi mahsulot kodlari
+    for (final raw in OfflineCacheStore.loadProducts()) {
+      final sku = (raw['sku'] ?? '').toString().trim();
+      final qr = (raw['qr_code'] ?? '').toString().trim();
+      if (sku.isNotEmpty) used.add(sku.toUpperCase());
+      if (qr.isNotEmpty) used.add(qr.toUpperCase());
+    }
+
+    // 2. Avval generatsiya qilingan barcha kodlar tarixi (1 marta ishlatilgan kod qayta berilmaydi)
+    try {
+      final histJson = LocalStorageService.getString('generated_product_codes');
+      if (histJson != null && histJson.isNotEmpty) {
+        final decoded = jsonDecode(histJson);
+        if (decoded is List) {
+          for (final item in decoded) {
+            final c = item.toString().trim();
+            if (c.isNotEmpty) used.add(c.toUpperCase());
+          }
+        }
+      }
+    } catch (_) {}
+
+    // 3. Serverdagi faol va arxivdagi mahsulot kodlari
+    try {
+      final active = await widget.repo.list();
+      for (final p in active) {
+        if (p.sku.trim().isNotEmpty) used.add(p.sku.trim().toUpperCase());
+        if (p.qrCode.trim().isNotEmpty) used.add(p.qrCode.trim().toUpperCase());
+      }
+    } catch (_) {}
+    try {
+      final deleted = await widget.repo.listDeleted();
+      for (final p in deleted) {
+        if (p.sku.trim().isNotEmpty) used.add(p.sku.trim().toUpperCase());
+        if (p.qrCode.trim().isNotEmpty) used.add(p.qrCode.trim().toUpperCase());
+      }
+    } catch (_) {}
+
+    final code = generateUniqueProductCode(
+      name: _name.text,
+      sort: _sort.text,
+      usedCodes: used,
+    );
+
+    // Yangi generatsiya qilingan kodni doimiy tarixga yozib qo'yish
+    try {
+      used.add(code.toUpperCase());
+      await LocalStorageService.setString(
+        'generated_product_codes',
+        jsonEncode(used.toList()),
+      );
+    } catch (_) {}
+
+    if (mounted) {
+      setState(() {
+        _sku.text = code;
+      });
+    }
   }
 
   Future<void> _scanBarcodeWithCamera() async {
@@ -2367,7 +2479,19 @@ class _ProductDialogState extends State<ProductDialog> {
                       ),
                     ),
                 ],
-                onChanged: (v) => setState(() => _category = v),
+                onChanged: (v) {
+                  setState(() {
+                    _category = v;
+                    if (widget.product == null && v != null) {
+                      final lower = v.toLowerCase();
+                      if (lower.contains('marmar') ||
+                          lower.contains('granit') ||
+                          lower.contains('kafel')) {
+                        _unit = 'm2';
+                      }
+                    }
+                  });
+                },
               ),
               const SizedBox(height: 12),
               TextField(

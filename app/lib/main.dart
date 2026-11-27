@@ -66,10 +66,13 @@ class StonexApp extends StatelessWidget {
           final isDark = themeCtrl.isDark;
           final overlayStyle = SystemUiOverlayStyle(
             statusBarColor: Colors.transparent,
-            statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+            statusBarIconBrightness:
+                isDark ? Brightness.light : Brightness.dark,
             statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
-            systemNavigationBarColor: isDark ? const Color(0xFF0D1015) : Colors.white,
-            systemNavigationBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+            systemNavigationBarColor:
+                isDark ? const Color(0xFF0D1015) : Colors.white,
+            systemNavigationBarIconBrightness:
+                isDark ? Brightness.light : Brightness.dark,
             systemNavigationBarDividerColor: Colors.transparent,
           );
           SystemChrome.setSystemUIOverlayStyle(overlayStyle);
@@ -79,16 +82,18 @@ class StonexApp extends StatelessWidget {
             child: MaterialApp(
               title: 'NTJ — Namuna Tosh Jilo',
               debugShowCheckedModeBanner: false,
+              navigatorKey: rootNavigatorKey,
               theme: buildTheme(Brightness.light),
               darkTheme: buildTheme(Brightness.dark),
               themeMode: themeCtrl.mode,
-              home: Consumer2<AuthController, AppLockController>(
-                builder: (ctx, auth, appLock, _) {
+              home: Consumer<AuthController>(
+                builder: (ctx, auth, _) {
                   if (auth.loading && auth.user == null) {
                     return const Scaffold(
                       backgroundColor: AppColors.panel,
                       body: Center(
-                        child: CircularProgressIndicator(color: AppColors.neonLime),
+                        child: CircularProgressIndicator(
+                            color: AppColors.neonLime),
                       ),
                     );
                   }
@@ -96,19 +101,47 @@ class StonexApp extends StatelessWidget {
                     return const LoginScreen();
                   }
 
-                  if (appLock.currentUser?.id != auth.user?.id) {
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      appLock.syncUser(auth.user);
-                    });
-                  }
-
-                  if (appLock.isLocked) {
-                    return PinLockScreen(user: auth.user!);
-                  }
-
                   return HomeShell(user: auth.user!);
                 },
               ),
+              builder: (context, child) {
+                return Consumer2<AuthController, AppLockController>(
+                  builder: (ctx, auth, appLock, _) {
+                    if (auth.user != null &&
+                        appLock.currentUser?.id != auth.user?.id) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        appLock.syncUser(auth.user);
+                      });
+                    }
+
+                    final isLocked = auth.user != null && appLock.isLocked;
+
+                    return Stack(
+                      children: [
+                        if (child != null)
+                          AbsorbPointer(
+                            absorbing: isLocked,
+                            child: FocusScope(
+                              canRequestFocus: !isLocked,
+                              child: child,
+                            ),
+                          ),
+                        if (isLocked)
+                          Positioned.fill(
+                            child: HeroControllerScope.none(
+                              child: Navigator(
+                                onGenerateRoute: (_) => MaterialPageRoute(
+                                  builder: (_) =>
+                                      PinLockScreen(user: auth.user!),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                );
+              },
             ),
           );
         },

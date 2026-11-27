@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../data/repositories.dart';
+import '../data/work_state_store.dart';
 import '../domain/models.dart';
 
 class AuthController extends ChangeNotifier {
@@ -35,6 +36,9 @@ class AuthController extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    if (user != null) {
+      WorkStateStore.clearAll(user!.id);
+    }
     await _repo.logout();
     user = null;
     notifyListeners();

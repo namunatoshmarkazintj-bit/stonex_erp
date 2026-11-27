@@ -273,6 +273,14 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
         sb.writeln('Nasiya muddati : ${formatDate(sale.debtDueDate!)}');
       }
     }
+    if (sale.orderDeliveryDate != null) {
+      final typeLbl = sale.orderDeliveryType ?? 'Olib ketish';
+      sb.writeln('Olib ketish    : ${formatDate(sale.orderDeliveryDate!)} ($typeLbl)');
+    }
+    if (sale.orderDeliveryDate != null) {
+      sb.writeln(
+          '${sale.orderDeliveryType == 'Yetkazib berish' ? 'Chiqarish sanasi' : 'Olib ketish'} : ${formatDate(sale.orderDeliveryDate!)}');
+    }
     sb.writeln(dividerSgl);
     sb.writeln(
         'Qaytarish muddati: ${sale.returnDays} kun (${formatDate(sale.returnDeadline)} gacha)');
@@ -427,6 +435,18 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
         </div>
         $dueStr
       ''';
+    }
+    if (sale.orderDeliveryDate != null) {
+      final typeLbl = _cleanAscii(sale.orderDeliveryType ?? 'Olib ketish');
+      debtHtml += '''
+        <div style="font-size: ${is58mm ? '9.5px' : '11px'}; color: #000000; font-weight: bold; margin-top: 2px;">Olib ketish sanasi: ${formatDate(sale.orderDeliveryDate!)} ($typeLbl)</div>
+      ''';
+    }
+    if (sale.orderDeliveryDate != null) {
+      final delLabel = sale.orderDeliveryType == 'Yetkazib berish'
+          ? 'Chiqarish sanasi:'
+          : 'Olib ketish sanasi:';
+      debtHtml += '<div style="font-size: ${is58mm ? '9.5px' : '11px'}; color: #000000; font-weight: bold; margin-top: 2px;">$delLabel ${formatDate(sale.orderDeliveryDate!)}</div>';
     }
 
     final String paymentLabel;
@@ -915,6 +935,46 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
                       ],
                     ),
                   ],
+                  if (sale.orderDeliveryDate != null) ...[
+                    pw.SizedBox(height: 1),
+                    pw.Row(
+                      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                      children: [
+                        pw.Text('Olib ketish sanasi:',
+                            style: pw.TextStyle(
+                                font: fontBold,
+                                fontSize: is58mm ? 6.5 : 7.5,
+                                color: PdfColors.black)),
+                        pw.Text(
+                            '${formatDate(sale.orderDeliveryDate!)} (${_cleanAscii(sale.orderDeliveryType ?? 'Olib ketish')})',
+                            style: pw.TextStyle(
+                                font: fontBold,
+                                fontSize: is58mm ? 6.5 : 7.5,
+                                color: PdfColors.black)),
+                      ],
+                    ),
+                  ],
+                ],
+                if (sale.orderDeliveryDate != null) ...[
+                  pw.SizedBox(height: 1),
+                  pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    children: [
+                      pw.Text(
+                          sale.orderDeliveryType == 'Yetkazib berish'
+                              ? 'Chiqarish sanasi:'
+                              : 'Olib ketish sanasi:',
+                          style: pw.TextStyle(
+                              font: fontBold,
+                              fontSize: is58mm ? 6.5 : 7.5,
+                              color: PdfColors.black)),
+                      pw.Text(formatDate(sale.orderDeliveryDate!),
+                          style: pw.TextStyle(
+                              font: fontBold,
+                              fontSize: is58mm ? 6.5 : 7.5,
+                              color: PdfColors.black)),
+                    ],
+                  ),
                 ],
                 pw.SizedBox(height: 5),
 
@@ -1799,6 +1859,28 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
                                   valueColor: Colors.black,
                                 ),
                               ],
+                              if (sale.orderDeliveryDate != null) ...[
+                                const SizedBox(height: 3),
+                                _receiptRow(
+                                  'Olib ketish sanasi:',
+                                  '${formatDate(sale.orderDeliveryDate!)} (${sale.orderDeliveryType ?? 'Olib ketish'})',
+                                  isBold: true,
+                                  fontSize: 12,
+                                  valueColor: Colors.black,
+                                ),
+                              ],
+                            ],
+                            if (sale.orderDeliveryDate != null) ...[
+                              const SizedBox(height: 4),
+                              _receiptRow(
+                                sale.orderDeliveryType == 'Yetkazib berish'
+                                    ? 'Chiqarish sanasi:'
+                                    : 'Olib ketish sanasi:',
+                                formatDate(sale.orderDeliveryDate!),
+                                isBold: true,
+                                fontSize: 12,
+                                valueColor: const Color(0xFF2563EB),
+                              ),
                             ],
 
                             const SizedBox(height: 12),

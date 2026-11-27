@@ -808,6 +808,7 @@ class Product {
   int get hashCode => id.hashCode;
 
   Map<String, dynamic> toJson({double initialStock = 0}) => {
+        'id': id,
         'name': name,
         'category': category,
         'sku': sku.isEmpty ? null : sku,
@@ -928,6 +929,40 @@ class CartLine {
         cutSpec: cutSpec,
         unitPriceOverride: unitPriceOverride,
       );
+
+  Map<String, dynamic> toJson() => {
+        'product': product.toJson(),
+        'quantity': quantity,
+        'inDona': inDona,
+        'inPachka': inPachka,
+        'sort': sort,
+        'color': color,
+        'cutLength': cutLength,
+        'cutWidth': cutWidth,
+        'cutThickness': cutThickness,
+        'cutPieces': cutPieces,
+        'cutSpec': cutSpec,
+        'unitPriceOverride': unitPriceOverride,
+      };
+
+  factory CartLine.fromJson(Map<String, dynamic> j) {
+    final prodMap = j['product'] as Map<String, dynamic>;
+    final prod = Product.fromJson(prodMap);
+    return CartLine(
+      prod,
+      quantity: (j['quantity'] as num?)?.toDouble() ?? 1.0,
+      inDona: j['inDona'] == true,
+      inPachka: j['inPachka'] == true,
+      sort: j['sort']?.toString(),
+      color: j['color']?.toString(),
+      cutLength: (j['cutLength'] as num?)?.toDouble(),
+      cutWidth: (j['cutWidth'] as num?)?.toDouble(),
+      cutThickness: (j['cutThickness'] as num?)?.toDouble(),
+      cutPieces: (j['cutPieces'] as num?)?.toInt(),
+      cutSpec: j['cutSpec']?.toString(),
+      unitPriceOverride: (j['unitPriceOverride'] as num?)?.toDouble(),
+    );
+  }
 }
 
 class HeldCart {
@@ -945,6 +980,25 @@ class HeldCart {
 
   double get total => lines.fold(0, (a, l) => a + l.lineTotal);
   int get count => lines.length;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'label': label,
+        'createdAt': createdAt.toIso8601String(),
+        'lines': lines.map((l) => l.toJson()).toList(),
+      };
+
+  factory HeldCart.fromJson(Map<String, dynamic> j) {
+    return HeldCart(
+      id: (j['id'] ?? '').toString(),
+      label: (j['label'] ?? '').toString(),
+      createdAt: DateTime.tryParse(j['createdAt']?.toString() ?? '') ?? DateTime.now(),
+      lines: (j['lines'] as List<dynamic>?)
+              ?.map((item) => CartLine.fromJson(item as Map<String, dynamic>))
+              .toList() ??
+          [],
+    );
+  }
 }
 
 class SaleItemRecord {
@@ -1156,6 +1210,39 @@ class SaleResult {
     return null;
   }
 
+  DateTime? get orderDeliveryDate {
+    if (note != null && note!.isNotEmpty) {
+      final m = RegExp(r'\[Topshirish sanasi:\s*(\d{2}\.\d{2}\.\d{4})\]',
+              caseSensitive: false)
+          .firstMatch(note!);
+      if (m != null) {
+        final parts = m.group(1)!.split('.');
+        if (parts.length == 3) {
+          final d = int.tryParse(parts[0]);
+          final mth = int.tryParse(parts[1]);
+          final y = int.tryParse(parts[2]);
+          if (d != null && mth != null && y != null) {
+            return DateTime(y, mth, d);
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  String? get orderDeliveryType {
+    if (note != null && note!.isNotEmpty) {
+      final m = RegExp(r'\[Topshirish turi:\s*([^\]]+)\]', caseSensitive: false)
+          .firstMatch(note!);
+      if (m != null) {
+        return m.group(1)!.trim();
+      }
+    }
+    if (deliveryType == 'delivery') return 'Yetkazib berish';
+    if (deliveryType == 'pickup') return 'Olib ketish';
+    return null;
+  }
+
   String? get cleanNote {
     if (note == null) return null;
     var cleaned = note!
@@ -1165,6 +1252,15 @@ class SaleResult {
             RegExp(r'\[Nasiya muddati:\s*\d{2}\.\d{2}\.\d{4}\]\s*',
                 caseSensitive: false),
             '')
+        .replaceAll(
+            RegExp(r'\[Topshirish sanasi:\s*\d{2}\.\d{2}\.\d{4}\]\s*',
+                caseSensitive: false),
+            '')
+        .replaceAll(
+            RegExp(r'\[Topshirish turi:\s*[^\]]+\]\s*', caseSensitive: false),
+            '')
+        .replaceAll(
+            RegExp(r'\[Chegirma:\s*[^\]]+\]\s*', caseSensitive: false), '')
         .replaceAll(RegExp(r'\[Hisob:\s*[^\]]+\]\s*', caseSensitive: false), '')
         .trim();
     return cleaned.isEmpty ? null : cleaned;

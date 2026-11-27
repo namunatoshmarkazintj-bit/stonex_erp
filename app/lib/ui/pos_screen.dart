@@ -33,11 +33,14 @@ double _roundClean(double val) {
 BoxDecoration _cardBox({Color? color, double radius = 22}) => BoxDecoration(
       color: color,
       borderRadius: BorderRadius.circular(radius),
-      boxShadow: const [BoxShadow(color: Color(0x0F000000), blurRadius: 12, offset: Offset(0, 4))],
+      boxShadow: const [
+        BoxShadow(
+            color: Color(0x0F000000), blurRadius: 12, offset: Offset(0, 4))
+      ],
     );
 
-ShapeBorder get _dialogShape => RoundedRectangleBorder(borderRadius: BorderRadius.circular(24));
-
+ShapeBorder get _dialogShape =>
+    RoundedRectangleBorder(borderRadius: BorderRadius.circular(24));
 
 bool _isCategoryMatch(Product p, String selectedCategory) {
   if (p.isService) return false;
@@ -58,10 +61,21 @@ bool _isCategoryMatch(Product p, String selectedCategory) {
   if (p.category != null && p.category!.trim().isNotEmpty) {
     final cat = norm(p.category!);
     if (cat == sel) return true;
-    if (sel == 'kerama granit' && (cat.contains('keramo') || cat.contains('kerama') || cat.contains('plitka'))) return true;
-    if (sel == 'granit' && cat.contains('granit') && !cat.contains('kerama') && !cat.contains('keramo')) return true;
-    if (sel.startsWith("qo'shimcha") && (cat.contains("qo'shimcha") || cat.contains('material') || cat.contains('aksessuar') || cat.contains('kley'))) return true;
-    if (sel == 'kafel' && (cat.contains('kafel') || cat.contains('plita'))) return true;
+    if (sel == 'kerama granit' &&
+        (cat.contains('keramo') ||
+            cat.contains('kerama') ||
+            cat.contains('plitka'))) return true;
+    if (sel == 'granit' &&
+        cat.contains('granit') &&
+        !cat.contains('kerama') &&
+        !cat.contains('keramo')) return true;
+    if (sel.startsWith("qo'shimcha") &&
+        (cat.contains("qo'shimcha") ||
+            cat.contains('material') ||
+            cat.contains('aksessuar') ||
+            cat.contains('kley'))) return true;
+    if (sel == 'kafel' && (cat.contains('kafel') || cat.contains('plita')))
+      return true;
     if (sel == 'marmar' && cat.contains('marmar')) return true;
     if (sel == 'xomashyo' && cat.contains('xomashyo')) return true;
     if (sel.startsWith('tayyor') && cat.contains('tayyor')) return true;
@@ -71,14 +85,35 @@ bool _isCategoryMatch(Product p, String selectedCategory) {
   final n = norm(p.name);
   if (n.contains(sel)) return true;
 
-  if (sel == 'kerama granit' && (n.contains('keramogranit') || n.contains('keramo') || n.contains('kerama'))) return true;
-  if (sel == 'granit' && (n.contains('angola') || n.contains('tan brown') || n.contains('black crystal') || n.contains('granit'))) {
+  if (sel == 'kerama granit' &&
+      (n.contains('keramogranit') ||
+          n.contains('keramo') ||
+          n.contains('kerama'))) return true;
+  if (sel == 'granit' &&
+      (n.contains('angola') ||
+          n.contains('tan brown') ||
+          n.contains('black crystal') ||
+          n.contains('granit'))) {
     if (p.category == null || !norm(p.category!).contains('keram')) return true;
   }
-  if (sel == 'marmar' && (n.contains('miramir') || n.contains('marmar') || n.contains('travertin'))) return true;
-  if (sel == 'kafel' && (n.contains('kafel') || n.contains('plita'))) return true;
-  if (sel.startsWith("qo'shimcha") && (n.contains('kley') || n.contains('akfix') || n.contains('disk') || n.contains('cherepashka') || n.contains("chizg'ich") || n.contains('qalamtarosh') || n.contains('qalamqosh') || n.contains('rizak'))) return true;
-  if (sel == 'xomashyo' && (n.contains('sim') || n.contains('blok') || n.contains('xomashyo'))) return true;
+  if (sel == 'marmar' &&
+      (n.contains('miramir') ||
+          n.contains('marmar') ||
+          n.contains('travertin'))) return true;
+  if (sel == 'kafel' && (n.contains('kafel') || n.contains('plita')))
+    return true;
+  if (sel.startsWith("qo'shimcha") &&
+      (n.contains('kley') ||
+          n.contains('akfix') ||
+          n.contains('disk') ||
+          n.contains('cherepashka') ||
+          n.contains("chizg'ich") ||
+          n.contains('qalamtarosh') ||
+          n.contains('qalamqosh') ||
+          n.contains('rizak'))) return true;
+  if (sel == 'xomashyo' &&
+      (n.contains('sim') || n.contains('blok') || n.contains('xomashyo')))
+    return true;
 
   return false;
 }
@@ -232,7 +267,10 @@ class _PosScreenState extends State<PosScreen> {
         final saleId = extractSaleId(code);
         if (saleId != null) {
           try {
-            final sales = await context.read<AppRepositories>().sales.listSales(limit: 500);
+            final sales = await context
+                .read<AppRepositories>()
+                .sales
+                .listSales(limit: 500);
             final matched = sales.where((s) => s.id == saleId).firstOrNull;
             if (matched != null && mounted) {
               _search.clear();
@@ -248,13 +286,14 @@ class _PosScreenState extends State<PosScreen> {
         // Mahalliy ro'yxatdan ham qidirib ko'ramiz (SKU, QR kod, ID)
         final list = await _future;
         final clean = code.toLowerCase();
-        p = list.where((item) =>
-          item.qrCode.trim().toLowerCase() == clean ||
-          item.sku.trim().toLowerCase() == clean ||
-          item.id.toString() == clean ||
-          'stx-${item.id}' == clean ||
-          'stx${item.id}' == clean
-        ).firstOrNull;
+        p = list
+            .where((item) =>
+                item.qrCode.trim().toLowerCase() == clean ||
+                item.sku.trim().toLowerCase() == clean ||
+                item.id.toString() == clean ||
+                'stx-${item.id}' == clean ||
+                'stx${item.id}' == clean)
+            .firstOrNull;
       }
 
       if (!mounted) return;
@@ -267,7 +306,8 @@ class _PosScreenState extends State<PosScreen> {
         } catch (_) {}
         showMessage(context, '✅ “${p.name}” savatga qo‘shildi!');
       } else {
-        showMessage(context, 'Bu kod bo‘yicha mahsulot topilmadi: "$code"', error: true);
+        showMessage(context, 'Bu kod bo‘yicha mahsulot topilmadi: "$code"',
+            error: true);
       }
     } catch (e) {
       if (mounted) showMessage(context, e.toString(), error: true);
@@ -293,15 +333,20 @@ class _PosScreenState extends State<PosScreen> {
                 child: TextField(
                   controller: _search,
                   autofocus: wide,
-                  style: TextStyle(fontSize: 13, color: context.inkColor, fontWeight: FontWeight.w500),
+                  style: TextStyle(
+                      fontSize: 13,
+                      color: context.inkColor,
+                      fontWeight: FontWeight.w500),
                   textAlignVertical: TextAlignVertical.center,
                   decoration: InputDecoration(
                     filled: true,
                     fillColor: context.cardColor,
                     isDense: true,
                     hintText: 'Qidirish yoki kod yozing...',
-                    hintStyle: const TextStyle(fontSize: 13, color: AppColors.muted),
-                    prefixIcon: const Icon(Icons.search_rounded, size: 20, color: AppColors.muted),
+                    hintStyle:
+                        const TextStyle(fontSize: 13, color: AppColors.muted),
+                    prefixIcon: const Icon(Icons.search_rounded,
+                        size: 20, color: AppColors.muted),
                     suffixIcon: _search.text.isEmpty
                         ? null
                         : IconButton(
@@ -312,9 +357,19 @@ class _PosScreenState extends State<PosScreen> {
                             },
                           ),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide(color: context.borderColor)),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide(color: context.borderColor)),
-                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide(color: context.isDark ? AppColors.neonLime : AppColors.ink, width: 1.5)),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(30),
+                        borderSide: BorderSide(color: context.borderColor)),
+                    enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(30),
+                        borderSide: BorderSide(color: context.borderColor)),
+                    focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(30),
+                        borderSide: BorderSide(
+                            color: context.isDark
+                                ? AppColors.neonLime
+                                : AppColors.ink,
+                            width: 1.5)),
                   ),
                   onChanged: (_) => setState(() {}),
                   onSubmitted: _onSubmit,
@@ -329,12 +384,16 @@ class _PosScreenState extends State<PosScreen> {
                 icon: const Icon(Icons.qr_code_scanner_rounded, size: 19),
                 label: Text(
                   wide ? 'QR Skaner (F2)' : 'QR',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: 13),
                 ),
                 style: FilledButton.styleFrom(
-                  backgroundColor: context.isDark ? AppColors.neonLime : AppColors.darkCard,
-                  foregroundColor: context.isDark ? AppColors.ink : Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                  backgroundColor:
+                      context.isDark ? AppColors.neonLime : AppColors.darkCard,
+                  foregroundColor:
+                      context.isDark ? AppColors.ink : Colors.white,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(30)),
                   padding: EdgeInsets.symmetric(horizontal: wide ? 18 : 14),
                   elevation: 0,
                 ),
@@ -358,15 +417,23 @@ class _PosScreenState extends State<PosScreen> {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
-                      color: sel ? (context.isDark ? AppColors.ink : Colors.white) : context.inkColor,
+                      color: sel
+                          ? (context.isDark ? AppColors.ink : Colors.white)
+                          : context.inkColor,
                     ),
                   ),
                   selected: sel,
-                  selectedColor: context.isDark ? AppColors.neonLime : AppColors.darkCard,
+                  selectedColor:
+                      context.isDark ? AppColors.neonLime : AppColors.darkCard,
                   backgroundColor: context.cardColor,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(20),
-                    side: BorderSide(color: sel ? (context.isDark ? AppColors.neonLime : AppColors.darkCard) : context.borderColor),
+                    side: BorderSide(
+                        color: sel
+                            ? (context.isDark
+                                ? AppColors.neonLime
+                                : AppColors.darkCard)
+                            : context.borderColor),
                   ),
                   showCheckmark: false,
                   onSelected: (_) {
@@ -389,8 +456,11 @@ class _PosScreenState extends State<PosScreen> {
         child: FutureBuilder<List<Product>>(
           future: _future,
           builder: (context, snap) {
-            if (snap.hasError) return ErrorView(message: snap.error.toString(), onRetry: _reload);
-            if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+            if (snap.hasError)
+              return ErrorView(
+                  message: snap.error.toString(), onRetry: _reload);
+            if (!snap.hasData)
+              return const Center(child: CircularProgressIndicator());
             var items = snap.data!.where((p) => !p.isService).toList();
 
             final query = _search.text.trim().toLowerCase();
@@ -399,12 +469,16 @@ class _PosScreenState extends State<PosScreen> {
                 final n = p.name.toLowerCase();
                 final sku = p.sku.toLowerCase();
                 final qr = p.qrCode.toLowerCase();
-                return n.contains(query) || sku.contains(query) || qr.contains(query);
+                return n.contains(query) ||
+                    sku.contains(query) ||
+                    qr.contains(query);
               }).toList();
             }
 
             if (_selectedCategory != 'Barchasi') {
-              items = items.where((p) => _isCategoryMatch(p, _selectedCategory)).toList();
+              items = items
+                  .where((p) => _isCategoryMatch(p, _selectedCategory))
+                  .toList();
             }
 
             // Kassirni chalg'itmaslik uchun tugagan mahsulotlarni eng pastga joylashtiramiz
@@ -439,7 +513,8 @@ class _PosScreenState extends State<PosScreen> {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         behavior: SnackBarBehavior.floating,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16)),
                         content: Text('${items[i].name} savatga qo‘shildi'),
                         duration: const Duration(seconds: 1),
                       ),
@@ -489,7 +564,9 @@ class _PosScreenState extends State<PosScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       decoration: BoxDecoration(
                         color: _mobileTab == 0
-                            ? (context.isDark ? AppColors.neonLime : AppColors.darkCard)
+                            ? (context.isDark
+                                ? AppColors.neonLime
+                                : AppColors.darkCard)
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(20),
                       ),
@@ -515,7 +592,9 @@ class _PosScreenState extends State<PosScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       decoration: BoxDecoration(
                         color: _mobileTab == 1
-                            ? (context.isDark ? AppColors.neonLime : AppColors.darkCard)
+                            ? (context.isDark
+                                ? AppColors.neonLime
+                                : AppColors.darkCard)
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(20),
                       ),
@@ -527,7 +606,9 @@ class _PosScreenState extends State<PosScreen> {
                             'Savat',
                             style: TextStyle(
                               color: _mobileTab == 1
-                                  ? (context.isDark ? AppColors.ink : Colors.white)
+                                  ? (context.isDark
+                                      ? AppColors.ink
+                                      : Colors.white)
                                   : context.mutedColor,
                               fontWeight: FontWeight.w700,
                               fontSize: 13,
@@ -536,17 +617,25 @@ class _PosScreenState extends State<PosScreen> {
                           if (cartController.lines.isNotEmpty) ...[
                             const SizedBox(width: 6),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 7, vertical: 2),
                               decoration: BoxDecoration(
                                 color: _mobileTab == 1
-                                    ? (context.isDark ? AppColors.ink : AppColors.neonLime)
-                                    : (context.isDark ? AppColors.neonLime.withValues(alpha: 0.2) : AppColors.greenSoft),
+                                    ? (context.isDark
+                                        ? AppColors.ink
+                                        : AppColors.neonLime)
+                                    : (context.isDark
+                                        ? AppColors.neonLime
+                                            .withValues(alpha: 0.2)
+                                        : AppColors.greenSoft),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
                                 '${cartController.lines.length}',
                                 style: TextStyle(
-                                  color: _mobileTab == 1 && context.isDark ? AppColors.neonLime : AppColors.ink,
+                                  color: _mobileTab == 1 && context.isDark
+                                      ? AppColors.neonLime
+                                      : AppColors.ink,
                                   fontWeight: FontWeight.w900,
                                   fontSize: 11,
                                 ),
@@ -556,7 +645,8 @@ class _PosScreenState extends State<PosScreen> {
                           if (cartController.heldCarts.isNotEmpty) ...[
                             const SizedBox(width: 5),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
                                 color: const Color(0xFFD97706),
                                 borderRadius: BorderRadius.circular(10),
@@ -590,7 +680,12 @@ class _PosScreenState extends State<PosScreen> {
               decoration: BoxDecoration(
                 color: AppColors.darkCard,
                 borderRadius: BorderRadius.circular(20),
-                boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 10, offset: Offset(0, 4))],
+                boxShadow: const [
+                  BoxShadow(
+                      color: Color(0x22000000),
+                      blurRadius: 10,
+                      offset: Offset(0, 4))
+                ],
               ),
               child: Row(
                 children: [
@@ -601,13 +696,17 @@ class _PosScreenState extends State<PosScreen> {
                       children: [
                         Text(
                           '${cartController.lines.length} ta mahsulot',
-                          style: const TextStyle(color: Color(0xFFA9BDB0), fontSize: 11),
+                          style: const TextStyle(
+                              color: Color(0xFFA9BDB0), fontSize: 11),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                         Text(
                           money(cartController.total),
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15),
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -620,10 +719,14 @@ class _PosScreenState extends State<PosScreen> {
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.neonLime,
                       foregroundColor: AppColors.ink,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 8),
                     ),
-                    icon: const Icon(Icons.shopping_cart_checkout_rounded, size: 16),
-                    label: const Text('Savat', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                    icon: const Icon(Icons.shopping_cart_checkout_rounded,
+                        size: 16),
+                    label: const Text('Savat',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w800, fontSize: 12)),
                   ),
                 ],
               ),
@@ -640,7 +743,11 @@ class _PosScreenState extends State<PosScreen> {
 // ---------------------------------------------------------------------------
 
 class _ProductCard extends StatefulWidget {
-  const _ProductCard({super.key, required this.product, required this.index, required this.onTap});
+  const _ProductCard(
+      {super.key,
+      required this.product,
+      required this.index,
+      required this.onTap});
   final Product product;
   final int index;
   final VoidCallback onTap;
@@ -662,7 +769,8 @@ class _ProductCardState extends State<_ProductCard> {
     final cart = context.watch<CartController>();
     final inCartLines = cart.lines.where((l) => l.product.id == p.id).toList();
     final inCart = inCartLines.isNotEmpty;
-    final inCartCount = inCartLines.fold<double>(0, (sum, l) => sum + l.quantity);
+    final inCartCount =
+        inCartLines.fold<double>(0, (sum, l) => sum + l.quantity);
 
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
@@ -670,7 +778,8 @@ class _ProductCardState extends State<_ProductCard> {
       curve: Curves.easeOutCubic,
       builder: (context, t, child) => Opacity(
         opacity: t,
-        child: Transform.translate(offset: Offset(0, (1 - t) * 22), child: child),
+        child:
+            Transform.translate(offset: Offset(0, (1 - t) * 22), child: child),
       ),
       child: MouseRegion(
         cursor: out ? SystemMouseCursors.forbidden : SystemMouseCursors.click,
@@ -691,7 +800,9 @@ class _ProductCardState extends State<_ProductCard> {
               decoration: BoxDecoration(
                 color: context.cardColor,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: lifted ? AppColors.green : context.borderColor, width: 1.4),
+                border: Border.all(
+                    color: lifted ? AppColors.green : context.borderColor,
+                    width: 1.4),
                 boxShadow: [
                   BoxShadow(
                     color: Color(lifted ? 0x24000000 : 0x0A000000),
@@ -718,14 +829,16 @@ class _ProductCardState extends State<_ProductCard> {
                               name: p.name,
                               width: double.infinity,
                               height: 104,
-                              borderRadiusGeometry: const BorderRadius.vertical(top: Radius.circular(19)),
+                              borderRadiusGeometry: const BorderRadius.vertical(
+                                  top: Radius.circular(19)),
                             ),
                             if (p.effectiveCategory.isNotEmpty)
                               Positioned(
                                 bottom: 6,
                                 left: 6,
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 2.5),
                                   decoration: BoxDecoration(
                                     color: Colors.black.withValues(alpha: 0.65),
                                     borderRadius: BorderRadius.circular(8),
@@ -745,18 +858,24 @@ class _ProductCardState extends State<_ProductCard> {
                               top: 8,
                               right: 8,
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 4),
                                 decoration: BoxDecoration(
                                   color: out
                                       ? const Color(0xFFE53935)
                                       : Colors.black.withValues(alpha: 0.65),
                                   borderRadius: BorderRadius.circular(12),
                                   boxShadow: const [
-                                    BoxShadow(color: Color(0x22000000), blurRadius: 4, offset: Offset(0, 2)),
+                                    BoxShadow(
+                                        color: Color(0x22000000),
+                                        blurRadius: 4,
+                                        offset: Offset(0, 2)),
                                   ],
                                 ),
                                 child: Text(
-                                  out ? 'Tugagan' : 'Qoldiq: ${qty(p.stock)} ${_u(p.unit)}',
+                                  out
+                                      ? 'Tugagan'
+                                      : 'Qoldiq: ${qty(p.stock)} ${_u(p.unit)}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
@@ -768,7 +887,8 @@ class _ProductCardState extends State<_ProductCard> {
                               ),
                             ),
                             // Katta ko'rish (Zoom preview) tugmasi agar rasm bo'lsa
-                            if (p.imageUrl != null && p.imageUrl!.trim().isNotEmpty)
+                            if (p.imageUrl != null &&
+                                p.imageUrl!.trim().isNotEmpty)
                               Positioned(
                                 top: 8,
                                 left: 8,
@@ -781,11 +901,13 @@ class _ProductCardState extends State<_ProductCard> {
                                       context,
                                       imageUrl: p.imageUrl,
                                       name: p.name,
-                                      subtitle: '${money(p.price)} / ${_u(p.unit)} • Qoldiq: ${qty(p.stock)} ${_u(p.unit)}',
+                                      subtitle:
+                                          '${money(p.price)} / ${_u(p.unit)} • Qoldiq: ${qty(p.stock)} ${_u(p.unit)}',
                                     ),
                                     child: const Padding(
                                       padding: EdgeInsets.all(5),
-                                      child: Icon(Icons.fullscreen_rounded, color: Colors.white, size: 16),
+                                      child: Icon(Icons.fullscreen_rounded,
+                                          color: Colors.white, size: 16),
                                     ),
                                   ),
                                 ),
@@ -816,28 +938,36 @@ class _ProductCardState extends State<_ProductCard> {
                                 Padding(
                                   padding: const EdgeInsets.only(top: 2),
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 6, vertical: 1.5),
                                     decoration: BoxDecoration(
-                                      color: context.isDark ? const Color(0xFF332512) : const Color(0xFFFEF3C7),
+                                      color: context.isDark
+                                          ? const Color(0xFF332512)
+                                          : const Color(0xFFFEF3C7),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: Text(
                                       p.sortLabel,
-                                      style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: Color(0xFFD97706)),
+                                      style: const TextStyle(
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFFD97706)),
                                     ),
                                   ),
                                 )
                               else if (p.color != null && p.color!.isNotEmpty)
                                 Padding(
                                   padding: const EdgeInsets.only(top: 2),
-                                  child: StoneColorBadge(colorName: p.color!, fontSize: 9.5),
+                                  child: StoneColorBadge(
+                                      colorName: p.color!, fontSize: 9.5),
                                 ),
                               Row(
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         Text(
@@ -847,14 +977,19 @@ class _ProductCardState extends State<_ProductCard> {
                                           style: TextStyle(
                                             fontSize: 14,
                                             fontWeight: FontWeight.w800,
-                                            color: context.isDark ? AppColors.neonLime : AppColors.ink,
+                                            color: context.isDark
+                                                ? AppColors.neonLime
+                                                : AppColors.ink,
                                           ),
                                         ),
                                         Text(
                                           '${moneyUsd(context.watch<CurrencyController>().toUsd(p.price))} / ${_u(p.unit)}',
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: context.mutedColor),
+                                          style: TextStyle(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: context.mutedColor),
                                         ),
                                       ],
                                     ),
@@ -862,20 +997,26 @@ class _ProductCardState extends State<_ProductCard> {
                                   const SizedBox(width: 6),
                                   AnimatedContainer(
                                     duration: const Duration(milliseconds: 180),
-                                    padding: EdgeInsets.symmetric(horizontal: inCart ? 8 : 0),
+                                    padding: EdgeInsets.symmetric(
+                                        horizontal: inCart ? 8 : 0),
                                     height: 34,
-                                    constraints: const BoxConstraints(minWidth: 34),
+                                    constraints:
+                                        const BoxConstraints(minWidth: 34),
                                     decoration: BoxDecoration(
                                       color: inCart
-                                          ? const Color(0xFFF59E0B) // Savatda bo'lsa sariq / amber
+                                          ? const Color(
+                                              0xFFF59E0B) // Savatda bo'lsa sariq / amber
                                           : (lifted
                                               ? AppColors.neonLime
-                                              : (context.isDark ? const Color(0xFF21262D) : AppColors.darkCard)),
+                                              : (context.isDark
+                                                  ? const Color(0xFF21262D)
+                                                  : AppColors.darkCard)),
                                       borderRadius: BorderRadius.circular(10),
                                       boxShadow: inCart
                                           ? [
                                               BoxShadow(
-                                                color: const Color(0xFFF59E0B).withValues(alpha: 0.45),
+                                                color: const Color(0xFFF59E0B)
+                                                    .withValues(alpha: 0.45),
                                                 blurRadius: 8,
                                                 offset: const Offset(0, 2),
                                               ),
@@ -885,7 +1026,8 @@ class _ProductCardState extends State<_ProductCard> {
                                     child: inCart
                                         ? Row(
                                             mainAxisSize: MainAxisSize.min,
-                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
                                             children: [
                                               const Icon(
                                                 Icons.shopping_cart_rounded,
@@ -905,7 +1047,9 @@ class _ProductCardState extends State<_ProductCard> {
                                           )
                                         : Icon(
                                             Icons.add_shopping_cart_rounded,
-                                            color: lifted ? AppColors.ink : Colors.white,
+                                            color: lifted
+                                                ? AppColors.ink
+                                                : Colors.white,
                                             size: 16,
                                           ),
                                   ),
@@ -928,7 +1072,8 @@ class _ProductCardState extends State<_ProductCard> {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.icon, required this.title, required this.hint});
+  const _EmptyState(
+      {required this.icon, required this.title, required this.hint});
   final IconData icon;
   final String title, hint;
 
@@ -938,13 +1083,18 @@ class _EmptyState extends StatelessWidget {
           Container(
             width: 72,
             height: 72,
-            decoration: const BoxDecoration(color: AppColors.greenSoft, shape: BoxShape.circle),
+            decoration: const BoxDecoration(
+                color: AppColors.greenSoft, shape: BoxShape.circle),
             child: Icon(icon, size: 34, color: AppColors.green),
           ),
           const SizedBox(height: 14),
-          Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          Text(title,
+              style:
+                  const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
-          Text(hint, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+          Text(hint,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12, color: AppColors.muted)),
         ]),
       );
 }
@@ -962,7 +1112,8 @@ class _CartPanel extends StatelessWidget {
     final ctrl = TextEditingController(text: qty(l.quantity));
     var inDona = l.inDona;
     var inPachka = l.inPachka;
-    final canPachka = l.product.hasPachka || l.product.unit == 'm2' || l.product.unit == 'm²';
+    final canPachka =
+        l.product.hasPachka || l.product.unit == 'm2' || l.product.unit == 'm²';
     final boxSize = l.product.effectiveBoxM2 ?? 1.44;
     final ok = await showDialog<bool>(
       context: context,
@@ -971,109 +1122,132 @@ class _CartPanel extends StatelessWidget {
           backgroundColor: context.cardColor,
           surfaceTintColor: Colors.transparent,
           shape: _dialogShape,
-          title: Text(l.product.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+          title: Text(l.product.name,
+              style: const TextStyle(fontWeight: FontWeight.w700)),
           content: SizedBox(
             width: 320,
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              TextField(
-                controller: ctrl,
-                autofocus: true,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(
-                  labelText: 'Miqdor (${inPachka ? "pachka" : (inDona ? "dona" : _u(l.product.unit))})',
-                ),
-                onChanged: (_) => setS(() {}),
-              ),
-              if (canPachka || l.product.hasDona) ...[
-                const SizedBox(height: 12),
-                SegmentedButton<String>(
-                  segments: [
-                    ButtonSegment(value: 'base', label: Text(_u(l.product.unit))),
-                    if (canPachka)
-                      ButtonSegment(
-                        value: 'pachka',
-                        label: Text('pachka (${qty(boxSize)} m²)'),
-                      ),
-                    if (l.product.hasDona)
-                      ButtonSegment(
-                        value: 'dona',
-                        label: Text('dona (${qty(l.product.effectiveDonaM2 ?? l.product.donaM2 ?? 0.25)} m²)'),
-                      ),
-                  ],
-                  selected: {inPachka ? 'pachka' : (inDona ? 'dona' : 'base')},
-                  onSelectionChanged: (s) {
-                    setS(() {
+            child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: ctrl,
+                    autofocus: true,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(
+                      labelText:
+                          'Miqdor (${inPachka ? "pachka" : (inDona ? "dona" : _u(l.product.unit))})',
+                    ),
+                    onChanged: (_) => setS(() {}),
+                  ),
+                  if (canPachka || l.product.hasDona) ...[
+                    const SizedBox(height: 12),
+                    SegmentedButton<String>(
+                      segments: [
+                        ButtonSegment(
+                            value: 'base', label: Text(_u(l.product.unit))),
+                        if (canPachka)
+                          ButtonSegment(
+                            value: 'pachka',
+                            label: Text('pachka (${qty(boxSize)} m²)'),
+                          ),
+                        if (l.product.hasDona)
+                          ButtonSegment(
+                            value: 'dona',
+                            label: Text(
+                                'dona (${qty(l.product.effectiveDonaM2 ?? l.product.donaM2 ?? 0.25)} m²)'),
+                          ),
+                      ],
+                      selected: {
+                        inPachka ? 'pachka' : (inDona ? 'dona' : 'base')
+                      },
+                      onSelectionChanged: (s) {
+                        setS(() {
+                          final cur = parseInput(ctrl.text) ?? 0;
+                          final box = boxSize;
+                          final dona = l.product.effectiveDonaM2 ??
+                              l.product.donaM2 ??
+                              (box / 2.0);
+
+                          // Asosiy m2 ga aylantirish
+                          double currentBase = cur;
+                          if (inPachka) {
+                            currentBase = cur * box;
+                          } else if (inDona) {
+                            currentBase = cur * dona;
+                          }
+
+                          final target = s.first;
+                          if (target == 'pachka') {
+                            inPachka = true;
+                            inDona = false;
+                            ctrl.text = qty(_roundClean(currentBase / box));
+                          } else if (target == 'dona') {
+                            inPachka = false;
+                            inDona = true;
+                            ctrl.text = qty(_roundClean(currentBase / dona));
+                          } else {
+                            inPachka = false;
+                            inDona = false;
+                            ctrl.text = qty(_roundClean(currentBase));
+                          }
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    Builder(builder: (_) {
                       final cur = parseInput(ctrl.text) ?? 0;
                       final box = boxSize;
-                      final dona = l.product.effectiveDonaM2 ?? l.product.donaM2 ?? (box / 2.0);
-
-                      // Asosiy m2 ga aylantirish
-                      double currentBase = cur;
-                      if (inPachka) {
-                        currentBase = cur * box;
-                      } else if (inDona) {
-                        currentBase = cur * dona;
-                      }
-
-                      final target = s.first;
-                      if (target == 'pachka') {
-                        inPachka = true;
-                        inDona = false;
-                        ctrl.text = qty(_roundClean(currentBase / box));
-                      } else if (target == 'dona') {
-                        inPachka = false;
-                        inDona = true;
-                        ctrl.text = qty(_roundClean(currentBase / dona));
-                      } else {
-                        inPachka = false;
-                        inDona = false;
-                        ctrl.text = qty(_roundClean(currentBase));
-                      }
-                    });
-                  },
-                ),
-                const SizedBox(height: 8),
-                Builder(builder: (_) {
-                  final cur = parseInput(ctrl.text) ?? 0;
-                  final box = boxSize;
-                  final propText = inPachka
-                      ? '${qty(cur)} pachka = ${qty(_roundClean(cur * box))} m²'
-                      : (inDona
-                          ? '${qty(cur)} dona = ${qty(_roundClean(cur * (l.product.effectiveDonaM2 ?? l.product.donaM2 ?? (box / 2.0))))} m²'
-                          : '${qty(cur)} m² = ${qty(_roundClean(cur / box))} pachka');
-                  return Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: (context.isDark ? AppColors.neonLime : const Color(0xFF0D9488)).withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
+                      final propText = inPachka
+                          ? '${qty(cur)} pachka = ${qty(_roundClean(cur * box))} m²'
+                          : (inDona
+                              ? '${qty(cur)} dona = ${qty(_roundClean(cur * (l.product.effectiveDonaM2 ?? l.product.donaM2 ?? (box / 2.0))))} m²'
+                              : '${qty(cur)} m² = ${qty(_roundClean(cur / box))} pachka');
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: (context.isDark
+                                  ? AppColors.neonLime
+                                  : const Color(0xFF0D9488))
+                              .withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '🔄 Proporsional: $propText',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: context.isDark
+                                ? AppColors.neonLime
+                                : const Color(0xFF0F766E),
+                          ),
+                        ),
+                      );
+                    }),
+                  ],
+                  if (l.product.isStoneOrTile) ...[
+                    const SizedBox(height: 14),
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(ctx, false);
+                        _openStoneService(context, l.product,
+                            initialM2: l.quantity);
+                      },
+                      icon: const Icon(Icons.design_services_rounded, size: 16),
+                      label: const Text('✂️ Toshga ishlov berish xizmatlari'),
                     ),
-                    child: Text(
-                      '🔄 Proporsional: $propText',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: context.isDark ? AppColors.neonLime : const Color(0xFF0F766E),
-                      ),
-                    ),
-                  );
-                }),
-              ],
-              if (l.product.isStoneOrTile) ...[
-                const SizedBox(height: 14),
-                OutlinedButton.icon(
-                  onPressed: () {
-                    Navigator.pop(ctx, false);
-                    _openStoneService(context, l.product, initialM2: l.quantity);
-                  },
-                  icon: const Icon(Icons.design_services_rounded, size: 16),
-                  label: const Text('✂️ Toshga ishlov berish xizmatlari'),
-                ),
-              ],
-            ]),
+                  ],
+                ]),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Bekor')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('OK')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Bekor')),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('OK')),
           ],
         ),
       ),
@@ -1090,17 +1264,24 @@ class _CartPanel extends StatelessWidget {
     // Bo'yi faqat santimetrda (sm), Eni esa metrda (m) kiritiladi va hisoblanadi
     final initialLenSm = l.cutLength != null ? (l.cutLength! * 100) : 120.0;
     final lengthCtrl = TextEditingController(
-      text: initialLenSm % 1 == 0 ? initialLenSm.toInt().toString() : initialLenSm.toString(),
+      text: initialLenSm % 1 == 0
+          ? initialLenSm.toInt().toString()
+          : initialLenSm.toString(),
     );
     final initialWidM = l.cutWidth != null ? l.cutWidth! : 0.6;
     final widthCtrl = TextEditingController(
-      text: initialWidM % 1 == 0 ? initialWidM.toInt().toString() : initialWidM.toString(),
+      text: initialWidM % 1 == 0
+          ? initialWidM.toInt().toString()
+          : initialWidM.toString(),
     );
-    final countCtrl = TextEditingController(text: l.cutPieces != null ? l.cutPieces.toString() : '1');
+    final countCtrl = TextEditingController(
+        text: l.cutPieces != null ? l.cutPieces.toString() : '1');
     final initialThickness = l.cutThickness ?? l.product.thickness ?? 2.0;
     final thicknessCtrl = TextEditingController(
       text: initialThickness > 0
-          ? (initialThickness % 1 == 0 ? initialThickness.toInt().toString() : initialThickness.toString())
+          ? (initialThickness % 1 == 0
+              ? initialThickness.toInt().toString()
+              : initialThickness.toString())
           : '2.0',
     );
 
@@ -1130,15 +1311,20 @@ class _CartPanel extends StatelessWidget {
                     color: AppColors.neonLime.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(Icons.straighten_rounded, color: AppColors.ink, size: 22),
+                  child: const Icon(Icons.straighten_rounded,
+                      color: AppColors.ink, size: 22),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Razmer / Kesish Kalkulyatori', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                      Text(l.displayName, style: TextStyle(fontSize: 12, color: context.subtextColor)),
+                      const Text('Razmer / Kesish Kalkulyatori',
+                          style: TextStyle(
+                              fontWeight: FontWeight.w800, fontSize: 16)),
+                      Text(l.displayName,
+                          style: TextStyle(
+                              fontSize: 12, color: context.subtextColor)),
                     ],
                   ),
                 ),
@@ -1152,15 +1338,22 @@ class _CartPanel extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 8),
                       decoration: BoxDecoration(
-                        color: context.isDark ? const Color(0xFF21262D) : const Color(0xFFEFF2F6),
+                        color: context.isDark
+                            ? const Color(0xFF21262D)
+                            : const Color(0xFFEFF2F6),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.straighten_rounded, size: 16, color: context.isDark ? AppColors.neonLime : AppColors.ink),
+                          Icon(Icons.straighten_rounded,
+                              size: 16,
+                              color: context.isDark
+                                  ? AppColors.neonLime
+                                  : AppColors.ink),
                           const SizedBox(width: 8),
                           Text(
                             'Bo‘yi faqat santimetrda (sm) · Eni metrda (m)',
@@ -1179,7 +1372,8 @@ class _CartPanel extends StatelessWidget {
                         Expanded(
                           child: TextField(
                             controller: lengthCtrl,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true),
                             decoration: const InputDecoration(
                               labelText: 'Bo‘yi (sm)',
                               hintText: '120',
@@ -1192,7 +1386,8 @@ class _CartPanel extends StatelessWidget {
                         Expanded(
                           child: TextField(
                             controller: widthCtrl,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true),
                             decoration: const InputDecoration(
                               labelText: 'Eni (m)',
                               hintText: '0.6',
@@ -1222,7 +1417,8 @@ class _CartPanel extends StatelessWidget {
                         Expanded(
                           child: TextField(
                             controller: thicknessCtrl,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true),
                             decoration: const InputDecoration(
                               labelText: 'Qalinligi (sm)',
                               hintText: '2.0',
@@ -1239,17 +1435,25 @@ class _CartPanel extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: AppColors.neonLime.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.neonLime.withValues(alpha: 0.4)),
+                        border: Border.all(
+                            color: AppColors.neonLime.withValues(alpha: 0.4)),
                       ),
                       child: Column(
                         children: [
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text('Hisoblangan maydon:', style: TextStyle(fontSize: 13, color: context.inkColor)),
+                              Text('Hisoblangan maydon:',
+                                  style: TextStyle(
+                                      fontSize: 13, color: context.inkColor)),
                               Text(
                                 '${area.toStringAsFixed(3)} m²',
-                                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: context.isDark ? AppColors.neonLime : AppColors.ink),
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 17,
+                                    color: context.isDark
+                                        ? AppColors.neonLime
+                                        : AppColors.ink),
                               ),
                             ],
                           ),
@@ -1257,10 +1461,16 @@ class _CartPanel extends StatelessWidget {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text('Jami summa:', style: TextStyle(fontSize: 12, color: context.subtextColor)),
+                              Text('Jami summa:',
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      color: context.subtextColor)),
                               Text(
                                 money(lineSum),
-                                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: AppColors.green),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 14,
+                                    color: AppColors.green),
                               ),
                             ],
                           ),
@@ -1279,11 +1489,15 @@ class _CartPanel extends StatelessWidget {
               FilledButton(
                 onPressed: () => Navigator.pop(ctx, true),
                 style: FilledButton.styleFrom(
-                  backgroundColor: context.isDark ? AppColors.neonLime : AppColors.darkCard,
-                  foregroundColor: context.isDark ? AppColors.ink : Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  backgroundColor:
+                      context.isDark ? AppColors.neonLime : AppColors.darkCard,
+                  foregroundColor:
+                      context.isDark ? AppColors.ink : Colors.white,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                 ),
-                child: const Text('Qo‘llash', style: TextStyle(fontWeight: FontWeight.w800)),
+                child: const Text('Qo‘llash',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
               ),
             ],
           );
@@ -1299,7 +1513,8 @@ class _CartPanel extends StatelessWidget {
       final lenM = lenSm / 100;
       final area = lenM * widM * cnt;
       if (area > 0) {
-        final thickStr = thick > 0 ? '${thick % 1 == 0 ? thick.toInt() : thick} sm' : '';
+        final thickStr =
+            thick > 0 ? '${thick % 1 == 0 ? thick.toInt() : thick} sm' : '';
         final lenStr = '${lenSm % 1 == 0 ? lenSm.toInt() : lenSm} sm';
         final widStr = '${widM % 1 == 0 ? widM.toInt() : widM} m';
         final spec = thickStr.isNotEmpty
@@ -1318,18 +1533,24 @@ class _CartPanel extends StatelessWidget {
     }
   }
 
-  Future<void> _openStoneService(BuildContext context, Product p, {double? initialM2}) async {
+  Future<void> _openStoneService(BuildContext context, Product p,
+      {double? initialM2}) async {
     final user = context.read<AuthController>().user;
     if (user != null) {
-      await StoneServicesDialog.show(context, user: user, product: p, initialM2: initialM2);
+      await StoneServicesDialog.show(context,
+          user: user, product: p, initialM2: initialM2);
     }
   }
 
   Future<void> _checkout(BuildContext context) async {
     final cart = context.read<CartController>();
-    final result = await showDialog<_CheckoutInput>(context: context, builder: (_) => _CheckoutDialog(total: cart.total));
+    final result = await showDialog<_CheckoutInput>(
+        context: context, builder: (_) => _CheckoutDialog(total: cart.total));
     if (result == null || !context.mounted) return;
     try {
+      if (result.discount != null && result.discount! > 0) {
+        applyCartDiscount(cart.lines, result.discount!);
+      }
       final res = await cart.checkout(
         paid: result.paid,
         currencyRate: result.currencyRate,
@@ -1346,9 +1567,12 @@ class _CartPanel extends StatelessWidget {
       );
       if (!context.mounted) return;
       if (res.isOrder) {
-        showMessage(context, 'Buyurtma #${res.id} muvaffaqiyatli saqlandi. Avans: ${money(res.paid)}');
+        showMessage(context,
+            'Buyurtma #${res.id} muvaffaqiyatli saqlandi. Avans: ${money(res.paid)}');
       } else {
-        showMessage(context, 'Savdo #${res.id} saqlandi. To‘landi: ${money(res.paid)}'
+        showMessage(
+            context,
+            'Savdo #${res.id} saqlandi. To‘landi: ${money(res.paid)}'
             '${res.debt > 0 ? ', nasiya: ${money(res.debt)}' : ''}');
       }
       onSold();
@@ -1367,89 +1591,127 @@ class _CartPanel extends StatelessWidget {
       padding: EdgeInsets.all(isCompact ? 14 : 20),
       decoration: _cardBox(radius: 24),
       child: Column(children: [
-        Row(children: [
-          const Text('Savat', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-          const SizedBox(width: 8),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 200),
-            transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
-            child: empty
-                ? const SizedBox.shrink(key: ValueKey('none'))
-                : Container(
-                    key: ValueKey(cart.lines.length),
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(color: AppColors.greenSoft, borderRadius: BorderRadius.circular(20)),
-                    child: Text('${cart.lines.length}',
-                        style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.darkCard, fontSize: 11.5)),
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Savat',
+                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                  const SizedBox(width: 8),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 200),
+                    transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+                    child: empty
+                        ? const SizedBox.shrink(key: ValueKey('none'))
+                        : Container(
+                            key: ValueKey(cart.lines.length),
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                                color: AppColors.greenSoft,
+                                borderRadius: BorderRadius.circular(20)),
+                            child: Text('${cart.lines.length}',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.darkCard,
+                                    fontSize: 11.5)),
+                          ),
                   ),
-          ),
-          const Spacer(),
-          if (!empty) ...[
-            Tooltip(
-              message: 'Kutishga qo‘yish',
-              child: InkWell(
-                onTap: () {
-                  cart.holdCurrentCart();
-                  ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('⏸ 1-mijoz savati kutishga saqlandi. Yangi mijoz uchun savat tayyor!'),
-                      backgroundColor: Color(0xFFD97706),
-                      duration: Duration(seconds: 3),
-                    ),
-                  );
-                },
-                borderRadius: BorderRadius.circular(8),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.pause_circle_outline_rounded, size: 16, color: Color(0xFFD97706)),
-                      const SizedBox(width: 4),
-                      Text(
-                        isCompact ? 'Kutish' : 'Kutishga qo‘yish',
-                        style: const TextStyle(color: Color(0xFFD97706), fontWeight: FontWeight.w700, fontSize: 11.5),
+                ],
+              ),
+              if (!empty)
+                Tooltip(
+                  message: 'Kutishga qo‘yish',
+                  child: InkWell(
+                    onTap: () {
+                      cart.holdCurrentCart();
+                      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                              '⏸ 1-mijoz savati kutishga saqlandi. Yangi mijoz uchun savat tayyor!'),
+                          backgroundColor: Color(0xFFD97706),
+                          duration: Duration(seconds: 3),
+                        ),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.pause_circle_outline_rounded,
+                              size: 16, color: Color(0xFFD97706)),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              isCompact ? 'Kutish' : 'Kutishga qo‘yish',
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  color: Color(0xFFD97706),
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 11.5),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
+                  ),
+                ),
+              Tooltip(
+                message: 'Savatni tozalash',
+                child: InkWell(
+                  onTap: empty ? null : cart.clear,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.delete_outline_rounded,
+                            size: 16,
+                            color: empty
+                                ? context.mutedColor.withValues(alpha: 0.4)
+                                : AppColors.muted),
+                        const SizedBox(width: 3),
+                        Flexible(
+                          child: Text(
+                            'Tozalash',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: empty
+                                  ? context.mutedColor.withValues(alpha: 0.4)
+                                  : AppColors.muted,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 6),
-          ],
-          Tooltip(
-            message: 'Savatni tozalash',
-            child: InkWell(
-              onTap: empty ? null : cart.clear,
-              borderRadius: BorderRadius.circular(8),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.delete_outline_rounded, size: 16, color: empty ? context.mutedColor.withValues(alpha: 0.4) : AppColors.muted),
-                    const SizedBox(width: 3),
-                    Text(
-                      'Tozalash',
-                      style: TextStyle(
-                        color: empty ? context.mutedColor.withValues(alpha: 0.4) : AppColors.muted,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 11.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            ],
           ),
-        ]),
+        ),
         if (cart.heldCarts.isNotEmpty) ...[
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
             decoration: BoxDecoration(
-              color: context.isDark ? const Color(0xFF281E10) : const Color(0xFFFFFBEB),
+              color: context.isDark
+                  ? const Color(0xFF281E10)
+                  : const Color(0xFFFFFBEB),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: const Color(0xFFD97706).withValues(alpha: 0.35),
@@ -1461,7 +1723,8 @@ class _CartPanel extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.pause_circle_filled_rounded, size: 15, color: Color(0xFFD97706)),
+                    const Icon(Icons.pause_circle_filled_rounded,
+                        size: 15, color: Color(0xFFD97706)),
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(
@@ -1492,10 +1755,12 @@ class _CartPanel extends StatelessWidget {
                           child: InkWell(
                             onTap: () {
                               cart.restoreHeldCart(h);
-                              ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                              ScaffoldMessenger.of(context)
+                                  .hideCurrentSnackBar();
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text('✓ ${h.label} savati qayta tiklandi!'),
+                                  content: Text(
+                                      '✓ ${h.label} savati qayta tiklandi!'),
                                   backgroundColor: AppColors.green,
                                   duration: const Duration(seconds: 2),
                                 ),
@@ -1503,12 +1768,16 @@ class _CartPanel extends StatelessWidget {
                             },
                             borderRadius: BorderRadius.circular(10),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 4),
                               decoration: BoxDecoration(
-                                color: context.isDark ? const Color(0xFF382A14) : Colors.white,
+                                color: context.isDark
+                                    ? const Color(0xFF382A14)
+                                    : Colors.white,
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
-                                  color: const Color(0xFFD97706).withValues(alpha: 0.5),
+                                  color: const Color(0xFFD97706)
+                                      .withValues(alpha: 0.5),
                                 ),
                               ),
                               child: Row(
@@ -1526,15 +1795,19 @@ class _CartPanel extends StatelessWidget {
                                   InkWell(
                                     onTap: () {
                                       cart.removeHeldCart(h);
-                                      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                                      ScaffoldMessenger.of(context).showSnackBar(
+                                      ScaffoldMessenger.of(context)
+                                          .hideCurrentSnackBar();
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
                                         const SnackBar(
-                                          content: Text('Kutilayotgan savat o‘chirildi.'),
+                                          content: Text(
+                                              'Kutilayotgan savat o‘chirildi.'),
                                           duration: Duration(seconds: 2),
                                         ),
                                       );
                                     },
-                                    child: Icon(Icons.close_rounded, size: 14, color: context.mutedColor),
+                                    child: Icon(Icons.close_rounded,
+                                        size: 14, color: context.mutedColor),
                                   ),
                                 ],
                               ),
@@ -1562,19 +1835,30 @@ class _CartPanel extends StatelessWidget {
                       line: l,
                       onEdit: () => _editQty(context, l),
                       onCutCalculator: () => _openCutCalculator(context, l),
-                      onStoneService: () => _openStoneService(context, l.product, initialM2: l.quantity),
+                      onStoneService: () => _openStoneService(
+                          context, l.product,
+                          initialM2: l.quantity),
                     ),
                 ]),
         ),
         const SizedBox(height: 8),
         Container(
           padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(color: AppColors.darkCard, borderRadius: BorderRadius.circular(20)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          decoration: BoxDecoration(
+              color: AppColors.darkCard,
+              borderRadius: BorderRadius.circular(20)),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              const Text('Jami', style: TextStyle(color: Color(0xFFA9BDB0), fontSize: 13)),
+              const Text('Jami',
+                  style: TextStyle(color: Color(0xFFA9BDB0), fontSize: 13)),
               const Spacer(),
-              Text('${cart.lines.length} ta mahsulot', style: const TextStyle(color: Color(0xFFA9BDB0), fontSize: 12)),
+              Flexible(
+                child: Text('${cart.lines.length} ta mahsulot',
+                    overflow: TextOverflow.ellipsis,
+                    style:
+                        const TextStyle(color: Color(0xFFA9BDB0), fontSize: 12)),
+              ),
             ]),
             const SizedBox(height: 6),
             TweenAnimationBuilder<double>(
@@ -1589,14 +1873,21 @@ class _CartPanel extends StatelessWidget {
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
-                      child: Text(money(v), style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800)),
+                      child: Text(money(v),
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 26,
+                              fontWeight: FontWeight.w800)),
                     ),
                     if (v > 0)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
                         child: Text(
                           '≈ ${moneyUsd(v / (rate > 0 ? rate : 1))}',
-                          style: const TextStyle(color: AppColors.neonLime, fontSize: 13.5, fontWeight: FontWeight.w700),
+                          style: const TextStyle(
+                              color: AppColors.neonLime,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700),
                         ),
                       ),
                   ],
@@ -1607,19 +1898,27 @@ class _CartPanel extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed: (empty || cart.busy) ? null : () => _checkout(context),
+                onPressed:
+                    (empty || cart.busy) ? null : () => _checkout(context),
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.neonLime,
                   foregroundColor: AppColors.ink,
                   disabledBackgroundColor: const Color(0xFF22262B),
                   disabledForegroundColor: const Color(0xFF6B7280),
                   padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(30)),
                 ),
                 icon: cart.busy
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.ink))
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: AppColors.ink))
                     : const Icon(Icons.payments_rounded, color: AppColors.ink),
-                label: const Text('To‘lovni qabul qilish', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                label: const Text('To‘lovni qabul qilish',
+                    style:
+                        TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
               ),
             ),
           ]),
@@ -1658,7 +1957,8 @@ class _CartLineTile extends StatelessWidget {
       curve: Curves.easeOutCubic,
       builder: (context, t, child) => Opacity(
         opacity: t,
-        child: Transform.translate(offset: Offset((1 - t) * 24, 0), child: child),
+        child:
+            Transform.translate(offset: Offset((1 - t) * 24, 0), child: child),
       ),
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),
@@ -1666,7 +1966,10 @@ class _CartLineTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: context.cardBg,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: short ? AppColors.danger : context.borderColor.withOpacity(0.6)),
+          border: Border.all(
+              color: short
+                  ? AppColors.danger
+                  : context.borderColor.withOpacity(0.6)),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
@@ -1675,7 +1978,8 @@ class _CartLineTile extends StatelessWidget {
                 context,
                 imageUrl: p.imageUrl,
                 name: p.name,
-                subtitle: '${money(p.price)} / ${_u(p.unit)} • Savatda: ${qty(line.quantity)} ${_u(p.unit)}',
+                subtitle:
+                    '${money(p.price)} / ${_u(p.unit)} • Savatda: ${qty(line.quantity)} ${_u(p.unit)}',
               ),
               child: ProductThumbnail(
                 imageUrl: p.imageUrl,
@@ -1686,61 +1990,79 @@ class _CartLineTile extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(
-                  p.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: context.inkColor),
-                ),
-                const SizedBox(height: 2),
-                Row(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(
-                        sub,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: context.subtextColor),
-                      ),
+                    Text(
+                      p.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                          color: context.inkColor),
                     ),
-                    if (p.sortLabel.isNotEmpty || (l.sort != null && l.sort!.isNotEmpty)) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: context.isDark ? const Color(0xFF332512) : const Color(0xFFFEF3C7),
-                          borderRadius: BorderRadius.circular(5),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            sub,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 12, color: context.subtextColor),
+                          ),
                         ),
-                        child: Text(
-                          l.sort != null && l.sort!.isNotEmpty
-                              ? (l.sort == 'oliy' ? 'Oliy sort' : '${l.sort}-sort')
-                              : p.sortLabel,
-                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFFD97706)),
+                        if (p.sortLabel.isNotEmpty ||
+                            (l.sort != null && l.sort!.isNotEmpty)) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 5, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: context.isDark
+                                  ? const Color(0xFF332512)
+                                  : const Color(0xFFFEF3C7),
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                            child: Text(
+                              l.sort != null && l.sort!.isNotEmpty
+                                  ? (l.sort == 'oliy'
+                                      ? 'Oliy sort'
+                                      : '${l.sort}-sort')
+                                  : p.sortLabel,
+                              style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFFD97706)),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (l.cutSpec != null && l.cutSpec!.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        '✂️ ${l.cutSpec}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: context.isDark
+                              ? AppColors.neonLime
+                              : const Color(0xFF047857),
                         ),
                       ),
                     ],
-                  ],
-                ),
-                if (l.cutSpec != null && l.cutSpec!.isNotEmpty) ...[
-                  const SizedBox(height: 3),
-                  Text(
-                    '✂️ ${l.cutSpec}',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: context.isDark ? AppColors.neonLime : const Color(0xFF047857),
-                    ),
-                  ),
-                ],
-              ]),
+                  ]),
             ),
             IconButton(
               tooltip: 'Olib tashlash',
               visualDensity: VisualDensity.compact,
-              icon: Icon(Icons.close_rounded, size: 18, color: context.subtextColor),
+              icon: Icon(Icons.close_rounded,
+                  size: 18, color: context.subtextColor),
               onPressed: () => cart.remove(l),
             ),
           ]),
@@ -1752,14 +2074,19 @@ class _CartLineTile extends StatelessWidget {
               runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text('O‘lchov: ', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: context.subtextColor)),
+                Text('O‘lchov: ',
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: context.subtextColor)),
                 ChoiceChip(
                   label: const Text('m²', style: TextStyle(fontSize: 10.5)),
                   selected: !l.inPachka,
                   visualDensity: VisualDensity.compact,
                   onSelected: (sel) {
                     if (sel && l.inPachka) {
-                      cart.update(l, inPachka: false, quantity: _roundClean(l.baseQty));
+                      cart.update(l,
+                          inPachka: false, quantity: _roundClean(l.baseQty));
                     }
                   },
                 ),
@@ -1773,8 +2100,10 @@ class _CartLineTile extends StatelessWidget {
                   onSelected: (sel) {
                     if (sel && !l.inPachka) {
                       final box = p.effectiveBoxM2 ?? 1.0;
-                      final pQty = (l.quantity <= 1.0) ? 1.0 : (l.quantity / box);
-                      cart.update(l, inPachka: true, quantity: _roundClean(pQty));
+                      final pQty =
+                          (l.quantity <= 1.0) ? 1.0 : (l.quantity / box);
+                      cart.update(l,
+                          inPachka: true, quantity: _roundClean(pQty));
                     }
                   },
                 ),
@@ -1821,25 +2150,36 @@ class _CartLineTile extends StatelessWidget {
           const SizedBox(height: 6),
           Row(children: [
             Material(
-              color: context.isDark ? const Color(0xFF242C38) : const Color(0xFFEFF2F6),
+              color: context.isDark
+                  ? const Color(0xFF242C38)
+                  : const Color(0xFFEFF2F6),
               borderRadius: BorderRadius.circular(12),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                _StepBtn(icon: Icons.remove_rounded, onTap: () {
-                  final q = l.quantity - 1;
-                  if (q > 0) {
-                    cart.update(l, quantity: q);
-                  } else {
-                    cart.remove(l);
-                  }
-                }),
+                _StepBtn(
+                    icon: Icons.remove_rounded,
+                    onTap: () {
+                      final q = l.quantity - 1;
+                      if (q > 0) {
+                        cart.update(l, quantity: q);
+                      } else {
+                        cart.remove(l);
+                      }
+                    }),
                 InkWell(
                   onTap: onEdit,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    child: Text(qty(l.quantity), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: context.inkColor)),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    child: Text(qty(l.quantity),
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                            color: context.inkColor)),
                   ),
                 ),
-                _StepBtn(icon: Icons.add_rounded, onTap: () => cart.update(l, quantity: l.quantity + 1)),
+                _StepBtn(
+                    icon: Icons.add_rounded,
+                    onTap: () => cart.update(l, quantity: l.quantity + 1)),
               ]),
             ),
             const SizedBox(width: 8),
@@ -1850,7 +2190,10 @@ class _CartLineTile extends StatelessWidget {
                   fit: BoxFit.scaleDown,
                   child: Text(
                     money(l.lineTotal),
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: context.inkColor),
+                    style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14,
+                        color: context.inkColor),
                   ),
                 ),
               ),
@@ -1859,7 +2202,11 @@ class _CartLineTile extends StatelessWidget {
           if (short)
             const Padding(
               padding: EdgeInsets.only(top: 6),
-              child: Text('⚠ Omborda yetarli emas', style: TextStyle(color: AppColors.danger, fontSize: 12, fontWeight: FontWeight.w600)),
+              child: Text('⚠ Omborda yetarli emas',
+                  style: TextStyle(
+                      color: AppColors.danger,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600)),
             ),
         ]),
       ),
@@ -1876,13 +2223,39 @@ class _StepBtn extends StatelessWidget {
   Widget build(BuildContext context) => InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
-        child: SizedBox(width: 32, height: 32, child: Icon(icon, size: 18, color: context.inkColor)),
+        child: SizedBox(
+            width: 32,
+            height: 32,
+            child: Icon(icon, size: 18, color: context.inkColor)),
       );
 }
 
 // ---------------------------------------------------------------------------
 // To'lov oynasi
 // ---------------------------------------------------------------------------
+
+void applyCartDiscount(List<CartLine> lines, double discountAmount) {
+  if (discountAmount <= 0 || lines.isEmpty) return;
+  final originalTotal = lines.fold<double>(0, (sum, l) => sum + l.lineTotal);
+  if (originalTotal <= 0 || discountAmount >= originalTotal) return;
+
+  final targetTotal = originalTotal - discountAmount;
+  final ratio = targetTotal / originalTotal;
+
+  double allocated = 0;
+  for (int i = 0; i < lines.length; i++) {
+    final l = lines[i];
+    final qty = l.baseQty > 0 ? l.baseQty : 1.0;
+    if (i == lines.length - 1) {
+      final remaining = (targetTotal - allocated).clamp(0, double.infinity);
+      l.unitPriceOverride = remaining / qty;
+    } else {
+      final newPrice = l.unitPrice * ratio;
+      l.unitPriceOverride = newPrice;
+      allocated += (qty * newPrice);
+    }
+  }
+}
 
 class _CheckoutInput {
   final double paid;
@@ -1899,6 +2272,7 @@ class _CheckoutInput {
   final String? phone;
   final String? passport;
   final String? photoUrl;
+  final double? discount;
 
   _CheckoutInput({
     required this.paid,
@@ -1915,6 +2289,7 @@ class _CheckoutInput {
     this.phone,
     this.passport,
     this.photoUrl,
+    this.discount,
   });
 }
 
@@ -1926,15 +2301,21 @@ class _CheckoutDialog extends StatefulWidget {
 }
 
 class _CheckoutDialogState extends State<_CheckoutDialog> {
-  late final _paidUzs = TextEditingController(text: widget.total.round().toString());
+  late final _paidUzs =
+      TextEditingController(text: widget.total.round().toString());
   final _paidUsd = TextEditingController(text: '0');
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _passport = TextEditingController();
   final _note = TextEditingController();
   final _bankAccountCtrl = TextEditingController();
+  final _discountCtrl = TextEditingController();
+  double _discountAmount = 0.0;
+  bool _showDiscountInput = false;
   String _paymentMethod = 'naqd'; // 'naqd', 'karta', 'bank'
   DateTime? _debtDueDate = DateTime.now().add(const Duration(days: 14));
+  DateTime? _orderDeliveryDate = DateTime.now().add(const Duration(days: 3));
+  String _orderDeliveryType = 'pickup'; // 'pickup' | 'delivery'
   int _returnDays = 14;
   late final _returnDaysCtrl = TextEditingController(text: '14');
   bool _isOrder = false;
@@ -1944,6 +2325,9 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
   bool _uploadingImage = false;
   String? _error;
 
+  double get effectiveTotal =>
+      (widget.total - _discountAmount).clamp(0, double.infinity).toDouble();
+
   @override
   void initState() {
     super.initState();
@@ -1952,7 +2336,8 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
 
   Future<void> _loadCustomers() async {
     try {
-      final list = await context.read<AppRepositories>().customers.listCustomers();
+      final list =
+          await context.read<AppRepositories>().customers.listCustomers();
       if (mounted) {
         setState(() {
           _existingCustomers = list;
@@ -1971,7 +2356,22 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
     _note.dispose();
     _returnDaysCtrl.dispose();
     _bankAccountCtrl.dispose();
+    _discountCtrl.dispose();
     super.dispose();
+  }
+
+  void _setDiscount(double d) {
+    setState(() {
+      _discountAmount = d.clamp(0, widget.total);
+      if (_discountAmount == 0) {
+        _discountCtrl.clear();
+      } else {
+        _discountCtrl.text = _discountAmount.round().toString();
+      }
+      _paidUzs.text = effectiveTotal.round().toString();
+      _paidUsd.text = '0';
+      _error = null;
+    });
   }
 
   void _setPaidUzs(double v) {
@@ -2037,7 +2437,9 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
         final decoded = img.decodeImage(Uint8List.fromList(bytes));
         if (decoded != null) {
           final resized = (decoded.width > 480 || decoded.height > 480)
-              ? img.copyResize(decoded, width: decoded.width >= decoded.height ? 480 : null, height: decoded.height > decoded.width ? 480 : null)
+              ? img.copyResize(decoded,
+                  width: decoded.width >= decoded.height ? 480 : null,
+                  height: decoded.height > decoded.width ? 480 : null)
               : decoded;
           final jpg = img.encodeJpg(resized, quality: 78);
           finalUrl = 'data:image/jpeg;base64,${base64Encode(jpg)}';
@@ -2048,7 +2450,8 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
         finalUrl = 'data:image/jpeg;base64,${base64Encode(bytes)}';
       }
 
-      LocalImageStore.saveCustomerImage(_selectedCustomerId, finalUrl, _phone.text, _name.text);
+      LocalImageStore.saveCustomerImage(
+          _selectedCustomerId, finalUrl, _phone.text, _name.text);
 
       if (mounted) {
         setState(() {
@@ -2077,7 +2480,9 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
       return;
     }
     final totalEquivalent = paidUzsVal + (paidUsdVal * rate);
-    final debt = (widget.total - totalEquivalent).clamp(0, double.infinity).toDouble();
+    final effTotal = effectiveTotal;
+    final debt =
+        (effTotal - totalEquivalent).clamp(0, double.infinity).toDouble();
     if (_isOrder) {
       if (_name.text.trim().isEmpty) {
         setState(() {
@@ -2093,11 +2498,21 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
         return;
       }
     }
-    final effectivePaid = totalEquivalent > widget.total ? widget.total : totalEquivalent;
+    final effectivePaid =
+        totalEquivalent > effTotal ? effTotal : totalEquivalent;
     final combinedNote = StringBuffer();
-    combinedNote.write('[Qaytarish: $_returnDays kun]');
-    if ((debt > 0.5 || _isOrder) && _debtDueDate != null) {
+    if (_discountAmount > 0) {
+      combinedNote.write('[Chegirma: ${money(_discountAmount)}]');
+    }
+    combinedNote.write(' [Qaytarish: $_returnDays kun]');
+    if (debt > 0.5 && _debtDueDate != null) {
       combinedNote.write(' [Nasiya muddati: ${formatDate(_debtDueDate!)}]');
+    }
+    if (_isOrder && _orderDeliveryDate != null) {
+      combinedNote
+          .write(' [Topshirish sanasi: ${formatDate(_orderDeliveryDate!)}]');
+      combinedNote.write(
+          ' [Topshirish turi: ${_orderDeliveryType == 'delivery' ? 'Yetkazib berish' : 'Olib ketish'}]');
     }
     if (_paymentMethod == 'bank' && _bankAccountCtrl.text.trim().isNotEmpty) {
       combinedNote.write(' [Hisob: ${_bankAccountCtrl.text.trim()}]');
@@ -2114,14 +2529,18 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
         paidUsd: paidUsdVal,
         status: _isOrder ? 'order' : 'completed',
         paymentMethod: _paymentMethod,
-        bankAccount: _bankAccountCtrl.text.trim().isNotEmpty ? _bankAccountCtrl.text.trim() : null,
-        debtDueDate: (debt > 0.5 || _isOrder) ? _debtDueDate : null,
-        note: combinedNote.toString(),
+        bankAccount: _bankAccountCtrl.text.trim().isNotEmpty
+            ? _bankAccountCtrl.text.trim()
+            : null,
+        debtDueDate: debt > 0.5 ? _debtDueDate : null,
+        note: combinedNote.toString().trim(),
         customerId: _selectedCustomerId,
         name: _name.text.trim().isNotEmpty ? _name.text.trim() : null,
         phone: _phone.text.trim().isNotEmpty ? _phone.text.trim() : null,
-        passport: _passport.text.trim().isNotEmpty ? _passport.text.trim() : null,
+        passport:
+            _passport.text.trim().isNotEmpty ? _passport.text.trim() : null,
         photoUrl: _photoUrl,
+        discount: _discountAmount > 0 ? _discountAmount : null,
       ),
     );
   }
@@ -2177,11 +2596,12 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
   @override
   Widget build(BuildContext context) {
     final rate = context.watch<CurrencyController>().usdRate;
-    final totalUsd = rate > 0 ? widget.total / rate : 0.0;
+    final effTotal = effectiveTotal;
+    final totalUsd = rate > 0 ? effTotal / rate : 0.0;
     final paidUzsVal = parseInput(_paidUzs.text) ?? 0.0;
     final paidUsdVal = parseInput(_paidUsd.text) ?? 0.0;
     final totalPaidEquivalent = paidUzsVal + (paidUsdVal * rate);
-    final diff = totalPaidEquivalent - widget.total;
+    final diff = totalPaidEquivalent - effTotal;
     final isOverpaid = diff > 0.5;
     final hasDebt = diff < -0.5;
     final debt = hasDebt ? -diff : 0.0;
@@ -2194,22 +2614,47 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
       title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(
           _isOrder ? 'Buyurtma rasmiylashtirish' : 'To‘lovni qabul qilish',
-          style: const TextStyle(fontSize: 14, color: AppColors.muted, fontWeight: FontWeight.w500),
+          style: const TextStyle(
+              fontSize: 14,
+              color: AppColors.muted,
+              fontWeight: FontWeight.w500),
         ),
         const SizedBox(height: 2),
         Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 10,
           children: [
-            Text(money(widget.total), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.green)),
-            Text('≈ ${moneyUsd(totalUsd)}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Color(0xFF10B981))),
+            Text(money(effTotal),
+                style: const TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.green)),
+            if (_discountAmount > 0)
+              Text(
+                '(${money(widget.total)})',
+                style: const TextStyle(
+                  fontSize: 15,
+                  decoration: TextDecoration.lineThrough,
+                  color: AppColors.muted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            Text('≈ ${moneyUsd(totalUsd)}',
+                style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF10B981))),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
               decoration: BoxDecoration(
                 color: const Color(0xFF10B981).withOpacity(0.12),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Text('\$1 = ${money(rate)}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF10B981))),
+              child: Text('\$1 = ${money(rate)}',
+                  style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF10B981))),
             ),
           ],
         ),
@@ -2217,714 +2662,1444 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
       content: SizedBox(
         width: 460,
         child: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            // Savdo yoki Buyurtma tanlash
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: context.isDark ? const Color(0xFF21262D) : const Color(0xFFEFF2F6),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => setState(() {
-                        _isOrder = false;
-                        _error = null;
-                        if (_paidUzs.text.isEmpty && _paidUsd.text.isEmpty) {
-                          _paidUzs.text = widget.total.round().toString();
-                        }
-                      }),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        decoration: BoxDecoration(
-                          color: !_isOrder
-                              ? (context.isDark ? AppColors.neonLime : AppColors.darkCard)
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          'Darhol Sotuv',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: !_isOrder
-                                ? (context.isDark ? AppColors.ink : Colors.white)
-                                : context.inkColor,
-                          ),
-                        ),
-                      ),
-                    ),
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Savdo yoki Buyurtma tanlash
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: context.isDark
+                        ? const Color(0xFF21262D)
+                        : const Color(0xFFEFF2F6),
+                    borderRadius: BorderRadius.circular(16),
                   ),
-                  Expanded(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => setState(() {
-                        _isOrder = true;
-                        _error = null;
-                      }),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        decoration: BoxDecoration(
-                          color: _isOrder
-                              ? (context.isDark ? AppColors.neonLime : AppColors.darkCard)
-                              : Colors.transparent,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: InkWell(
                           borderRadius: BorderRadius.circular(12),
-                        ),
-                        alignment: Alignment.center,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.assignment_rounded,
-                              size: 15,
-                              color: _isOrder
-                                  ? (context.isDark ? AppColors.ink : Colors.white)
-                                  : context.inkColor,
+                          onTap: () => setState(() {
+                            _isOrder = false;
+                            _error = null;
+                            if (_paidUzs.text.isEmpty &&
+                                _paidUsd.text.isEmpty) {
+                              _paidUzs.text = effTotal.round().toString();
+                            }
+                          }),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            decoration: BoxDecoration(
+                              color: !_isOrder
+                                  ? (context.isDark
+                                      ? AppColors.neonLime
+                                      : AppColors.darkCard)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(12),
                             ),
-                            const SizedBox(width: 5),
-                            Text(
-                              'Buyurtma (Pre-order)',
+                            alignment: Alignment.center,
+                            child: Text(
+                              'Darhol Sotuv',
                               style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w700,
-                                color: _isOrder
-                                    ? (context.isDark ? AppColors.ink : Colors.white)
+                                color: !_isOrder
+                                    ? (context.isDark
+                                        ? AppColors.ink
+                                        : Colors.white)
                                     : context.inkColor,
                               ),
                             ),
-                          ],
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // To'lov turi (Naqd, Karta, Bank hisob raqami)
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: context.isDark ? const Color(0xFF21262D) : const Color(0xFFEFF2F6),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
-                children: [
-                  _paymentMethodTab(
-                    id: 'naqd',
-                    label: 'Naqd',
-                    icon: Icons.payments_rounded,
-                  ),
-                  _paymentMethodTab(
-                    id: 'karta',
-                    label: 'Karta',
-                    icon: Icons.credit_card_rounded,
-                  ),
-                  _paymentMethodTab(
-                    id: 'bank',
-                    label: 'Bank hisobi',
-                    icon: Icons.account_balance_rounded,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-
-            if (_paymentMethod == 'bank') ...[
-              TextField(
-                controller: _bankAccountCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Bank hisob raqami / To‘lov topshirig‘i',
-                  hintText: '20208000... yoki to‘lov hujjati raqami',
-                  prefixIcon: Icon(Icons.account_balance_rounded, size: 18),
-                  helperText: 'Bank o‘tkazmasi (perechisleniye) uchun hisob raqam',
-                  helperStyle: TextStyle(fontSize: 10.5, color: AppColors.muted),
-                ),
-              ),
-              const SizedBox(height: 10),
-            ],
-
-            // To'lov kiritish (So'm va Dollar ikkalasi ham mavjud)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  flex: 3,
-                  child: TextField(
-                    controller: _paidUzs,
-                    autofocus: true,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      labelText: _isOrder ? 'Avans (So‘m)' : 'To‘lov (So‘m)',
-                      prefixIcon: const Icon(Icons.payments_outlined, size: 20),
-                    ),
-                    onChanged: (_) => setState(() => _error = null),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 2,
-                  child: TextField(
-                    controller: _paidUsd,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(
-                      labelText: _isOrder ? 'Avans (\$ USD)' : 'To‘lov (\$ USD)',
-                      prefixIcon: const Icon(Icons.attach_money_rounded, size: 20, color: Color(0xFF10B981)),
-                    ),
-                    onChanged: (_) => setState(() => _error = null),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-
-            // Tezkor to'lov tugmalari
-            Wrap(spacing: 8, runSpacing: 6, children: [
-              ActionChip(
-                avatar: const Icon(Icons.payments_rounded, size: 14),
-                label: Text(_isOrder ? 'To‘liq avans (So‘m)' : 'To‘liq so‘mda'),
-                onPressed: () => _setPaidUzs(widget.total),
-              ),
-              ActionChip(
-                avatar: const Icon(Icons.attach_money_rounded, size: 14, color: Color(0xFF10B981)),
-                label: Text(_isOrder ? 'To‘liq (\$ USD)' : 'To‘liq dollarda (${moneyUsd(totalUsd)})'),
-                onPressed: () => _setPaidUsd(totalUsd),
-              ),
-              ActionChip(
-                label: const Text('50% / 50% aralash'),
-                onPressed: () => _setSplit(widget.total / 2, (widget.total / 2) / rate),
-              ),
-              ActionChip(
-                label: Text(_isOrder ? 'Avanssiz (0)' : 'Hammasi nasiya'),
-                onPressed: () => _setSplit(0, 0),
-              ),
-            ]),
-            const SizedBox(height: 12),
-
-            // Holat va hisob-kitob ko'rsatkichi
-            if (_isOrder)
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF3B82F6).withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFF3B82F6).withOpacity(0.3)),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(Icons.info_outline_rounded, size: 20, color: Color(0xFF3B82F6)),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Buyurtma holati',
-                            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Mahsulotlar ombordan topshirilganda yechiladi. Qabul qilingan avans: ${money(totalPaidEquivalent)} (≈ ${moneyUsd(totalPaidEquivalent / rate)}). Qoldiq: ${money(debt)}.',
-                            style: TextStyle(fontSize: 11.5, color: context.inkColor, height: 1.3),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            else
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: isOverpaid
-                      ? const Color(0xFFE8F5E9)
-                      : (hasDebt ? const Color(0xFFFFF1DC) : AppColors.greenSoft),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: isOverpaid
-                        ? const Color(0xFF4CAF50).withOpacity(0.3)
-                        : (hasDebt ? const Color(0xFFFFA000).withOpacity(0.3) : Colors.transparent),
-                  ),
-                ),
-                child: Row(children: [
-                  Icon(
-                    isOverpaid
-                        ? Icons.price_check_rounded
-                        : (hasDebt ? Icons.schedule_rounded : Icons.check_circle_rounded),
-                    size: 20,
-                    color: isOverpaid
-                        ? const Color(0xFF2E7D32)
-                        : (hasDebt ? const Color(0xFFC77700) : AppColors.green),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isOverpaid
-                              ? 'Qaytim berilishi kerak: ${money(change)} (≈ ${moneyUsd(change / rate)})'
-                              : (hasDebt
-                                  ? 'Nasiya (qarz): ${money(debt)} (≈ ${moneyUsd(debt / rate)})'
-                                  : 'To‘liq to‘landi (0 qoldiq)'),
-                          style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            color: isOverpaid
-                                ? const Color(0xFF1B5E20)
-                                : (hasDebt ? const Color(0xFFB45309) : AppColors.ink),
-                          ),
-                        ),
-                        if (paidUsdVal > 0)
-                          Text(
-                            'To‘landi: ${money(paidUzsVal)} + ${moneyUsd(paidUsdVal)} (Jami: ${money(totalPaidEquivalent)})',
-                            style: TextStyle(fontSize: 11, color: context.mutedColor),
-                          ),
-                      ],
-                    ),
-                  ),
-                ]),
-              ),
-            const SizedBox(height: 14),
-
-            // Nasiya qaytarilish sanasi (qarz yoki buyurtma bo'lsa)
-            if (hasDebt || _isOrder) ...[
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: context.isDark ? const Color(0xFF2D2415) : const Color(0xFFFFFBEB),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.4)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.event_available_rounded, size: 18, color: Color(0xFFD97706)),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Nasiya qaytarilish sanasi:',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: context.inkColor,
-                            ),
-                          ),
-                        ),
-                        InkWell(
-                          borderRadius: BorderRadius.circular(8),
-                          onTap: () async {
-                            final now = DateTime.now();
-                            final picked = await showDatePicker(
-                              context: context,
-                              initialDate: _debtDueDate ?? now.add(const Duration(days: 14)),
-                              firstDate: now,
-                              lastDate: now.add(const Duration(days: 730)),
-                            );
-                            if (picked != null) {
-                              setState(() => _debtDueDate = picked);
-                            }
-                          },
+                      Expanded(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () => setState(() {
+                            _isOrder = true;
+                            _error = null;
+                          }),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            padding: const EdgeInsets.symmetric(vertical: 8),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFD97706).withOpacity(0.15),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: const Color(0xFFD97706).withOpacity(0.4)),
+                              color: _isOrder
+                                  ? (context.isDark
+                                      ? AppColors.neonLime
+                                      : AppColors.darkCard)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(12),
                             ),
+                            alignment: Alignment.center,
                             child: Row(
-                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(Icons.edit_calendar_rounded, size: 14, color: Color(0xFFD97706)),
+                                Icon(
+                                  Icons.assignment_rounded,
+                                  size: 15,
+                                  color: _isOrder
+                                      ? (context.isDark
+                                          ? AppColors.ink
+                                          : Colors.white)
+                                      : context.inkColor,
+                                ),
                                 const SizedBox(width: 5),
                                 Text(
-                                  _debtDueDate != null ? formatDate(_debtDueDate!) : 'Sanani tanlash',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFFD97706),
+                                  'Buyurtma (Pre-order)',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: _isOrder
+                                        ? (context.isDark
+                                            ? AppColors.ink
+                                            : Colors.white)
+                                        : context.inkColor,
                                   ),
                                 ),
                               ],
                             ),
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final d in [7, 14, 30, 60])
-                          ChoiceChip(
-                            label: Text('+$d kun', style: const TextStyle(fontSize: 11)),
-                            selected: _debtDueDate != null &&
-                                (_debtDueDate!.difference(DateTime.now()).inDays - d).abs() <= 1,
-                            onSelected: (sel) {
-                              if (sel) {
-                                setState(() {
-                                  _debtDueDate = DateTime.now().add(Duration(days: d));
-                                });
-                              }
-                            },
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-            ],
-
-            // Buyurtma izohi / topshirish muddati
-            if (_isOrder) ...[
-              TextField(
-                controller: _note,
-                decoration: const InputDecoration(
-                  labelText: 'Buyurtma izohi / topshirish muddati',
-                  hintText: 'Masalan: 3 kundan keyin olib ketadi, o‘lchami...',
-                  prefixIcon: Icon(Icons.event_note_rounded),
-                ),
-              ),
-              const SizedBox(height: 14),
-            ],
-
-            // Mahsulotni qaytarish muddati (uzog'i 30 kun)
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: context.isDark ? const Color(0xFF1E2822) : const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: context.borderColor),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.assignment_return_outlined, size: 17, color: Color(0xFF10B981)),
-                      const SizedBox(width: 7),
-                      Expanded(
-                        child: Text(
-                          'Mahsulotni qaytarish muddati (uzog‘i 30 kun):',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: context.inkColor),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF10B981).withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          '$_returnDays kun',
-                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF10B981)),
-                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+                ),
+                const SizedBox(height: 12),
+
+                // To'lov turi (Naqd, Karta, Bank hisob raqami)
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: context.isDark
+                        ? const Color(0xFF21262D)
+                        : const Color(0xFFEFF2F6),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
                     children: [
-                      for (final d in [3, 7, 14, 30])
-                        ChoiceChip(
-                          label: Text('$d kun', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
-                          selected: _returnDays == d,
-                          onSelected: (sel) {
-                            if (sel) {
-                              setState(() {
-                                _returnDays = d;
-                                _returnDaysCtrl.text = d.toString();
-                              });
-                            }
-                          },
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        ),
-                      SizedBox(
-                        width: 90,
-                        child: TextField(
-                          controller: _returnDaysCtrl,
-                          keyboardType: TextInputType.number,
-                          textAlign: TextAlign.center,
-                          decoration: InputDecoration(
-                            hintText: '1..30',
-                            suffixText: 'kun',
-                            isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                          ),
-                          onChanged: (val) {
-                            final n = int.tryParse(val.trim());
-                            if (n != null) {
-                              final clamped = n.clamp(1, 30);
-                              setState(() => _returnDays = clamped);
-                            }
-                          },
-                        ),
+                      _paymentMethodTab(
+                        id: 'naqd',
+                        label: 'Naqd',
+                        icon: Icons.payments_rounded,
+                      ),
+                      _paymentMethodTab(
+                        id: 'karta',
+                        label: 'Karta',
+                        icon: Icons.credit_card_rounded,
+                      ),
+                      _paymentMethodTab(
+                        id: 'bank',
+                        label: 'Bank hisobi',
+                        icon: Icons.account_balance_rounded,
                       ),
                     ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            // Mijoz ma'lumotlari sarlavhasi
-            Row(
-              children: [
-                const Icon(Icons.person_outline_rounded, size: 18, color: AppColors.muted),
-                const SizedBox(width: 6),
-                Text(
-                  'Xaridor ma‘lumotlari',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: context.inkColor),
-                ),
-                const Spacer(),
-                if (_selectedCustomerId != null)
-                  TextButton.icon(
-                    onPressed: _clearCustomer,
-                    icon: const Icon(Icons.person_add_rounded, size: 15),
-                    label: const Text('Yangi mijoz', style: TextStyle(fontSize: 11)),
-                    style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 6),
-
-            // Tanlangan doimiy mijoz kartasi
-            if (_selectedCustomerId != null) ...[
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(
-                  color: AppColors.green.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.green.withValues(alpha: 0.35)),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.check_circle_rounded, color: AppColors.green, size: 22),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _name.text,
-                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: context.inkColor),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Tanlangan mijoz • Xaridlar va chek ushbu mijozga saqlanadi',
-                            style: TextStyle(fontSize: 11, color: context.mutedColor),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded, size: 18),
-                      tooltip: 'Boshqa mijoz tanlash',
-                      onPressed: _clearCustomer,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
-            ] else ...[
-              // Doimiy mijozlarni tezkor tanlash
-              if (_existingCustomers.isNotEmpty) ...[
-                SizedBox(
-                  height: 34,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _existingCustomers.take(6).length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 6),
-                    itemBuilder: (_, i) {
-                      final c = _existingCustomers[i];
-                      return ActionChip(
-                        avatar: const Icon(Icons.person_outline_rounded, size: 14),
-                        label: Text(c.name, style: const TextStyle(fontSize: 11)),
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        onPressed: () => _selectCustomer(c),
-                      );
-                    },
                   ),
                 ),
                 const SizedBox(height: 10),
-              ],
-            ],
 
-            // Ism
-            TextField(
-              controller: _name,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: hasDebt ? 'Mijoz Ism-Familiyasi * (Nasiya uchun majburiy)' : 'Mijoz Ism-Familiyasi',
-                hintText: 'Masalan: Rustam Karimov',
-                prefixIcon: const Icon(Icons.person_rounded, size: 18),
-                helperText: 'Mijoz nomi kiritilsa, xaridlar uning profiliga avtomatik saqlanadi',
-                helperStyle: const TextStyle(fontSize: 10.5, color: AppColors.muted),
-              ),
-            ),
-            const SizedBox(height: 10),
-
-            // Telefon
-            TextField(
-              controller: _phone,
-              keyboardType: TextInputType.phone,
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                labelText: 'Telefon raqami',
-                hintText: '+998 90 123 45 67',
-                prefixIcon: Icon(Icons.phone_rounded, size: 18),
-              ),
-            ),
-            const SizedBox(height: 10),
-
-            // Pasport
-            TextField(
-              controller: _passport,
-              textCapitalization: TextCapitalization.characters,
-              decoration: const InputDecoration(
-                labelText: 'Pasport seriya va raqami',
-                hintText: 'AA 1234567',
-                prefixIcon: Icon(Icons.badge_rounded, size: 18),
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Pasport / Mijoz fotosurati qismi
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: context.isDark ? const Color(0xFF1E2822) : const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: context.borderColor),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.camera_alt_outlined, size: 16, color: AppColors.muted),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Pasport / Mijoz surati',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: context.inkColor),
-                      ),
-                    ],
+                if (_paymentMethod == 'bank') ...[
+                  TextField(
+                    controller: _bankAccountCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Bank hisob raqami / To‘lov topshirig‘i',
+                      hintText: '20208000... yoki to‘lov hujjati raqami',
+                      prefixIcon: Icon(Icons.account_balance_rounded, size: 18),
+                      helperText:
+                          'Bank o‘tkazmasi (perechisleniye) uchun hisob raqam',
+                      helperStyle:
+                          TextStyle(fontSize: 10.5, color: AppColors.muted),
+                    ),
                   ),
-                  const SizedBox(height: 8),
-                  if (_photoUrl != null && _photoUrl!.isNotEmpty) ...[
-                    Row(
-                      children: [
-                        GestureDetector(
-                          onTap: () => showProductImagePreview(
-                            context,
-                            imageUrl: _photoUrl,
-                            name: _name.text.isNotEmpty ? _name.text : 'Xaridor surati',
-                            subtitle: 'Pasport: ${_passport.text.isNotEmpty ? _passport.text : 'Yo‘q'}',
-                          ),
-                          child: ProductThumbnail(
-                            imageUrl: _photoUrl,
-                            name: _name.text,
-                            size: 64,
-                            borderRadius: 14,
-                          ),
+                  const SizedBox(height: 10),
+                ],
+
+                // To'lov kiritish (So'm va Dollar ikkalasi ham mavjud)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: TextField(
+                        controller: _paidUzs,
+                        autofocus: true,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText:
+                              _isOrder ? 'Avans (So‘m)' : 'To‘lov (So‘m)',
+                          prefixIcon:
+                              const Icon(Icons.payments_outlined, size: 20),
                         ),
-                        const SizedBox(width: 12),
+                        onChanged: (_) => setState(() => _error = null),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: _paidUsd,
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        decoration: InputDecoration(
+                          labelText:
+                              _isOrder ? 'Avans (\$ USD)' : 'To‘lov (\$ USD)',
+                          prefixIcon: const Icon(Icons.attach_money_rounded,
+                              size: 20, color: Color(0xFF10B981)),
+                        ),
+                        onChanged: (_) => setState(() => _error = null),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+
+                // Tezkor to'lov tugmalari
+                Wrap(spacing: 8, runSpacing: 6, children: [
+                  ActionChip(
+                    avatar: const Icon(Icons.payments_rounded, size: 14),
+                    label: Text(
+                        _isOrder ? 'To‘liq avans (So‘m)' : 'To‘liq so‘mda'),
+                    onPressed: () => _setPaidUzs(effTotal),
+                  ),
+                  ActionChip(
+                    avatar: const Icon(Icons.attach_money_rounded,
+                        size: 14, color: Color(0xFF10B981)),
+                    label: Text(_isOrder
+                        ? 'To‘liq (\$ USD)'
+                        : 'To‘liq dollarda (${moneyUsd(totalUsd)})'),
+                    onPressed: () => _setPaidUsd(totalUsd),
+                  ),
+                  ActionChip(
+                    label: const Text('50% / 50% aralash'),
+                    onPressed: () =>
+                        _setSplit(effTotal / 2, (effTotal / 2) / rate),
+                  ),
+                  ActionChip(
+                    label: Text(_isOrder ? 'Avanssiz (0)' : 'Hammasi nasiya'),
+                    onPressed: () => _setSplit(0, 0),
+                  ),
+                ]),
+                const SizedBox(height: 12),
+
+                // Holat va hisob-kitob ko'rsatkichi
+                if (_isOrder)
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF3B82F6).withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                          color: const Color(0xFF3B82F6).withOpacity(0.3)),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(Icons.info_outline_rounded,
+                            size: 20, color: Color(0xFF3B82F6)),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('Rasm saqlandi', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.green)),
+                              const Text(
+                                'Buyurtma holati',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w700, fontSize: 13),
+                              ),
                               const SizedBox(height: 2),
-                              const Text('To‘liq ko‘rish uchun rasmni bosing', style: TextStyle(fontSize: 11, color: AppColors.muted)),
-                              const SizedBox(height: 6),
-                              Row(
-                                children: [
-                                  InkWell(
-                                    onTap: () => _pickImage(ImageSource.camera),
-                                    child: const Text('Qayta olish', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.green)),
-                                  ),
-                                  const SizedBox(width: 14),
-                                  InkWell(
-                                    onTap: () => setState(() => _photoUrl = null),
-                                    child: const Text('O‘chirish', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.danger)),
-                                  ),
-                                ],
+                              Text(
+                                'Mahsulotlar ombordan topshirilganda yechiladi. Qabul qilingan avans: ${money(totalPaidEquivalent)} (≈ ${moneyUsd(totalPaidEquivalent / rate)}). Qoldiq: ${money(debt)}.',
+                                style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: context.inkColor,
+                                    height: 1.3),
                               ),
                             ],
                           ),
                         ),
                       ],
                     ),
-                  ] else ...[
-                    if (_uploadingImage)
-                      const Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(12),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-                              SizedBox(width: 10),
-                              Text('Rasm yuklanmoqda...', style: TextStyle(fontSize: 12)),
-                            ],
-                          ),
-                        ),
-                      )
-                    else
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () => _pickImage(ImageSource.camera),
-                              icon: const Icon(Icons.photo_camera_rounded, size: 16),
-                              label: const Text('Kamera', style: TextStyle(fontSize: 12)),
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(vertical: 10),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  )
+                else
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: isOverpaid
+                          ? const Color(0xFFE8F5E9)
+                          : (hasDebt
+                              ? const Color(0xFFFFF1DC)
+                              : AppColors.greenSoft),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: isOverpaid
+                            ? const Color(0xFF4CAF50).withOpacity(0.3)
+                            : (hasDebt
+                                ? const Color(0xFFFFA000).withOpacity(0.3)
+                                : Colors.transparent),
+                      ),
+                    ),
+                    child: Row(children: [
+                      Icon(
+                        isOverpaid
+                            ? Icons.price_check_rounded
+                            : (hasDebt
+                                ? Icons.schedule_rounded
+                                : Icons.check_circle_rounded),
+                        size: 20,
+                        color: isOverpaid
+                            ? const Color(0xFF2E7D32)
+                            : (hasDebt
+                                ? const Color(0xFFC77700)
+                                : AppColors.green),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isOverpaid
+                                  ? 'Qaytim berilishi kerak: ${money(change)} (≈ ${moneyUsd(change / rate)})'
+                                  : (hasDebt
+                                      ? 'Nasiya (qarz): ${money(debt)} (≈ ${moneyUsd(debt / rate)})'
+                                      : 'To‘liq to‘landi (0 qoldiq)'),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: isOverpaid
+                                    ? const Color(0xFF1B5E20)
+                                    : (hasDebt
+                                        ? const Color(0xFFB45309)
+                                        : AppColors.ink),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () => _pickImage(ImageSource.gallery),
-                              icon: const Icon(Icons.photo_library_rounded, size: 16),
-                              label: const Text('Galereya', style: TextStyle(fontSize: 12)),
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(vertical: 10),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            if (paidUsdVal > 0)
+                              Text(
+                                'To‘landi: ${money(paidUzsVal)} + ${moneyUsd(paidUsdVal)} (Jami: ${money(totalPaidEquivalent)})',
+                                style: TextStyle(
+                                    fontSize: 11, color: context.mutedColor),
                               ),
+                          ],
+                        ),
+                      ),
+                    ]),
+                  ),
+                const SizedBox(height: 14),
+
+                // Nasiya qaytarilish sanasi (faqat to'lanmagan qoldiq / nasiya bo'lsa chiqadi)
+                if (hasDebt) ...[
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: context.isDark
+                          ? const Color(0xFF2D2415)
+                          : const Color(0xFFFFFBEB),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                          color: const Color(0xFFF59E0B).withOpacity(0.4)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.event_available_rounded,
+                                size: 18, color: Color(0xFFD97706)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _isOrder
+                                    ? 'Qoldiq to‘lov (Nasiya) muddati:'
+                                    : 'Nasiya qaytarilish sanasi:',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: context.inkColor,
+                                ),
+                              ),
+                            ),
+                            InkWell(
+                              borderRadius: BorderRadius.circular(8),
+                              onTap: () async {
+                                final now = DateTime.now();
+                                final picked = await showDatePicker(
+                                  context: context,
+                                  initialDate: _debtDueDate ??
+                                      now.add(const Duration(days: 14)),
+                                  firstDate: now,
+                                  lastDate: now.add(const Duration(days: 730)),
+                                );
+                                if (picked != null) {
+                                  setState(() => _debtDueDate = picked);
+                                }
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color:
+                                      const Color(0xFFD97706).withOpacity(0.15),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                      color: const Color(0xFFD97706)
+                                          .withOpacity(0.4)),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.edit_calendar_rounded,
+                                        size: 14, color: Color(0xFFD97706)),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      _debtDueDate != null
+                                          ? formatDate(_debtDueDate!)
+                                          : 'Sanani tanlash',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFFD97706),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final d in [7, 14, 30, 60])
+                              ChoiceChip(
+                                label: Text('+$d kun',
+                                    style: const TextStyle(fontSize: 11)),
+                                selected: _debtDueDate != null &&
+                                    (_debtDueDate!
+                                                    .difference(DateTime.now())
+                                                    .inDays -
+                                                d)
+                                            .abs() <=
+                                        1,
+                                onSelected: (sel) {
+                                  if (sel) {
+                                    setState(() {
+                                      _debtDueDate =
+                                          DateTime.now().add(Duration(days: d));
+                                    });
+                                  }
+                                },
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8)),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+
+                // Buyurtmani olib ketish / topshirish sanasi va turi
+                if (_isOrder) ...[
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: context.isDark
+                          ? const Color(0xFF152233)
+                          : const Color(0xFFEFF6FF),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                          color: const Color(0xFF3B82F6).withOpacity(0.4)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.local_shipping_rounded,
+                                size: 18, color: Color(0xFF2563EB)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Mahsulotni olib ketish / topshirish sanasi:',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: context.inkColor,
+                                ),
+                              ),
+                            ),
+                            InkWell(
+                              borderRadius: BorderRadius.circular(8),
+                              onTap: () async {
+                                final now = DateTime.now();
+                                final picked = await showDatePicker(
+                                  context: context,
+                                  initialDate: _orderDeliveryDate ??
+                                      now.add(const Duration(days: 3)),
+                                  firstDate:
+                                      DateTime(now.year, now.month, now.day),
+                                  lastDate: now.add(const Duration(days: 730)),
+                                  helpText:
+                                      'Buyurtmani topshirish / olib ketish sanasi',
+                                  cancelText: 'Bekor qilish',
+                                  confirmText: 'Tanlash',
+                                );
+                                if (picked != null) {
+                                  setState(() => _orderDeliveryDate = picked);
+                                }
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color:
+                                      const Color(0xFF2563EB).withOpacity(0.14),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                      color: const Color(0xFF2563EB)
+                                          .withOpacity(0.4)),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.edit_calendar_rounded,
+                                        size: 14, color: Color(0xFF2563EB)),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      _orderDeliveryDate != null
+                                          ? formatDate(_orderDeliveryDate!)
+                                          : 'Sanani tanlash',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF2563EB),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final item in [
+                              (days: 0, label: 'Bugun'),
+                              (days: 3, label: '+3 kun'),
+                              (days: 7, label: '+7 kun'),
+                              (days: 14, label: '+14 kun'),
+                              (days: 30, label: '+30 kun'),
+                            ])
+                              ChoiceChip(
+                                label: Text(item.label,
+                                    style: const TextStyle(fontSize: 11)),
+                                selected: _orderDeliveryDate != null &&
+                                    DateTime(
+                                            _orderDeliveryDate!.year,
+                                            _orderDeliveryDate!.month,
+                                            _orderDeliveryDate!.day) ==
+                                        DateTime(
+                                                DateTime.now().year,
+                                                DateTime.now().month,
+                                                DateTime.now().day)
+                                            .add(Duration(days: item.days)),
+                                onSelected: (sel) {
+                                  if (sel) {
+                                    final now = DateTime.now();
+                                    setState(() {
+                                      _orderDeliveryDate =
+                                          DateTime(now.year, now.month, now.day)
+                                              .add(Duration(days: item.days));
+                                    });
+                                  }
+                                },
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8)),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: ChoiceChip(
+                                label: const Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.storefront_rounded, size: 14),
+                                    SizedBox(width: 4),
+                                    Text('Olib ketadi',
+                                        style: TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w600)),
+                                  ],
+                                ),
+                                selected: _orderDeliveryType == 'pickup',
+                                onSelected: (sel) {
+                                  if (sel)
+                                    setState(
+                                        () => _orderDeliveryType = 'pickup');
+                                },
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8)),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: ChoiceChip(
+                                label: const Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.local_shipping_outlined,
+                                        size: 14),
+                                    SizedBox(width: 4),
+                                    Text('Chiqarib yuborish',
+                                        style: TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w600)),
+                                  ],
+                                ),
+                                selected: _orderDeliveryType == 'delivery',
+                                onSelected: (sel) {
+                                  if (sel)
+                                    setState(
+                                        () => _orderDeliveryType = 'delivery');
+                                },
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _note,
+                    decoration: const InputDecoration(
+                      labelText: 'Buyurtma izohi (o‘lcham, manzil...)',
+                      hintText: 'Masalan: 60x60 kesib tayyorlash, manzil...',
+                      prefixIcon: Icon(Icons.event_note_rounded),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+
+                // Mahsulotni qaytarish muddati (uzog'i 30 kun)
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: context.isDark
+                        ? const Color(0xFF1E2822)
+                        : const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: context.borderColor),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.assignment_return_outlined,
+                              size: 17, color: Color(0xFF10B981)),
+                          const SizedBox(width: 7),
+                          Expanded(
+                            child: Text(
+                              'Mahsulotni qaytarish muddati (uzog‘i 30 kun):',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: context.inkColor),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF10B981).withOpacity(0.12),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              '$_returnDays kun',
+                              style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF10B981)),
                             ),
                           ),
                         ],
                       ),
-                  ],
-                ],
-              ),
-            ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          for (final d in [3, 7, 14, 30])
+                            ChoiceChip(
+                              label: Text('$d kun',
+                                  style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600)),
+                              selected: _returnDays == d,
+                              onSelected: (sel) {
+                                if (sel) {
+                                  setState(() {
+                                    _returnDays = d;
+                                    _returnDaysCtrl.text = d.toString();
+                                  });
+                                }
+                              },
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8)),
+                            ),
+                          SizedBox(
+                            width: 90,
+                            child: TextField(
+                              controller: _returnDaysCtrl,
+                              keyboardType: TextInputType.number,
+                              textAlign: TextAlign.center,
+                              decoration: InputDecoration(
+                                hintText: '1..30',
+                                suffixText: 'kun',
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 8),
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8)),
+                              ),
+                              onChanged: (val) {
+                                final n = int.tryParse(val.trim());
+                                if (n != null) {
+                                  final clamped = n.clamp(1, 30);
+                                  setState(() => _returnDays = clamped);
+                                }
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
 
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12, fontWeight: FontWeight.w600)),
-              ),
-          ]),
+                // Mijoz ma'lumotlari sarlavhasi
+                Row(
+                  children: [
+                    const Icon(Icons.person_outline_rounded,
+                        size: 18, color: AppColors.muted),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Xaridor ma‘lumotlari',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                          color: context.inkColor),
+                    ),
+                    const Spacer(),
+                    if (_selectedCustomerId != null)
+                      TextButton.icon(
+                        onPressed: _clearCustomer,
+                        icon: const Icon(Icons.person_add_rounded, size: 15),
+                        label: const Text('Yangi mijoz',
+                            style: TextStyle(fontSize: 11)),
+                        style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+
+                // Tanlangan doimiy mijoz kartasi
+                if (_selectedCustomerId != null) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: AppColors.green.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                          color: AppColors.green.withValues(alpha: 0.35)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.check_circle_rounded,
+                            color: AppColors.green, size: 22),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _name.text,
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 13,
+                                    color: context.inkColor),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Tanlangan mijoz • Xaridlar va chek ushbu mijozga saqlanadi',
+                                style: TextStyle(
+                                    fontSize: 11, color: context.mutedColor),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                          tooltip: 'Boshqa mijoz tanlash',
+                          onPressed: _clearCustomer,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ] else ...[
+                  // Qidiruv bo'yicha topilgan mijozlar ro'yxati (tepada ko'rsatiladi)
+                  Builder(
+                    builder: (context) {
+                      final nameQ = _name.text.trim().toLowerCase();
+                      final phoneQ =
+                          _phone.text.replaceAll(RegExp(r'[^0-9]'), '');
+
+                      int scoreCustomer(Customer c, String nq, String pq) {
+                        final name = c.name.toLowerCase().trim();
+                        final phone =
+                            (c.phone ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+                        int score = 0;
+
+                        if (nq.isNotEmpty) {
+                          if (name == nq) {
+                            score += 1000; // Aniq to'liq mos kelish
+                          } else if (name.startsWith(nq)) {
+                            score +=
+                                600; // Shu so'z bilan boshlanadi (eng o'xshashi birinchi chiqadi)
+                          } else {
+                            final words = name.split(RegExp(r'[\s_.-]+'));
+                            if (words.any((w) => w.startsWith(nq))) {
+                              score +=
+                                  400; // Biror so'zi (ism/familiya) shu bilan boshlanadi
+                            } else if (name.contains(nq)) {
+                              score += 150; // Nomining biror joyida bor
+                            }
+                          }
+                        }
+
+                        if (pq.isNotEmpty && phone.isNotEmpty) {
+                          if (phone == pq) {
+                            score += 1000; // Telefon to'liq bir xil
+                          } else if (phone.endsWith(pq) ||
+                              phone.startsWith(pq)) {
+                            score += 500; // Telefon oxiri yoki boshi mos
+                          } else if (phone.contains(pq)) {
+                            score += 200; // Telefon ichida bor
+                          }
+                        }
+
+                        return score;
+                      }
+
+                      final scored = <({Customer customer, int score})>[];
+                      if (nameQ.length >= 2 || phoneQ.length >= 3) {
+                        for (final c in _existingCustomers) {
+                          if (_selectedCustomerId != null &&
+                              c.id == _selectedCustomerId) continue;
+                          final s = scoreCustomer(c, nameQ, phoneQ);
+                          if (s > 0) scored.add((customer: c, score: s));
+                        }
+                        scored.sort((a, b) {
+                          final cmp = b.score.compareTo(a.score);
+                          if (cmp != 0) return cmp;
+                          return a.customer.name.compareTo(b.customer.name);
+                        });
+                      }
+                      final matchingCustomers =
+                          scored.map((e) => e.customer).toList();
+
+                      if (matchingCustomers.isNotEmpty) {
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: context.isDark
+                                ? const Color(0xFF162319)
+                                : const Color(0xFFF0FDF4),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                                color: AppColors.green.withValues(alpha: 0.4),
+                                width: 1.2),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(Icons.person_search_rounded,
+                                      size: 16, color: AppColors.green),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'Mavjud mijozlar topildi (${matchingCustomers.length} ta):',
+                                    style: const TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.green),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              ConstrainedBox(
+                                constraints:
+                                    const BoxConstraints(maxHeight: 140),
+                                child: ListView.separated(
+                                  shrinkWrap: true,
+                                  itemCount: matchingCustomers.length,
+                                  separatorBuilder: (_, __) => Divider(
+                                      height: 8,
+                                      color:
+                                          context.borderColor.withOpacity(0.5)),
+                                  itemBuilder: (context, i) {
+                                    final c = matchingCustomers[i];
+                                    final isTopMatch = i == 0;
+                                    return InkWell(
+                                      onTap: () => _selectCustomer(c),
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 6, vertical: 5),
+                                        decoration: isTopMatch
+                                            ? BoxDecoration(
+                                                color: AppColors.green
+                                                    .withValues(alpha: 0.08),
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                              )
+                                            : null,
+                                        child: Row(
+                                          children: [
+                                            CircleAvatar(
+                                              radius: 14,
+                                              backgroundColor: isTopMatch
+                                                  ? AppColors.green
+                                                  : AppColors.green
+                                                      .withValues(alpha: 0.15),
+                                              child: Text(
+                                                c.name.isNotEmpty
+                                                    ? c.name[0].toUpperCase()
+                                                    : '?',
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: isTopMatch
+                                                      ? Colors.white
+                                                      : AppColors.green,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Row(
+                                                    children: [
+                                                      Flexible(
+                                                        child: Text(
+                                                          c.name,
+                                                          style: TextStyle(
+                                                            fontSize: 12.5,
+                                                            fontWeight:
+                                                                FontWeight.w700,
+                                                            color: context
+                                                                .inkColor,
+                                                          ),
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                        ),
+                                                      ),
+                                                      if (isTopMatch) ...[
+                                                        const SizedBox(
+                                                            width: 6),
+                                                        Container(
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .symmetric(
+                                                                  horizontal: 5,
+                                                                  vertical: 1),
+                                                          decoration:
+                                                              BoxDecoration(
+                                                            color: AppColors
+                                                                .green
+                                                                .withValues(
+                                                                    alpha:
+                                                                        0.18),
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(
+                                                                        4),
+                                                          ),
+                                                          child: const Text(
+                                                            'Eng mos',
+                                                            style: TextStyle(
+                                                              fontSize: 9.5,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w800,
+                                                              color: AppColors
+                                                                  .green,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ],
+                                                  ),
+                                                  if (c.phone != null &&
+                                                      c.phone!.isNotEmpty)
+                                                    Text(c.phone!,
+                                                        style: TextStyle(
+                                                            fontSize: 10.5,
+                                                            color: context
+                                                                .mutedColor)),
+                                                ],
+                                              ),
+                                            ),
+                                            if (c.totalDebt > 0.01)
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 6,
+                                                        vertical: 2),
+                                                decoration: BoxDecoration(
+                                                  color: const Color(0xFFEF4444)
+                                                      .withOpacity(0.12),
+                                                  borderRadius:
+                                                      BorderRadius.circular(6),
+                                                ),
+                                                child: Text(
+                                                    'Qarzi: ${money(c.totalDebt)}',
+                                                    style: const TextStyle(
+                                                        fontSize: 10,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        color:
+                                                            Color(0xFFEF4444))),
+                                              ),
+                                            const SizedBox(width: 4),
+                                            const Icon(
+                                                Icons.arrow_forward_ios_rounded,
+                                                size: 11,
+                                                color: AppColors.muted),
+                                          ],
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      } else if (nameQ.isEmpty &&
+                          phoneQ.isEmpty &&
+                          _existingCustomers.isNotEmpty) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: SizedBox(
+                            height: 34,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              itemCount: _existingCustomers.take(8).length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(width: 6),
+                              itemBuilder: (_, i) {
+                                final c = _existingCustomers[i];
+                                return ActionChip(
+                                  avatar: const Icon(
+                                      Icons.person_outline_rounded,
+                                      size: 14),
+                                  label: Text(c.name,
+                                      style: const TextStyle(fontSize: 11)),
+                                  padding:
+                                      const EdgeInsets.symmetric(horizontal: 4),
+                                  onPressed: () => _selectCustomer(c),
+                                );
+                              },
+                            ),
+                          ),
+                        );
+                      }
+                      return const SizedBox.shrink();
+                    },
+                  ),
+                ],
+
+                // Ism
+                TextField(
+                  controller: _name,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    labelText: hasDebt
+                        ? 'Mijoz Ism-Familiyasi * (Nasiya uchun majburiy)'
+                        : 'Mijoz Ism-Familiyasi',
+                    hintText: 'Masalan: Rustam Karimov',
+                    prefixIcon: const Icon(Icons.person_rounded, size: 18),
+                    helperText:
+                        'Mijoz nomi kiritilsa, xaridlar uning profiliga avtomatik saqlanadi',
+                    helperStyle:
+                        const TextStyle(fontSize: 10.5, color: AppColors.muted),
+                  ),
+                ),
+                const SizedBox(height: 10),
+
+                // Telefon
+                TextField(
+                  controller: _phone,
+                  keyboardType: TextInputType.phone,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    labelText: 'Telefon raqami',
+                    hintText: '+998 90 123 45 67',
+                    prefixIcon: Icon(Icons.phone_rounded, size: 18),
+                  ),
+                ),
+                const SizedBox(height: 10),
+
+                // Pasport / Mijoz fotosurati qismi
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: context.isDark
+                        ? const Color(0xFF1E2822)
+                        : const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: context.borderColor),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.camera_alt_outlined,
+                              size: 16, color: AppColors.muted),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Pasport / Mijoz surati',
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: context.inkColor),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      if (_photoUrl != null && _photoUrl!.isNotEmpty) ...[
+                        Row(
+                          children: [
+                            GestureDetector(
+                              onTap: () => showProductImagePreview(
+                                context,
+                                imageUrl: _photoUrl,
+                                name: _name.text.isNotEmpty
+                                    ? _name.text
+                                    : 'Xaridor surati',
+                                subtitle:
+                                    'Pasport: ${_passport.text.isNotEmpty ? _passport.text : 'Yo‘q'}',
+                              ),
+                              child: ProductThumbnail(
+                                imageUrl: _photoUrl,
+                                name: _name.text,
+                                size: 64,
+                                borderRadius: 14,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text('Rasm saqlandi',
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 13,
+                                          color: AppColors.green)),
+                                  const SizedBox(height: 2),
+                                  const Text(
+                                      'To‘liq ko‘rish uchun rasmni bosing',
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          color: AppColors.muted)),
+                                  const SizedBox(height: 6),
+                                  Row(
+                                    children: [
+                                      InkWell(
+                                        onTap: () =>
+                                            _pickImage(ImageSource.camera),
+                                        child: const Text('Qayta olish',
+                                            style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.green)),
+                                      ),
+                                      const SizedBox(width: 14),
+                                      InkWell(
+                                        onTap: () =>
+                                            setState(() => _photoUrl = null),
+                                        child: const Text('O‘chirish',
+                                            style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.danger)),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ] else ...[
+                        if (_uploadingImage)
+                          const Center(
+                            child: Padding(
+                              padding: EdgeInsets.all(12),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2)),
+                                  SizedBox(width: 10),
+                                  Text('Rasm yuklanmoqda...',
+                                      style: TextStyle(fontSize: 12)),
+                                ],
+                              ),
+                            ),
+                          )
+                        else
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: () =>
+                                      _pickImage(ImageSource.camera),
+                                  icon: const Icon(Icons.photo_camera_rounded,
+                                      size: 16),
+                                  label: const Text('Kamera',
+                                      style: TextStyle(fontSize: 12)),
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 10),
+                                    shape: RoundedRectangleBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(12)),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: () =>
+                                      _pickImage(ImageSource.gallery),
+                                  icon: const Icon(Icons.photo_library_rounded,
+                                      size: 16),
+                                  label: const Text('Galereya',
+                                      style: TextStyle(fontSize: 12)),
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 10),
+                                    shape: RoundedRectangleBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(12)),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // Chegirma oynasi (eng pastda joylashtirildi)
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: _discountAmount > 0
+                        ? const Color(0xFFEF4444).withOpacity(0.08)
+                        : (context.isDark
+                            ? const Color(0xFF1E2822)
+                            : const Color(0xFFF8FAFC)),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: _discountAmount > 0
+                          ? const Color(0xFFEF4444).withOpacity(0.35)
+                          : context.borderColor,
+                      width: _discountAmount > 0 ? 1.4 : 1.0,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEF4444).withOpacity(0.12),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Icon(Icons.discount_rounded,
+                                size: 16, color: Color(0xFFEF4444)),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Chegirma (Mijozga o‘tib berish)',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: context.inkColor,
+                                  ),
+                                ),
+                                Text(
+                                  _discountAmount > 0
+                                      ? 'Chegirma: -${money(_discountAmount)} | To‘lanadigan: ${money(effTotal)}'
+                                      : 'Mahsulot summasidan kamaytirib berish',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: _discountAmount > 0
+                                        ? const Color(0xFFEF4444)
+                                        : context.mutedColor,
+                                    fontWeight: _discountAmount > 0
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (_discountAmount > 0)
+                            IconButton(
+                              icon: const Icon(Icons.close_rounded,
+                                  size: 18, color: Color(0xFFEF4444)),
+                              tooltip: 'Chegirmani bekor qilish',
+                              onPressed: () => _setDiscount(0),
+                            )
+                          else if (!_showDiscountInput)
+                            ElevatedButton.icon(
+                              onPressed: () {
+                                setState(() => _showDiscountInput = true);
+                              },
+                              icon: const Icon(Icons.add_rounded, size: 16),
+                              label: const Text('Chegirma',
+                                  style: TextStyle(fontSize: 12)),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor:
+                                    const Color(0xFFEF4444).withOpacity(0.12),
+                                foregroundColor: const Color(0xFFEF4444),
+                                elevation: 0,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 6),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8)),
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (_showDiscountInput || _discountAmount > 0) ...[
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _discountCtrl,
+                                keyboardType: TextInputType.number,
+                                decoration: InputDecoration(
+                                  labelText: 'Chegirma summasi (so‘m)',
+                                  hintText: 'Masalan: 50 000',
+                                  prefixIcon: const Icon(
+                                      Icons.local_offer_rounded,
+                                      size: 18,
+                                      color: Color(0xFFEF4444)),
+                                  suffixText: 'so‘m',
+                                  isDense: true,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 10),
+                                ),
+                                onChanged: (val) {
+                                  final parsed = parseInput(val) ?? 0.0;
+                                  setState(() {
+                                    _discountAmount =
+                                        parsed.clamp(0, widget.total);
+                                    _paidUzs.text =
+                                        effectiveTotal.round().toString();
+                                    _paidUsd.text = '0';
+                                    _error = null;
+                                  });
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        // Tezkor chegirma tugmalari
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final d in [5000, 10000, 20000, 50000, 100000])
+                              if (d < widget.total)
+                                ActionChip(
+                                  label: Text('-${money(d.toDouble())}',
+                                      style: const TextStyle(fontSize: 11)),
+                                  onPressed: () => _setDiscount(d.toDouble()),
+                                ),
+                            for (final pct in [3, 5, 10]) ...[
+                              ActionChip(
+                                label: Text('-$pct%',
+                                    style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700)),
+                                onPressed: () {
+                                  final disc = (widget.total * pct / 100)
+                                      .roundToDouble();
+                                  _setDiscount(disc);
+                                },
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Text(_error!,
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600)),
+                  ),
+              ]),
         ),
       ),
       actions: [
@@ -2936,14 +4111,20 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
           onPressed: _ok,
           style: FilledButton.styleFrom(
             backgroundColor: _isOrder
-                ? (context.isDark ? AppColors.neonLime : const Color(0xFF2563EB))
+                ? (context.isDark
+                    ? AppColors.neonLime
+                    : const Color(0xFF2563EB))
                 : (context.isDark ? AppColors.neonLime : AppColors.darkCard),
             foregroundColor: _isOrder
                 ? (context.isDark ? AppColors.ink : Colors.white)
                 : (context.isDark ? AppColors.ink : Colors.white),
             padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
           ),
-          icon: Icon(_isOrder ? Icons.assignment_turned_in_rounded : Icons.check_circle_rounded, size: 18),
+          icon: Icon(
+              _isOrder
+                  ? Icons.assignment_turned_in_rounded
+                  : Icons.check_circle_rounded,
+              size: 18),
           label: Text(
             _isOrder ? 'Buyurtmani saqlash' : 'Tasdiqlash',
             style: const TextStyle(fontWeight: FontWeight.w700),
@@ -2963,7 +4144,8 @@ class _DesktopQrScannerDialog extends StatefulWidget {
   final VoidCallback onCartUpdated;
 
   @override
-  State<_DesktopQrScannerDialog> createState() => _DesktopQrScannerDialogState();
+  State<_DesktopQrScannerDialog> createState() =>
+      _DesktopQrScannerDialogState();
 }
 
 class _DesktopQrScannerDialogState extends State<_DesktopQrScannerDialog> {
@@ -2998,7 +4180,8 @@ class _DesktopQrScannerDialogState extends State<_DesktopQrScannerDialog> {
       final saleId = extractSaleId(code);
       if (saleId != null) {
         try {
-          final sales = await context.read<AppRepositories>().sales.listSales(limit: 500);
+          final sales =
+              await context.read<AppRepositories>().sales.listSales(limit: 500);
           final matched = sales.where((s) => s.id == saleId).firstOrNull;
           if (matched != null && mounted) {
             HapticFeedback.mediumImpact();
@@ -3035,7 +4218,8 @@ class _DesktopQrScannerDialogState extends State<_DesktopQrScannerDialog> {
         HapticFeedback.vibrate();
         setState(() {
           _isError = true;
-          _statusMessage = 'Kod o‘qildi: "$code" (Bazada bu kodga ega mahsulot topilmadi)';
+          _statusMessage =
+              'Kod o‘qildi: "$code" (Bazada bu kodga ega mahsulot topilmadi)';
         });
         _focusNode.requestFocus();
       }
@@ -3103,10 +4287,13 @@ class _DesktopQrScannerDialogState extends State<_DesktopQrScannerDialog> {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: context.isDark ? const Color(0xFF132D21) : AppColors.greenSoft,
+                      color: context.isDark
+                          ? const Color(0xFF132D21)
+                          : AppColors.greenSoft,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(Icons.qr_code_scanner_rounded, color: AppColors.green, size: 22),
+                    child: const Icon(Icons.qr_code_scanner_rounded,
+                        color: AppColors.green, size: 22),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -3115,11 +4302,13 @@ class _DesktopQrScannerDialogState extends State<_DesktopQrScannerDialog> {
                       children: [
                         const Text(
                           'QR / Barkod skaneri',
-                          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                          style: TextStyle(
+                              fontSize: 17, fontWeight: FontWeight.w800),
                         ),
                         Text(
                           'USB skaner yoki kod kiritish (F2)',
-                          style: TextStyle(fontSize: 12, color: context.mutedColor),
+                          style: TextStyle(
+                              fontSize: 12, color: context.mutedColor),
                         ),
                       ],
                     ),
@@ -3132,11 +4321,15 @@ class _DesktopQrScannerDialogState extends State<_DesktopQrScannerDialog> {
               ),
               const SizedBox(height: 16),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
-                  color: context.isDark ? const Color(0xFF0F1A24) : const Color(0xFFF1F6FB),
+                  color: context.isDark
+                      ? const Color(0xFF0F1A24)
+                      : const Color(0xFFF1F6FB),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.info.withValues(alpha: 0.3)),
+                  border:
+                      Border.all(color: AppColors.info.withValues(alpha: 0.3)),
                 ),
                 child: const Row(
                   children: [
@@ -3145,7 +4338,8 @@ class _DesktopQrScannerDialogState extends State<_DesktopQrScannerDialog> {
                     Expanded(
                       child: Text(
                         'USB 2D / Lazer skaner tayyor. Shtrix-kod yoki QR kodni skanerlang',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                     ),
                   ],
@@ -3161,16 +4355,26 @@ class _DesktopQrScannerDialogState extends State<_DesktopQrScannerDialog> {
                         controller: _inputCtrl,
                         focusNode: _focusNode,
                         textInputAction: TextInputAction.done,
-                        style: TextStyle(fontSize: 13, color: context.inkColor, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                            fontSize: 13,
+                            color: context.inkColor,
+                            fontWeight: FontWeight.w600),
                         textAlignVertical: TextAlignVertical.center,
                         decoration: InputDecoration(
                           filled: true,
                           fillColor: context.cardColor,
-                          hintText: 'Skanerlang yoki kod yozing (masalan: STX-ANGOLA)...',
-                          hintStyle: const TextStyle(fontSize: 12, color: AppColors.muted),
-                          prefixIcon: const Icon(Icons.qr_code_rounded, size: 20, color: AppColors.muted),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide(color: context.borderColor)),
+                          hintText:
+                              'Skanerlang yoki kod yozing (masalan: STX-ANGOLA)...',
+                          hintStyle: const TextStyle(
+                              fontSize: 12, color: AppColors.muted),
+                          prefixIcon: const Icon(Icons.qr_code_rounded,
+                              size: 20, color: AppColors.muted),
+                          contentPadding:
+                              const EdgeInsets.symmetric(horizontal: 14),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(30),
+                              borderSide:
+                                  BorderSide(color: context.borderColor)),
                         ),
                         onSubmitted: _processCode,
                       ),
@@ -3181,12 +4385,19 @@ class _DesktopQrScannerDialogState extends State<_DesktopQrScannerDialog> {
                     height: 44,
                     child: FilledButton.icon(
                       onPressed: () => _processCode(_inputCtrl.text),
-                      icon: const Icon(Icons.add_shopping_cart_rounded, size: 17),
-                      label: const Text('Qo‘shish', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
+                      icon:
+                          const Icon(Icons.add_shopping_cart_rounded, size: 17),
+                      label: const Text('Qo‘shish',
+                          style: TextStyle(
+                              fontWeight: FontWeight.w700, fontSize: 12.5)),
                       style: FilledButton.styleFrom(
-                        backgroundColor: context.isDark ? AppColors.neonLime : AppColors.darkCard,
-                        foregroundColor: context.isDark ? AppColors.ink : Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                        backgroundColor: context.isDark
+                            ? AppColors.neonLime
+                            : AppColors.darkCard,
+                        foregroundColor:
+                            context.isDark ? AppColors.ink : Colors.white,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(30)),
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                       ),
                     ),
@@ -3196,20 +4407,28 @@ class _DesktopQrScannerDialogState extends State<_DesktopQrScannerDialog> {
               if (_statusMessage != null && _isError) ...[
                 const SizedBox(height: 10),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    color: context.isDark ? const Color(0xFF331616) : const Color(0xFFFCE4E3),
+                    color: context.isDark
+                        ? const Color(0xFF331616)
+                        : const Color(0xFFFCE4E3),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.danger.withValues(alpha: 0.5)),
+                    border: Border.all(
+                        color: AppColors.danger.withValues(alpha: 0.5)),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.error_outline_rounded, size: 18, color: AppColors.danger),
+                      const Icon(Icons.error_outline_rounded,
+                          size: 18, color: AppColors.danger),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           _statusMessage!,
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.danger),
+                          style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.danger),
                         ),
                       ),
                     ],
@@ -3223,12 +4442,16 @@ class _DesktopQrScannerDialogState extends State<_DesktopQrScannerDialog> {
                   children: [
                     const Row(
                       children: [
-                        Icon(Icons.check_circle_rounded, size: 14, color: AppColors.green),
+                        Icon(Icons.check_circle_rounded,
+                            size: 14, color: AppColors.green),
                         SizedBox(width: 5),
                         Expanded(
                           child: Text(
                             'Oxirgi skanerlangan mahsulot',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.green),
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.green),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -3237,12 +4460,18 @@ class _DesktopQrScannerDialogState extends State<_DesktopQrScannerDialog> {
                     ),
                     const SizedBox(height: 6),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 10),
                       decoration: BoxDecoration(
-                        color: context.isDark ? const Color(0xFF132D21) : const Color(0xFFF0FDF4),
+                        color: context.isDark
+                            ? const Color(0xFF132D21)
+                            : const Color(0xFFF0FDF4),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: (context.isDark ? AppColors.greenBright : AppColors.green).withValues(alpha: 0.4),
+                          color: (context.isDark
+                                  ? AppColors.greenBright
+                                  : AppColors.green)
+                              .withValues(alpha: 0.4),
                           width: 1.2,
                         ),
                       ),
@@ -3253,12 +4482,19 @@ class _DesktopQrScannerDialogState extends State<_DesktopQrScannerDialog> {
                             height: 36,
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              color: context.isDark ? const Color(0xFF0C2016) : Colors.white,
+                              color: context.isDark
+                                  ? const Color(0xFF0C2016)
+                                  : Colors.white,
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Text(
-                              _lastProduct!.name.isNotEmpty ? _lastProduct!.name[0].toUpperCase() : '?',
-                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.green),
+                              _lastProduct!.name.isNotEmpty
+                                  ? _lastProduct!.name[0].toUpperCase()
+                                  : '?',
+                              style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.green),
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -3269,14 +4505,17 @@ class _DesktopQrScannerDialogState extends State<_DesktopQrScannerDialog> {
                               children: [
                                 Text(
                                   _lastProduct!.name,
-                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                                  style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   '${money(_lastProduct!.price)} / ${_u(_lastProduct!.unit)} • Qoldiq: ${qty(_lastProduct!.stock)} ${_u(_lastProduct!.unit)}',
-                                  style: const TextStyle(fontSize: 11, color: AppColors.muted),
+                                  style: const TextStyle(
+                                      fontSize: 11, color: AppColors.muted),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -3286,7 +4525,9 @@ class _DesktopQrScannerDialogState extends State<_DesktopQrScannerDialog> {
                           const SizedBox(width: 8),
                           Container(
                             decoration: BoxDecoration(
-                              color: context.isDark ? const Color(0xFF0E2218) : Colors.white,
+                              color: context.isDark
+                                  ? const Color(0xFF0E2218)
+                                  : Colors.white,
                               borderRadius: BorderRadius.circular(20),
                               border: Border.all(color: context.borderColor),
                             ),
@@ -3294,17 +4535,21 @@ class _DesktopQrScannerDialogState extends State<_DesktopQrScannerDialog> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 IconButton(
-                                  icon: const Icon(Icons.remove_rounded, size: 16),
+                                  icon: const Icon(Icons.remove_rounded,
+                                      size: 16),
                                   padding: const EdgeInsets.all(4),
                                   constraints: const BoxConstraints(),
                                   splashRadius: 14,
                                   onPressed: () => _updateLastQty(-1),
                                 ),
                                 Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                                  padding:
+                                      const EdgeInsets.symmetric(horizontal: 6),
                                   child: Text(
                                     qty(_lastQty),
-                                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 13),
                                   ),
                                 ),
                                 IconButton(
@@ -3328,11 +4573,15 @@ class _DesktopQrScannerDialogState extends State<_DesktopQrScannerDialog> {
                 children: [
                   Expanded(
                     child: Text(
-                      cart.lines.isNotEmpty ? 'Savatda: ${cart.lines.length} ta tovar • ${money(cart.total)}' : 'Savat bo‘sh',
+                      cart.lines.isNotEmpty
+                          ? 'Savatda: ${cart.lines.length} ta tovar • ${money(cart.total)}'
+                          : 'Savat bo‘sh',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: cart.lines.isNotEmpty ? AppColors.green : context.mutedColor,
+                        color: cart.lines.isNotEmpty
+                            ? AppColors.green
+                            : context.mutedColor,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -3342,12 +4591,19 @@ class _DesktopQrScannerDialogState extends State<_DesktopQrScannerDialog> {
                   FilledButton(
                     onPressed: () => Navigator.pop(context),
                     style: FilledButton.styleFrom(
-                      backgroundColor: context.isDark ? AppColors.neonLime : AppColors.darkCard,
-                      foregroundColor: context.isDark ? AppColors.ink : Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                      backgroundColor: context.isDark
+                          ? AppColors.neonLime
+                          : AppColors.darkCard,
+                      foregroundColor:
+                          context.isDark ? AppColors.ink : Colors.white,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(30)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 10),
                     ),
-                    child: const Text('Tayyor (Yopish)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                    child: const Text('Tayyor (Yopish)',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700, fontSize: 13)),
                   ),
                 ],
               ),

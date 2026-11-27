@@ -19,7 +19,8 @@ class SalesHistoryScreen extends StatefulWidget {
 class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
   late Future<List<SaleResult>> _salesFuture;
   final _searchCtrl = TextEditingController();
-  String _dateFilter = 'Barchasi'; // 'Barchasi', 'Bugun', 'Shu hafta', 'Shu oy'
+  String _dateFilter = 'Barchasi'; // 'Barchasi', 'Bugun', 'Shu hafta', 'Shu oy', 'Tanlangan'
+  DateTime? _selectedCustomDate;
   String _statusFilter = 'Barchasi'; // 'Barchasi', 'To‘langan', 'Nasiyali'
 
   SalesRepository get _repo => context.read<AppRepositories>().sales;
@@ -38,12 +39,37 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
 
   void _loadSales() {
     setState(() {
-      _salesFuture = _repo.listSales(limit: 150);
+      _salesFuture = _repo.listSales(limit: 500);
     });
+  }
+
+  Future<void> _pickCustomDate() async {
+    final now = DateTime.now();
+    final initialDate = _selectedCustomDate ?? now;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initialDate.isAfter(now) ? now : initialDate,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(now.year + 2),
+      helpText: 'Savdo kunini tanlang',
+      cancelText: 'Bekor qilish',
+      confirmText: 'Tanlash',
+    );
+    if (picked != null) {
+      setState(() {
+        _selectedCustomDate = picked;
+        _dateFilter = 'Tanlangan';
+      });
+    }
   }
 
   bool _matchesDate(DateTime? dt) {
     if (dt == null) return _dateFilter == 'Barchasi';
+    if (_dateFilter == 'Tanlangan' && _selectedCustomDate != null) {
+      return dt.year == _selectedCustomDate!.year &&
+          dt.month == _selectedCustomDate!.month &&
+          dt.day == _selectedCustomDate!.day;
+    }
     final now = DateTime.now();
     switch (_dateFilter) {
       case 'Bugun':
@@ -333,6 +359,8 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                                     color: context.inkColor,
                                   ),
                                 ),
+                                const SizedBox(width: 2),
+                                Icon(Icons.arrow_drop_down_rounded, size: 14, color: context.subtextColor),
                               ],
                             ),
                           ),
@@ -347,10 +375,43 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                                       padding: const EdgeInsets.only(right: 6),
                                       child: ChoiceChip(
                                         label: Text(d, style: const TextStyle(fontSize: 12)),
-                                        selected: _dateFilter == d,
+                                        selected: _dateFilter == d && _selectedCustomDate == null,
                                         onSelected: (sel) {
-                                          if (sel) setState(() => _dateFilter = d);
+                                          if (sel) {
+                                            setState(() {
+                                              _selectedCustomDate = null;
+                                              _dateFilter = d;
+                                            });
+                                          }
                                         },
+                                      ),
+                                    ),
+                                  if (_selectedCustomDate != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(right: 6),
+                                      child: InputChip(
+                                        avatar: const Icon(Icons.event_available_rounded, size: 16),
+                                        label: Text(
+                                          '${_selectedCustomDate!.day.toString().padLeft(2, '0')}.${_selectedCustomDate!.month.toString().padLeft(2, '0')}.${_selectedCustomDate!.year}',
+                                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                                        ),
+                                        selected: _dateFilter == 'Tanlangan',
+                                        onSelected: (_) => _pickCustomDate(),
+                                        onDeleted: () {
+                                          setState(() {
+                                            _selectedCustomDate = null;
+                                            _dateFilter = 'Barchasi';
+                                          });
+                                        },
+                                      ),
+                                    )
+                                  else
+                                    Padding(
+                                      padding: const EdgeInsets.only(right: 6),
+                                      child: ActionChip(
+                                        avatar: const Icon(Icons.edit_calendar_rounded, size: 14),
+                                        label: const Text('Kunni tanlash...', style: TextStyle(fontSize: 12)),
+                                        onPressed: _pickCustomDate,
                                       ),
                                     ),
                                 ],
@@ -424,9 +485,24 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                         Icon(Icons.receipt_long_outlined, size: 52, color: context.subtextColor.withOpacity(0.5)),
                         const SizedBox(height: 12),
                         Text(
-                          'Birorta ham savdo topilmadi',
+                          _selectedCustomDate != null
+                              ? '${_selectedCustomDate!.day.toString().padLeft(2, '0')}.${_selectedCustomDate!.month.toString().padLeft(2, '0')}.${_selectedCustomDate!.year} sanasida savdolar topilmadi'
+                              : 'Birorta ham savdo topilmadi',
                           style: TextStyle(color: context.subtextColor, fontSize: 15, fontWeight: FontWeight.w600),
                         ),
+                        if (_selectedCustomDate != null) ...[
+                          const SizedBox(height: 8),
+                          TextButton.icon(
+                            onPressed: () {
+                              setState(() {
+                                _selectedCustomDate = null;
+                                _dateFilter = 'Barchasi';
+                              });
+                            },
+                            icon: const Icon(Icons.refresh_rounded, size: 16),
+                            label: const Text('Barcha sanalarni ko‘rish'),
+                          ),
+                        ],
                       ],
                     ),
                   )

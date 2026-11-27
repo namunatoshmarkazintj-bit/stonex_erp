@@ -1,23 +1,34 @@
-import 'package:flutter/widgets.dart';
+import 'dart:async';
+import 'package:flutter/material.dart';
 
 import '../data/local_security_store.dart';
+import '../data/work_state_store.dart';
 import '../domain/models.dart';
 
-/// Ilova qulfi (PIN-kod) holatini boshqarish va ilova fon rejimiga o'tganda avtomatik qulflash
+/// Ilovaning asosiy navigatsiya kaliti (dialoglarni boshqarish uchun)
+final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
+
+/// Ilova qulfi (PIN-kod) holatini boshqarish va ilova fon rejimiga o'tganda yoki fokus yo'qolganda
+/// zudlik bilan avtomatik qulflash hamda 30 daqiqalik ish holatini nazorat qilish.
 class AppLockController extends ChangeNotifier with WidgetsBindingObserver {
-  AppLockController() {
+  AppLockController({this.inactiveDebounce = const Duration(milliseconds: 1500)}) {
     WidgetsBinding.instance.addObserver(this);
   }
 
+  final Duration inactiveDebounce;
   AppUser? _currentUser;
   bool _isLocked = false;
-  bool _shouldLockOnResume = false;
   bool _initialized = false;
+  int _unlockCount = 0;
+  bool _lastUnlockWithin30Min = false;
+  Timer? _inactiveTimer;
 
   AppUser? get currentUser => _currentUser;
   bool get isLocked => _isLocked;
   bool get hasPin => _currentUser != null && LocalSecurityStore.hasPin(_currentUser!.id);
   bool get isLockEnabled => _currentUser != null && LocalSecurityStore.isLockEnabled(_currentUser!.id);
+  int get unlockCount => _unlockCount;
+  bool get lastUnlockWithin30Min => _lastUnlockWithin30Min;
 
   /// Foydalanuvchi ma'lumotlarini sinxronlash (login / logout yoki startda)
   void syncUser(AppUser? user) {
@@ -27,12 +38,8 @@ class AppLockController extends ChangeNotifier with WidgetsBindingObserver {
     }
     _currentUser = user;
     if (user != null) {
-      // Dastur qayta ochilganda agar qulf yoqilgan bo'lsa, qulflaymiz
-      if (LocalSecurityStore.isLockEnabled(user.id)) {
-        _isLocked = true;
-      } else {
-        _isLocked = false;
-      }
+      // Dastur qayta ochilganda har safar PIN-kod so'ralishi shart:
+      _isLocked = true;
     } else {
       _isLocked = false;
     }
@@ -42,18 +49,37 @@ class AppLockController extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
-      // Ilova fonga o'tdi yoki telefon ekrani o'chdi
-      if (isLockEnabled && hasPin) {
-        _shouldLockOnResume = true;
-      }
-    } else if (state == AppLifecycleState.resumed) {
-      // Ilova yana faol bo'ldi
-      if (_shouldLockOnResume && isLockEnabled && hasPin) {
+    if (state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _inactiveTimer?.cancel();
+      if (_currentUser != null && isLockEnabled) {
+        WorkStateStore.recordActiveTime(_currentUser!.id);
         _isLocked = true;
-        _shouldLockOnResume = false;
         notifyListeners();
       }
+    } else if (state == AppLifecycleState.inactive) {
+      // Skrinshot (Win+Shift+S), video yozish, tizim tezkor tugmalari paytida
+      // dastur birdaniga qulflanib xalaqit bermasligi uchun himoya vaqti beriladi:
+      if (inactiveDebounce == Duration.zero) {
+        if (_currentUser != null && isLockEnabled) {
+          WorkStateStore.recordActiveTime(_currentUser!.id);
+          _isLocked = true;
+          notifyListeners();
+        }
+      } else {
+        _inactiveTimer?.cancel();
+        _inactiveTimer = Timer(inactiveDebounce, () {
+          if (_currentUser != null && isLockEnabled) {
+            WorkStateStore.recordActiveTime(_currentUser!.id);
+            _isLocked = true;
+            notifyListeners();
+          }
+        });
+      }
+    } else if (state == AppLifecycleState.resumed) {
+      // Skrinshot yoki tezkor tugmadan so'ng darhol ilovaga qaytilsa, qulflash bekor bo'ladi:
+      _inactiveTimer?.cancel();
     }
   }
 
@@ -62,17 +88,28 @@ class AppLockController extends ChangeNotifier with WidgetsBindingObserver {
     if (_currentUser == null) return false;
     final savedPin = LocalSecurityStore.getPin(_currentUser!.id);
     if (savedPin == enteredPin.trim()) {
+      final isWithin = WorkStateStore.isWithin30Minutes(_currentUser!.id);
+      _lastUnlockWithin30Min = isWithin;
+      if (!isWithin) {
+        // 30 daqiqadan oshgan bo'lsa, ochiq modal dialoglarni yopamiz
+        try {
+          rootNavigatorKey.currentState?.popUntil((route) => route.isFirst);
+        } catch (_) {}
+        // vaqtinchalik to'ldirilayotgan holat tozalanadi
+        WorkStateStore.clearTemporaryWorkState(_currentUser!.id);
+      }
       _isLocked = false;
-      _shouldLockOnResume = false;
+      _unlockCount++;
       notifyListeners();
       return true;
     }
     return false;
   }
 
-  /// Ilovani zudlik bilan qulflash (masalan, foydalanuvchi tugmani bosganda)
+  /// Ilovani zudlik bilan qulflash (foydalanuvchi qulflash tugmasini bosganda)
   void lockNow() {
-    if (hasPin) {
+    if (_currentUser != null) {
+      WorkStateStore.recordActiveTime(_currentUser!.id);
       _isLocked = true;
       notifyListeners();
     }
@@ -83,7 +120,7 @@ class AppLockController extends ChangeNotifier with WidgetsBindingObserver {
     if (_currentUser == null) return;
     LocalSecurityStore.savePin(userId: _currentUser!.id, pin: newPin, enabled: true);
     _isLocked = false;
-    _shouldLockOnResume = false;
+    _unlockCount++;
     notifyListeners();
   }
 
@@ -93,7 +130,6 @@ class AppLockController extends ChangeNotifier with WidgetsBindingObserver {
     LocalSecurityStore.setLockEnabled(userId: _currentUser!.id, enabled: enabled);
     if (!enabled) {
       _isLocked = false;
-      _shouldLockOnResume = false;
     }
     notifyListeners();
   }
@@ -103,12 +139,24 @@ class AppLockController extends ChangeNotifier with WidgetsBindingObserver {
     if (_currentUser == null) return;
     LocalSecurityStore.removePin(_currentUser!.id);
     _isLocked = false;
-    _shouldLockOnResume = false;
+    notifyListeners();
+  }
+
+  /// Logout bo'lganda barcha vaqtinchalik holatlarni tozalash
+  void onLogout() {
+    if (_currentUser != null) {
+      WorkStateStore.clearAll(_currentUser!.id);
+    }
+    _currentUser = null;
+    _isLocked = false;
+    _unlockCount = 0;
+    _lastUnlockWithin30Min = false;
     notifyListeners();
   }
 
   @override
   void dispose() {
+    _inactiveTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

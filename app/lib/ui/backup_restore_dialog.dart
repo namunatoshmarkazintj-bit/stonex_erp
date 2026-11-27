@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -8,7 +7,6 @@ import 'package:http/http.dart' as http;
 
 import '../core/config.dart';
 import '../core/theme.dart';
-import '../data/api_client.dart';
 import '../data/repository_factory.dart';
 import 'common.dart';
 
@@ -41,7 +39,10 @@ class _BackupRestoreDialogState extends State<BackupRestoreDialog> {
 
     try {
       final url = '${AppConfig.apiBaseUrl}/backup/sql';
-      final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 40));
+      final headers = <String, String>{
+        if (appApiClient.token != null) 'Authorization': 'Bearer ${appApiClient.token}',
+      };
+      final res = await http.get(Uri.parse(url), headers: headers).timeout(const Duration(seconds: 40));
 
       if (res.statusCode != 200) {
         throw Exception('Server xatosi (${res.statusCode}): ${res.body}');
@@ -68,14 +69,16 @@ class _BackupRestoreDialogState extends State<BackupRestoreDialog> {
 
       if (!kIsWeb) {
         try {
-          final savedPath = savedUri.scheme == 'file' ? savedUri.toFilePath() : savedUri.path;
+          final savedPath =
+              savedUri.scheme == 'file' ? savedUri.toFilePath() : savedUri.path;
           final f = File(savedPath);
           await f.writeAsBytes(bytes, flush: true);
         } catch (_) {}
       }
 
       if (mounted) {
-        showMessage(context, '✓ SQL Zaxira fayli muvaffaqiyatli yuklab olindi!');
+        showMessage(
+            context, '✓ SQL Zaxira fayli muvaffaqiyatli yuklab olindi!');
       }
     } catch (e) {
       if (mounted) {
@@ -99,7 +102,10 @@ class _BackupRestoreDialogState extends State<BackupRestoreDialog> {
 
     try {
       final url = '${AppConfig.apiBaseUrl}/backup/excel';
-      final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 40));
+      final headers = <String, String>{
+        if (appApiClient.token != null) 'Authorization': 'Bearer ${appApiClient.token}',
+      };
+      final res = await http.get(Uri.parse(url), headers: headers).timeout(const Duration(seconds: 40));
 
       if (res.statusCode != 200) {
         throw Exception('Server xatosi (${res.statusCode}): ${res.body}');
@@ -126,14 +132,16 @@ class _BackupRestoreDialogState extends State<BackupRestoreDialog> {
 
       if (!kIsWeb) {
         try {
-          final savedPath = savedUri.scheme == 'file' ? savedUri.toFilePath() : savedUri.path;
+          final savedPath =
+              savedUri.scheme == 'file' ? savedUri.toFilePath() : savedUri.path;
           final f = File(savedPath);
           await f.writeAsBytes(bytes, flush: true);
         } catch (_) {}
       }
 
       if (mounted) {
-        showMessage(context, '✓ Excel ma’lumotlar arxivi muvaffaqiyatli saqlandi!');
+        showMessage(
+            context, '✓ Excel ma’lumotlar arxivi muvaffaqiyatli saqlandi!');
       }
     } catch (e) {
       if (mounted) {
@@ -162,7 +170,8 @@ class _BackupRestoreDialogState extends State<BackupRestoreDialog> {
     final bytes = await file.xFile.readAsBytes();
 
     if (bytes.isEmpty) {
-      if (mounted) showMessage(context, 'Fayl bo‘sh yoki o‘qib bo‘lmadi.', error: true);
+      if (mounted)
+        showMessage(context, 'Fayl bo‘sh yoki o‘qib bo‘lmadi.', error: true);
       return;
     }
 
@@ -176,7 +185,8 @@ class _BackupRestoreDialogState extends State<BackupRestoreDialog> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Row(
           children: [
-            Icon(Icons.warning_amber_rounded, color: Color(0xFFEF4444), size: 28),
+            Icon(Icons.warning_amber_rounded,
+                color: Color(0xFFEF4444), size: 28),
             SizedBox(width: 10),
             Expanded(child: Text('Bazani tiklashni tasdiqlaysizmi?')),
           ],
@@ -194,7 +204,8 @@ class _BackupRestoreDialogState extends State<BackupRestoreDialog> {
             child: const Text('Bekor qilish'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+            style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444)),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Ha, qayta tiklansin'),
           ),
@@ -217,7 +228,8 @@ class _BackupRestoreDialogState extends State<BackupRestoreDialog> {
         file.name,
       );
 
-      final msg = res is Map ? (res['message'] ?? 'Baza tiklandi') : 'Baza tiklandi';
+      final msg =
+          res is Map ? (res['message'] ?? 'Baza tiklandi') : 'Baza tiklandi';
 
       if (mounted) {
         showMessage(context, '✓ $msg');
@@ -273,7 +285,8 @@ class _BackupRestoreDialogState extends State<BackupRestoreDialog> {
                       color: AppColors.neonLime,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(Icons.cloud_sync_rounded, color: AppColors.ink, size: 24),
+                    child: const Icon(Icons.cloud_sync_rounded,
+                        color: AppColors.ink, size: 24),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -290,13 +303,15 @@ class _BackupRestoreDialogState extends State<BackupRestoreDialog> {
                         ),
                         Text(
                           'Disaster Recovery: Server yo‘qolsa ham 100% tiklash',
-                          style: TextStyle(fontSize: 11.5, color: context.mutedColor),
+                          style: TextStyle(
+                              fontSize: 11.5, color: context.mutedColor),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
-                    icon: Icon(Icons.close_rounded, color: context.inkColor, size: 20),
+                    icon: Icon(Icons.close_rounded,
+                        color: context.inkColor, size: 20),
                     onPressed: _isLoading ? null : () => Navigator.pop(context),
                   ),
                 ],
@@ -310,12 +325,14 @@ class _BackupRestoreDialogState extends State<BackupRestoreDialog> {
                   padding: const EdgeInsets.symmetric(vertical: 24),
                   child: Column(
                     children: [
-                      const CircularProgressIndicator(color: AppColors.neonLime),
+                      const CircularProgressIndicator(
+                          color: AppColors.neonLime),
                       const SizedBox(height: 14),
                       Text(
                         _statusText ?? 'Amal bajarilmoqda...',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                        style: const TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w700),
                       ),
                     ],
                   ),
@@ -406,7 +423,9 @@ class _ActionCard extends StatelessWidget {
         color: context.cardSubtle,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDestructive ? const Color(0xFFEF4444).withValues(alpha: 0.3) : context.borderColor,
+          color: isDestructive
+              ? const Color(0xFFEF4444).withValues(alpha: 0.3)
+              : context.borderColor,
         ),
       ),
       child: Column(
@@ -439,7 +458,10 @@ class _ActionCard extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       subtitle,
-                      style: TextStyle(fontSize: 11, color: context.mutedColor, height: 1.35),
+                      style: TextStyle(
+                          fontSize: 11,
+                          color: context.mutedColor,
+                          height: 1.35),
                     ),
                   ],
                 ),
@@ -452,12 +474,16 @@ class _ActionCard extends StatelessWidget {
             child: FilledButton.icon(
               onPressed: onTap,
               icon: Icon(icon, size: 16),
-              label: Text(btnLabel, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+              label: Text(btnLabel,
+                  style: const TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.w700)),
               style: FilledButton.styleFrom(
                 backgroundColor: btnColor,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
               ),
             ),
           ),

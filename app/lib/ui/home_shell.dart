@@ -16,6 +16,8 @@ import '../domain/models.dart';
 import '../state/app_lock_controller.dart';
 import '../state/auth_controller.dart';
 import '../state/theme_controller.dart';
+import '../state/cart_controller.dart';
+import '../data/work_state_store.dart';
 import 'backup_restore_dialog.dart';
 import 'common.dart';
 import 'currency_badge.dart';
@@ -164,9 +166,10 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int _index = 0;
   int _refreshKey = 0;
+  int _lastUnlockSeen = 0;
   final _searchCtrl = TextEditingController();
   List<AppNotification> _notifications = [];
   Timer? _notifTimer;
@@ -179,14 +182,66 @@ class _HomeShellState extends State<HomeShell> {
     });
   }
 
+  void _restoreWorkStateIfValid() {
+    final saved = WorkStateStore.getSavedState(widget.user.id);
+    if (saved != null && saved.isWithin30Minutes) {
+      _index = saved.lastNavIndex;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        try {
+          final cart = context.read<CartController>();
+          if (saved.cartLines.isNotEmpty) {
+            cart.lines.clear();
+            cart.lines.addAll(saved.cartLines.map((l) => l.copy()));
+          }
+          if (saved.heldCarts.isNotEmpty) {
+            cart.heldCarts.clear();
+            cart.heldCarts.addAll(saved.heldCarts);
+          }
+          cart.notifyListeners();
+        } catch (_) {}
+      });
+    } else {
+      _index = 0;
+      WorkStateStore.clearTemporaryWorkState(widget.user.id);
+    }
+  }
+
+  void _onCartChanged() {
+    _saveWorkState();
+  }
+
+  void _saveWorkState() {
+    try {
+      final cart = context.read<CartController>();
+      WorkStateStore.saveState(
+        userId: widget.user.id,
+        navIndex: _index,
+        cartLines: cart.lines,
+        heldCarts: cart.heldCarts,
+      );
+    } catch (_) {}
+  }
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    AppLockController? appLock;
+    try {
+      appLock = context.read<AppLockController>();
+      _lastUnlockSeen = appLock.unlockCount;
+    } catch (_) {}
+    _restoreWorkStateIfValid();
+    try {
+      context.read<CartController>().addListener(_onCartChanged);
+    } catch (_) {}
     HardwareKeyboard.instance.addHandler(_handleKeyEvent);
     RolePermissionsStore.instance.addListener(_onPermsChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadNotifications();
       _checkPinSetup();
+      _saveWorkState();
       try {
         RolePermissionsStore.instance.load(appApiClient);
       } catch (_) {}
@@ -194,6 +249,15 @@ class _HomeShellState extends State<HomeShell> {
     _notifTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (mounted) _loadNotifications();
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused) {
+      _saveWorkState();
+    }
   }
 
   void _onPermsChanged() {
@@ -274,6 +338,10 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    try {
+      context.read<CartController>().removeListener(_onCartChanged);
+    } catch (_) {}
     RolePermissionsStore.instance.removeListener(_onPermsChanged);
     HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
     _notifTimer?.cancel();
@@ -286,6 +354,7 @@ class _HomeShellState extends State<HomeShell> {
       setState(() {
         _index = i;
       });
+      _saveWorkState();
     }, currentUser: widget.user);
     final cur = dests[_index];
     final repos = context.read<AppRepositories>();
@@ -297,6 +366,7 @@ class _HomeShellState extends State<HomeShell> {
         setState(() {
           _index = posIndex;
         });
+        _saveWorkState();
       }
     } else if (cur.label.startsWith('Savdo')) {
       showMessage(
@@ -305,6 +375,7 @@ class _HomeShellState extends State<HomeShell> {
       final posIndex = dests.indexWhere((d) => d.label.startsWith('Savdo'));
       if (posIndex >= 0) {
         setState(() => _index = posIndex);
+        _saveWorkState();
         showMessage(context,
             'Yangi buyurtma uchun mahsulotlarni tanlang va to‘lov oynasida "Buyurtma"ni belgilang.');
       }
@@ -840,6 +911,7 @@ class _HomeShellState extends State<HomeShell> {
       setState(() {
         _index = i;
       });
+      _saveWorkState();
     }, currentUser: widget.user);
 
     showDialog(
@@ -858,6 +930,7 @@ class _HomeShellState extends State<HomeShell> {
                 _searchCtrl.text = filterQuery;
               }
             });
+            _saveWorkState();
           }
         },
       ),
@@ -883,10 +956,32 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    AppLockController? appLock;
+    try {
+      appLock = Provider.of<AppLockController>(context);
+    } catch (_) {}
+    if (appLock != null && appLock.unlockCount > _lastUnlockSeen) {
+      _lastUnlockSeen = appLock.unlockCount;
+      final isWithin30Min = appLock.lastUnlockWithin30Min;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (!isWithin30Min) {
+          // 30 daqiqadan oshgan bo'lsa, asosiy sahifaga qaytariladi va savat tozalanadi:
+          setState(() {
+            _index = 0;
+          });
+          try {
+            context.read<CartController>().clear();
+          } catch (_) {}
+        }
+      });
+    }
+
     final dests = _destinationsFor(widget.user.role, onNavigate: (i) {
       setState(() {
         _index = i;
       });
+      _saveWorkState();
     }, currentUser: widget.user);
     if (_index >= dests.length) _index = 0;
 
@@ -925,6 +1020,7 @@ class _HomeShellState extends State<HomeShell> {
                         setState(() {
                           _index = i;
                         });
+                        _saveWorkState();
                       },
                       onLogout: logout,
                       onOpenSettings: _openSettingsBottomSheet,
@@ -1082,6 +1178,7 @@ class _HomeShellState extends State<HomeShell> {
               setState(() {
                 _index = i;
               });
+              _saveWorkState();
               Navigator.pop(context);
             },
             onLogout: logout,
@@ -1099,6 +1196,7 @@ class _HomeShellState extends State<HomeShell> {
                 setState(() {
                   _index = i;
                 });
+                _saveWorkState();
               },
               backgroundColor: context.cardColor,
               indicatorColor: context.isDark
