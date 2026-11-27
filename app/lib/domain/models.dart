@@ -1243,6 +1243,17 @@ class SaleResult {
     return null;
   }
 
+  String? get discountText {
+    if (note != null && note!.isNotEmpty) {
+      final m = RegExp(r'\[Chegirma:\s*([^\]]+)\]', caseSensitive: false)
+          .firstMatch(note!);
+      if (m != null) {
+        return m.group(1)!.trim();
+      }
+    }
+    return null;
+  }
+
   String? get cleanNote {
     if (note == null) return null;
     var cleaned = note!

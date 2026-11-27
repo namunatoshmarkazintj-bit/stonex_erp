@@ -253,6 +253,9 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
       }
     }
     sb.writeln(dividerDbl);
+    if (sale.discountText != null) {
+      sb.writeln('Chegirma       : -${sale.discountText!}');
+    }
     if (sale.currencyRate != null && sale.currencyRate! > 0) {
       final rate = sale.currencyRate!;
       final totalUsd = sale.total / rate;
@@ -543,6 +546,13 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
   </table>
 
   <div class="dashed"></div>
+
+  ${sale.discountText != null ? '''
+  <div class="flex-row bold" style="font-size: ${is58mm ? '10px' : '12px'}; margin-bottom: 2px;">
+    <span>Chegirma:</span>
+    <span>-${_cleanAscii(sale.discountText!)}</span>
+  </div>
+  ''' : ''}
 
   <div class="flex-row bold" style="font-size: ${is58mm ? '13px' : '15px'}; font-weight: 900;">
     <span>JAMI:</span>
@@ -854,7 +864,19 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
                 pw.Divider(borderStyle: pw.BorderStyle.dashed, color: PdfColors.black, thickness: 1),
                 pw.SizedBox(height: 3),
 
-                // 8. JAMI summasi
+                // 8. Chegirma va JAMI summasi
+                if (sale.discountText != null) ...[
+                  pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    children: [
+                      pw.Text('Chegirma:',
+                          style: pw.TextStyle(font: fontBold, fontSize: is58mm ? 7.5 : 8.8)),
+                      pw.Text('-${_cleanAscii(sale.discountText!)}',
+                          style: pw.TextStyle(font: fontBold, fontSize: is58mm ? 7.5 : 8.8)),
+                    ],
+                  ),
+                  pw.SizedBox(height: 2),
+                ],
                 pw.Row(
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   children: [
@@ -1796,6 +1818,16 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
                             const SizedBox(height: 10),
 
                             // Totals
+                            if (sale.discountText != null) ...[
+                              _receiptRow(
+                                'Chegirma:',
+                                '-${sale.discountText!}',
+                                isBold: true,
+                                fontSize: 13,
+                                valueColor: const Color(0xFFDC2626),
+                              ),
+                              const SizedBox(height: 3),
+                            ],
                             _receiptRow(
                               'JAMI:',
                               money(sale.total),
