@@ -108,103 +108,149 @@ class _DebtsScreenState extends State<DebtsScreen> {
             'Qarz to‘lovi — Chek #${sale.id}',
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
           ),
-          content: SizedBox(
-            width: 380,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEF4444).withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.pending_actions_rounded, color: Color(0xFFEF4444), size: 24),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              sale.customerName?.isNotEmpty == true ? sale.customerName! : 'Noma‘lum mijoz',
-                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: context.inkColor),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+          content: Builder(
+            builder: (ctx) {
+              final entered = parseInput(ctrl.text)?.roundToDouble() ?? 0.0;
+              final diff = entered - sale.debt;
+              final isOverpaid = diff > 0.5;
+              final change = isOverpaid ? diff : 0.0;
+              final remAfter = (sale.debt - entered).clamp(0, double.infinity).toDouble();
+              return SizedBox(
+                width: 380,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEF4444).withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.pending_actions_rounded, color: Color(0xFFEF4444), size: 24),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  sale.customerName?.isNotEmpty == true ? sale.customerName! : 'Noma‘lum mijoz',
+                                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: context.inkColor),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Qoldiq qarz: ${money(sale.debt)}',
+                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFFEF4444)),
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Qoldiq qarz: ${money(sale.debt)}',
-                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFFEF4444)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: ctrl,
+                      autofocus: true,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      decoration: const InputDecoration(labelText: 'To‘lanayotgan summa'),
+                      onChanged: (_) {
+                        setS(() {
+                          error = null;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        ActionChip(
+                          label: const Text('To‘liq yopish'),
+                          onPressed: () {
+                            setS(() {
+                              ctrl.text = sale.debt.round().toString();
+                              error = null;
+                            });
+                          },
+                        ),
+                        if (sale.debt > 100000)
+                          ActionChip(
+                            label: Text('Yarmi (${money(sale.debt / 2)})'),
+                            onPressed: () {
+                              setS(() {
+                                ctrl.text = (sale.debt / 2).round().toString();
+                                error = null;
+                              });
+                            },
+                          ),
+                      ],
+                    ),
+                    if (entered > 0) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: isOverpaid ? const Color(0xFFE8F5E9) : AppColors.greenSoft,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: isOverpaid ? const Color(0xFF4CAF50).withOpacity(0.35) : Colors.transparent,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              isOverpaid ? Icons.price_check_rounded : Icons.check_circle_outline_rounded,
+                              size: 18,
+                              color: isOverpaid ? const Color(0xFF2E7D32) : AppColors.green,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                isOverpaid
+                                    ? 'Qaytim: ${money(change)} (Qarz 0 so‘m bo‘ladi)'
+                                    : (remAfter < 0.5
+                                        ? 'Qarz to‘liq yopiladi (0 so‘m)'
+                                        : 'To‘lovdan keyin qoladigan qarz: ${money(remAfter)}'),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: isOverpaid ? const Color(0xFF1B5E20) : AppColors.ink,
+                                ),
+                              ),
                             ),
                           ],
                         ),
                       ),
                     ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: ctrl,
-                  autofocus: true,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(labelText: 'To‘lanayotgan summa'),
-                  onChanged: (_) {
-                    setS(() {
-                      error = null;
-                    });
-                  },
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    ActionChip(
-                      label: const Text('To‘liq yopish'),
-                      onPressed: () {
+                    const SizedBox(height: 14),
+                    DropdownButtonFormField<String>(
+                      value: method,
+                      decoration: const InputDecoration(labelText: 'To‘lov usuli'),
+                      items: const [
+                        DropdownMenuItem(value: 'cash', child: Text('Naqd pul')),
+                        DropdownMenuItem(value: 'card', child: Text('Bank kartasi')),
+                        DropdownMenuItem(value: 'transfer', child: Text('Hisob / O‘tkazma')),
+                      ],
+                      onChanged: (v) {
                         setS(() {
-                          ctrl.text = sale.debt.round().toString();
-                          error = null;
+                          method = v ?? 'cash';
                         });
                       },
                     ),
-                    if (sale.debt > 100000)
-                      ActionChip(
-                        label: Text('Yarmi (${money(sale.debt / 2)})'),
-                        onPressed: () {
-                          setS(() {
-                            ctrl.text = (sale.debt / 2).round().toString();
-                            error = null;
-                          });
-                        },
+                    if (error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Text(error!, style: const TextStyle(color: AppColors.danger, fontSize: 12)),
                       ),
                   ],
                 ),
-                const SizedBox(height: 14),
-                DropdownButtonFormField<String>(
-                  value: method,
-                  decoration: const InputDecoration(labelText: 'To‘lov usuli'),
-                  items: const [
-                    DropdownMenuItem(value: 'cash', child: Text('Naqd pul')),
-                    DropdownMenuItem(value: 'card', child: Text('Bank kartasi')),
-                    DropdownMenuItem(value: 'transfer', child: Text('Hisob / O‘tkazma')),
-                  ],
-                  onChanged: (v) {
-                    setS(() {
-                      method = v ?? 'cash';
-                    });
-                  },
-                ),
-                if (error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: Text(error!, style: const TextStyle(color: AppColors.danger, fontSize: 12)),
-                  ),
-              ],
-            ),
+              );
+            },
           ),
           actions: [
             TextButton(
