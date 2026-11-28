@@ -150,6 +150,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
                   controller: ctrl,
                   autofocus: true,
                   keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   decoration: const InputDecoration(labelText: 'To‘lanayotgan summa'),
                   onChanged: (_) {
                     setS(() {
@@ -214,7 +215,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
               onPressed: busy
                   ? null
                   : () async {
-                      final val = parseInput(ctrl.text);
+                      final val = parseInput(ctrl.text)?.roundToDouble();
                       if (val == null || val <= 0) {
                         setS(() {
                           error = 'To‘lov summasini to‘g‘ri kiriting';

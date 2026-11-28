@@ -2239,7 +2239,7 @@ void applyCartDiscount(List<CartLine> lines, double discountAmount) {
   final originalTotal = lines.fold<double>(0, (sum, l) => sum + l.lineTotal);
   if (originalTotal <= 0 || discountAmount >= originalTotal) return;
 
-  final targetTotal = originalTotal - discountAmount;
+  final targetTotal = (originalTotal - discountAmount).roundToDouble();
   final ratio = targetTotal / originalTotal;
 
   double allocated = 0;
@@ -2471,7 +2471,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
 
   void _ok() {
     final rate = context.read<CurrencyController>().usdRate;
-    final paidUzsVal = parseInput(_paidUzs.text) ?? 0.0;
+    final paidUzsVal = (parseInput(_paidUzs.text) ?? 0.0).roundToDouble();
     final paidUsdVal = parseInput(_paidUsd.text) ?? 0.0;
     if (paidUzsVal < 0 || paidUsdVal < 0) {
       setState(() {
@@ -2479,7 +2479,9 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
       });
       return;
     }
-    final totalEquivalent = paidUzsVal + (paidUsdVal * rate);
+    final rawEquivalent = paidUzsVal + (paidUsdVal * rate);
+    final totalEquivalent =
+        paidUsdVal <= 0 ? rawEquivalent.roundToDouble() : rawEquivalent;
     final effTotal = effectiveTotal;
     final debt =
         (effTotal - totalEquivalent).clamp(0, double.infinity).toDouble();
@@ -2498,8 +2500,9 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
         return;
       }
     }
-    final effectivePaid =
-        totalEquivalent > effTotal ? effTotal : totalEquivalent;
+    final effectivePaid = totalEquivalent > effTotal
+        ? (paidUsdVal <= 0 ? effTotal.roundToDouble() : effTotal)
+        : totalEquivalent;
     final combinedNote = StringBuffer();
     if (_discountAmount > 0) {
       combinedNote.write('[Chegirma: ${money(_discountAmount)}]');
@@ -2824,6 +2827,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
                         controller: _paidUzs,
                         autofocus: true,
                         keyboardType: TextInputType.number,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                         decoration: InputDecoration(
                           labelText:
                               _isOrder ? 'Avans (So‘m)' : 'To‘lov (So‘m)',
@@ -4030,6 +4034,9 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
                               child: TextField(
                                 controller: _discountCtrl,
                                 keyboardType: TextInputType.number,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly
+                                ],
                                 decoration: InputDecoration(
                                   labelText: 'Chegirma summasi (so‘m)',
                                   hintText: 'Masalan: 50 000',

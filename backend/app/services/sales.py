@@ -4,7 +4,7 @@ from datetime import datetime
 Bitta tranzaksiyada: qoldiq tekshiruvi -> savdo -> ombor chiqimi -> to'lov.
 Pul tushumi (Payment) savdo summasidan alohida; bitta to'lov ikki marta hisoblanmaydi.
 """
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from fastapi import HTTPException
 from sqlalchemy import func
@@ -115,7 +115,15 @@ def create_sale(db: Session, cashier: m.User, data: SaleIn) -> m.Sale:
 
     total = sum((q2(q * pr) for p, q, _, pr in lines), Decimal(0))
     total_cost = sum((q2(q * p.cost_price) for p, q, _, _ in lines), Decimal(0))
+    paid_usd = Decimal(str(getattr(data, "paid_usd", None) or 0))
     paid = q2(data.paid_amount)
+    if paid_usd <= 0:
+        # So'mda to'lovda kasrlar yaxlitlanadi; faqat dollarda kasr saqlanadi
+        paid = paid.quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+        if paid > total and (paid - total) < Decimal("1"):
+            paid = total
+        elif Decimal(0) < (total - paid) < Decimal("1"):
+            total = paid
     if paid > total:
         raise HTTPException(400, "To'lov savdo summasidan oshib ketdi")
     debt = total - paid
@@ -239,9 +247,15 @@ def add_payment(db: Session, user: m.User, sale_id: int, amount: Decimal, method
     sale = db.get(m.Sale, sale_id, with_for_update=True)
     if sale is None:
         raise HTTPException(404, "Savdo topilmadi")
-    amount = q2(amount)
-    if amount > sale.total - sale.paid:
-        raise HTTPException(400, "To'lov qolgan qarzdan oshib ketdi")
+    amount = q2(amount).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+    remaining = sale.total - sale.paid
+    if amount > remaining:
+        if (amount - remaining) < Decimal("1"):
+            amount = remaining
+        else:
+            raise HTTPException(400, "To'lov qolgan qarzdan oshib ketdi")
+    elif Decimal(0) < (remaining - amount) < Decimal("1"):
+        amount = remaining
     db.add(m.Payment(sale_id=sale.id, amount=amount, method=method, received_by=user.id))
     sale.paid = sale.paid + amount
 
