@@ -198,8 +198,15 @@ def update_product(product_id: int, data: ProductUpdate, db: Session = Depends(g
 
 @router.get("/deleted", response_model=list[ProductOut])
 def list_deleted_products(db: Session = Depends(get_db), _: m.User = Depends(require_roles(roles.ADMIN))):
-    """O'chirilgan (arxivlangan) mahsulotlar ro'yxati."""
-    stmt = select(m.Product).where(m.Product.is_active.is_(False)).order_by(m.Product.deleted_at.desc(), m.Product.name)
+    """O'chirilgan (arxivlangan) mahsulotlar ro'yxati (tozalanganlar bundan mustasno)."""
+    stmt = (
+        select(m.Product)
+        .where(
+            m.Product.is_active.is_(False),
+            or_(m.Product.deleted_by_name.is_(None), ~m.Product.deleted_by_name.like("[PURGED]%")),
+        )
+        .order_by(m.Product.deleted_at.desc(), m.Product.name)
+    )
     prods = db.scalars(stmt).all()
     stocks = stock_map(db)
     return [to_out(p, stocks.get(p.id, 0)) for p in prods]
@@ -219,23 +226,45 @@ def restore_product(product_id: int, db: Session = Depends(get_db), _: m.User = 
 
 
 @router.delete("/deleted/purge-all")
-def purge_all_deleted_products(db: Session = Depends(get_db), _: m.User = Depends(require_roles(roles.ADMIN))):
-    """Himoya: Mahsulotlarni bazadan butunlay o'chirish taqiqlangan (faqat arxivda saqlanadi)."""
-    raise HTTPException(
-        403,
-        "Xavfsizlik himoyasi: Qo‘shilgan mahsulotlar bazadan butunlay o‘chirilmaydi! "
-        "Ular arxivda xavfsiz saqlanadi va istalgan vaqtda qayta tiklanishi mumkin.",
+def purge_all_deleted_products(
+    db: Session = Depends(get_db),
+    user: m.User = Depends(require_roles(roles.ADMIN)),
+):
+    """O'chirilganlar ro'yxatini tozalash (bazadagi ma'lumot serverda saqlanib qoladi)."""
+    stmt = select(m.Product).where(
+        m.Product.is_active.is_(False),
+        or_(m.Product.deleted_by_name.is_(None), ~m.Product.deleted_by_name.like("[PURGED]%")),
     )
+    prods = db.scalars(stmt).all()
+    actor = user.full_name or user.username
+    for p in prods:
+        who = p.deleted_by_name or actor
+        p.deleted_by_name = f"[PURGED] {who}"[:128]
+        if p.deleted_at is None:
+            p.deleted_at = m.utcnow()
+    db.commit()
+    return {"status": "ok", "cleared": len(prods)}
 
 
 @router.delete("/{product_id}/purge")
-def purge_single_product(product_id: int, db: Session = Depends(get_db), _: m.User = Depends(require_roles(roles.ADMIN))):
-    """Himoya: Mahsulotlarni bazadan butunlay o'chirish taqiqlangan (faqat arxivda saqlanadi)."""
-    raise HTTPException(
-        403,
-        "Xavfsizlik himoyasi: Qo‘shilgan mahsulotlar bazadan butunlay o‘chirilmaydi! "
-        "Ular arxivda xavfsiz saqlanadi va istalgan vaqtda qayta tiklanishi mumkin.",
-    )
+def purge_single_product(
+    product_id: int,
+    db: Session = Depends(get_db),
+    user: m.User = Depends(require_roles(roles.ADMIN)),
+):
+    """Bitta o'chirilgan mahsulotni ro'yxatdan tozalash (bazadagi ma'lumot serverda saqlanib qoladi)."""
+    p = db.get(m.Product, product_id)
+    if p is None:
+        raise HTTPException(404, "Mahsulot topilmadi")
+    if p.is_active:
+        raise HTTPException(400, "Faol mahsulotni tozalashdan oldin o'chirish kerak")
+    who = p.deleted_by_name or user.full_name or user.username
+    if not who.startswith("[PURGED]"):
+        p.deleted_by_name = f"[PURGED] {who}"[:128]
+    if p.deleted_at is None:
+        p.deleted_at = m.utcnow()
+    db.commit()
+    return {"status": "ok", "message": f"{p.name} ro'yxatdan tozalandi"}
 
 
 @router.delete("/{product_id}")
