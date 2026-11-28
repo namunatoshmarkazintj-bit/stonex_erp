@@ -125,7 +125,7 @@ def create_sale(db: Session, cashier: m.User, data: SaleIn) -> m.Sale:
         elif Decimal(0) < (total - paid) < Decimal("1"):
             total = paid
     if paid > total:
-        raise HTTPException(400, "To'lov savdo summasidan oshib ketdi")
+        paid = total
     debt = total - paid
 
     customer_id = data.customer_id
@@ -248,14 +248,13 @@ def add_payment(db: Session, user: m.User, sale_id: int, amount: Decimal, method
     if sale is None:
         raise HTTPException(404, "Savdo topilmadi")
     amount = q2(amount).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
-    remaining = sale.total - sale.paid
+    remaining = max(Decimal(0), sale.total - sale.paid)
     if amount > remaining:
-        if (amount - remaining) < Decimal("1"):
-            amount = remaining
-        else:
-            raise HTTPException(400, "To'lov qolgan qarzdan oshib ketdi")
+        amount = remaining
     elif Decimal(0) < (remaining - amount) < Decimal("1"):
         amount = remaining
+    if amount <= Decimal(0):
+        return sale
     db.add(m.Payment(sale_id=sale.id, amount=amount, method=method, received_by=user.id))
     sale.paid = sale.paid + amount
 

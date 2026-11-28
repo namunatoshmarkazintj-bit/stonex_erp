@@ -222,12 +222,6 @@ class _DebtsScreenState extends State<DebtsScreen> {
                         });
                         return;
                       }
-                      if (val > sale.debt + 0.01) {
-                        setS(() {
-                          error = 'To‘lov qarzdan ko‘p bo‘lishi mumkin emas';
-                        });
-                        return;
-                      }
                       setS(() {
                         busy = true;
                         error = null;
