@@ -271,7 +271,8 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
     final nameMax = is80 ? 28 : 14;
     final qtyMax = is80 ? 7 : 6;
     for (final it in sale.items) {
-      final cleanName = _cleanAscii(_itemTitle(it));
+      final cleanName = _cleanAscii(it.productName);
+      final code = _cleanAscii(_productCode(it));
       final name = cleanName.length > nameMax
           ? '${cleanName.substring(0, nameMax - 2)}..'
           : cleanName.padRight(nameMax);
@@ -283,6 +284,9 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
       } else {
         final totalStr = total.padLeft(cols - nameMax - qtyMax - 1);
         sb.writeln('$name $qStr$totalStr');
+      }
+      if (code.isNotEmpty) {
+        sb.writeln('  Kod: $code');
       }
     }
     sb.writeln(dividerDbl);
@@ -431,12 +435,16 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
 
     final itemsHtml = StringBuffer();
     for (final item in sale.items) {
-      final name = _cleanAscii(_itemTitle(item));
+      final name = _cleanAscii(item.productName);
+      final code = _cleanAscii(_productCode(item));
+      final codeHtml = code.isNotEmpty
+          ? '<br><span style="font-size: 10px; font-weight: 600;">Kod: $code</span>'
+          : '';
       final qtyStr = qty(item.quantity);
       final total = _cleanAscii(money(item.lineTotal));
       itemsHtml.writeln('''
         <tr>
-          <td style="text-align: left; padding: 2px 0; color: #000000; font-weight: 700;">$name</td>
+          <td style="text-align: left; padding: 2px 0; color: #000000; font-weight: 700;">$name$codeHtml</td>
           <td style="text-align: center; padding: 2px 0; color: #000000; font-weight: 700;">$qtyStr</td>
           <td style="text-align: right; padding: 2px 0; color: #000000; font-weight: 800;">$total</td>
         </tr>
@@ -859,9 +867,18 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
                             crossAxisAlignment: pw.CrossAxisAlignment.start,
                             children: [
                               pw.Text(
-                                _cleanAscii(_itemTitle(item)),
+                                _cleanAscii(item.productName),
                                 style: pw.TextStyle(font: fontBold, fontSize: fontSizeBase),
                               ),
+                              if (_productCode(item).isNotEmpty)
+                                pw.Text(
+                                  _cleanAscii('Kod: ${_productCode(item)}'),
+                                  style: pw.TextStyle(
+                                    font: fontBold,
+                                    fontSize: is58mm ? 5.8 : 7.0,
+                                    color: PdfColors.black,
+                                  ),
+                                ),
                               pw.Text(
                                 _cleanAscii('${money(item.unitPrice)} / birlik'),
                                 style: pw.TextStyle(
@@ -1795,7 +1812,7 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
                                             CrossAxisAlignment.start,
                                         children: [
                                           Text(
-                                            _itemTitle(item),
+                                            item.productName,
                                             style: const TextStyle(
                                               fontFamily: 'Courier',
                                               fontSize: 12,
@@ -1803,6 +1820,16 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
                                               color: Colors.black,
                                             ),
                                           ),
+                                          if (_productCode(item).isNotEmpty)
+                                            Text(
+                                              'Kod: ${_productCode(item)}',
+                                              style: const TextStyle(
+                                                fontFamily: 'Courier',
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: Colors.black87,
+                                              ),
+                                            ),
                                           Text(
                                             '${money(item.unitPrice)} / birlik',
                                             style: const TextStyle(

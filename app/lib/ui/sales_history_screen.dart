@@ -831,18 +831,26 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  () {
-                                    final p = _productsById[it.productId];
-                                    final code = p != null
-                                        ? (p.sku.isNotEmpty ? p.sku : p.qrCode)
-                                        : '';
-                                    if (code.isNotEmpty && !it.productName.contains(code)) {
-                                      return '${it.productName} [$code]';
-                                    }
-                                    return it.productName;
-                                  }(),
+                                  it.productName,
                                   style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                                 ),
+                                if (() {
+                                  final p = _productsById[it.productId];
+                                  final code = p != null ? (p.sku.isNotEmpty ? p.sku : p.qrCode) : '';
+                                  return code.isNotEmpty;
+                                }())
+                                  Text(
+                                    () {
+                                      final p = _productsById[it.productId]!;
+                                      final code = p.sku.isNotEmpty ? p.sku : p.qrCode;
+                                      return 'Kod: $code';
+                                    }(),
+                                    style: TextStyle(
+                                      color: context.subtextColor,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
                                 Text(
                                   () {
                                     final u = _productsById[it.productId]?.unit ?? '';
