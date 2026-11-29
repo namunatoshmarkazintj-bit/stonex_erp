@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../data/local_security_store.dart';
@@ -49,6 +50,17 @@ class AppLockController extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    final isWindows = !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+    if (isWindows) {
+      // Windows'da boshqa oyna, chop etish (print) yoki sozlamalar ochilganda
+      // ilova qulflanib qolmasligi uchun faqat ilova yopilganda (detached) vaqt saqlanadi;
+      // qaytadan ochilganda (syncUser) PIN-kod so'raladi.
+      if (state == AppLifecycleState.detached && _currentUser != null && isLockEnabled) {
+        WorkStateStore.recordActiveTime(_currentUser!.id);
+      }
+      return;
+    }
+
     if (state == AppLifecycleState.hidden ||
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
