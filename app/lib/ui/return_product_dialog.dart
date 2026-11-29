@@ -27,6 +27,9 @@ class ReturnProductDialog extends StatefulWidget {
 
 class _ReturnProductDialogState extends State<ReturnProductDialog> {
   late final Map<int, double> _returnQuantities;
+  final Map<int, TextEditingController> _qtyCtrls = {};
+  final Map<int, String> _selectedUnits = {};
+  Map<int, Product> _productsById = {};
   final Set<int> _forcedCutReturnIds = {};
   final _reasonCtrl = TextEditingController(text: 'Ortib qolgan butun mahsulot qaytarildi');
   bool _busy = false;
@@ -38,13 +41,70 @@ class _ReturnProductDialogState extends State<ReturnProductDialog> {
     _returnQuantities = {};
     for (final it in widget.sale.items) {
       _returnQuantities[it.productId] = 0.0;
+      _qtyCtrls[it.productId] = TextEditingController(text: '0');
     }
+    _loadProducts();
+  }
+
+  Future<void> _loadProducts() async {
+    try {
+      final prods = await context.read<AppRepositories>().products.list();
+      if (!mounted) return;
+      setState(() {
+        _productsById = {for (final p in prods) p.id: p};
+        for (final it in widget.sale.items) {
+          final p = _productsById[it.productId];
+          _selectedUnits.putIfAbsent(it.productId, () => p?.unit ?? 'm2');
+        }
+      });
+    } catch (_) {}
   }
 
   @override
   void dispose() {
+    for (final c in _qtyCtrls.values) {
+      c.dispose();
+    }
     _reasonCtrl.dispose();
     super.dispose();
+  }
+
+  double _unitFactor(Product? p, String unit) {
+    if (p == null) return 1.0;
+    if (unit == 'pachka' && p.hasPachka && p.effectiveBoxM2 != null && p.effectiveBoxM2! > 0) {
+      return p.effectiveBoxM2!;
+    }
+    if (unit == 'dona' && p.hasDona && p.effectiveDonaM2 != null && p.effectiveDonaM2! > 0) {
+      return p.effectiveDonaM2!;
+    }
+    return 1.0;
+  }
+
+  String _unitLabel(Product? p, String unit) {
+    if (unit == 'm2') return 'm²';
+    if (unit == 'pachka') return 'pachka';
+    if (unit == 'dona') return 'dona';
+    return p?.unit == 'm2' ? 'm²' : (p?.unit ?? unit);
+  }
+
+  void _setReturnBaseQty(int productId, double baseQty, double maxQty, {bool updateText = true}) {
+    final clamped = baseQty.clamp(0.0, maxQty);
+    final roundedBase = double.parse(clamped.toStringAsFixed(3));
+    _returnQuantities[productId] = roundedBase;
+    if (updateText) {
+      final p = _productsById[productId];
+      final unit = _selectedUnits[productId] ?? p?.unit ?? 'm2';
+      final factor = _unitFactor(p, unit);
+      final displayVal = factor > 0 ? roundedBase / factor : roundedBase;
+      final ctrl = _qtyCtrls[productId];
+      if (ctrl != null) {
+        final formatted = qty(double.parse(displayVal.toStringAsFixed(3)));
+        ctrl.value = TextEditingValue(
+          text: formatted,
+          selection: TextSelection.collapsed(offset: formatted.length),
+        );
+      }
+    }
   }
 
   int get _daysAgo {
@@ -463,7 +523,7 @@ class _ReturnProductDialogState extends State<ReturnProductDialog> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Sotilgan narx: ${money(it.unitPrice)} • Jami olingan: ${qty(it.quantity)} dona/m²',
+                      'Sotilgan narx: ${money(it.unitPrice)} • Jami olingan: ${qty(it.quantity)} ${_unitLabel(_productsById[it.productId], _productsById[it.productId]?.unit ?? 'm2')}',
                       style: const TextStyle(fontSize: 11, color: AppColors.muted),
                     ),
                   ],
@@ -494,7 +554,7 @@ class _ReturnProductDialogState extends State<ReturnProductDialog> {
                   onTap: () {
                     setState(() {
                       _forcedCutReturnIds.remove(it.productId);
-                      _returnQuantities[it.productId] = 0.0;
+                      _setReturnBaseQty(it.productId, 0.0, it.quantity);
                     });
                   },
                   borderRadius: BorderRadius.circular(6),
@@ -545,7 +605,7 @@ class _ReturnProductDialogState extends State<ReturnProductDialog> {
                 setState(() {
                   _forcedCutReturnIds.add(it.productId);
                   if ((_returnQuantities[it.productId] ?? 0) == 0) {
-                    _returnQuantities[it.productId] = it.quantity;
+                    _setReturnBaseQty(it.productId, it.quantity, it.quantity);
                   }
                 });
               },
@@ -593,91 +653,168 @@ class _ReturnProductDialogState extends State<ReturnProductDialog> {
               ),
             ],
             const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  Text(
-                    'Qaytarish miqdori:',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.subtextColor),
-                  ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Stepper: [-] [qty] [+]
-                      Container(
-                        decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF1B232A) : const Color(0xFFF1F5F9),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: context.borderColor),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              icon: const Icon(Icons.remove, size: 16),
-                              padding: const EdgeInsets.all(5),
-                              constraints: const BoxConstraints(),
-                              onPressed: selectedQty > 0
-                                  ? () {
-                                      setState(() {
-                                        final next = (selectedQty - 1).clamp(0.0, it.quantity);
-                                        _returnQuantities[it.productId] = next;
-                                      });
-                                    }
-                                  : null,
-                            ),
-                            Container(
-                              constraints: const BoxConstraints(minWidth: 34),
-                              alignment: Alignment.center,
-                              child: Text(
-                                qty(selectedQty),
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
-                                  color: selectedQty > 0 ? (isDark ? AppColors.neonLime : AppColors.ink) : AppColors.muted,
-                                ),
+            Builder(
+              builder: (context) {
+                final prod = _productsById[it.productId];
+                final baseUnit = prod?.unit ?? 'm2';
+                final currentUnit = _selectedUnits[it.productId] ?? baseUnit;
+                final factor = _unitFactor(prod, currentUnit);
+                final availableUnits = <String>[
+                  baseUnit,
+                  if (prod != null && prod.hasDona && baseUnit != 'dona') 'dona',
+                  if (prod != null && prod.hasPachka && baseUnit != 'pachka') 'pachka',
+                ];
+                final ctrl = _qtyCtrls.putIfAbsent(
+                  it.productId,
+                  () => TextEditingController(text: qty(selectedQty / (factor > 0 ? factor : 1))),
+                );
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (availableUnits.length > 1) ...[
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: availableUnits.map((u) {
+                          final selected = u == currentUnit;
+                          return ChoiceChip(
+                            label: Text(
+                              _unitLabel(prod, u),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: selected ? AppColors.ink : context.subtextColor,
                               ),
                             ),
-                            IconButton(
-                              icon: const Icon(Icons.add, size: 16),
-                              padding: const EdgeInsets.all(5),
-                              constraints: const BoxConstraints(),
-                              onPressed: selectedQty < it.quantity
-                                  ? () {
-                                      setState(() {
-                                        final next = (selectedQty + 1).clamp(0.0, it.quantity);
-                                        _returnQuantities[it.productId] = next;
-                                      });
-                                    }
-                                  : null,
-                            ),
-                          ],
-                        ),
+                            selected: selected,
+                            selectedColor: AppColors.neonLime,
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            onSelected: (_) {
+                              setState(() {
+                                _selectedUnits[it.productId] = u;
+                                _setReturnBaseQty(it.productId, selectedQty, it.quantity);
+                              });
+                            },
+                          );
+                        }).toList(),
                       ),
-                      const SizedBox(width: 4),
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        onPressed: () {
-                          setState(() {
-                            _returnQuantities[it.productId] = it.quantity;
-                          });
-                        },
-                        child: const Text('Barchasi', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
-                      ),
+                      const SizedBox(height: 8),
                     ],
-                  ),
-                ],
-              ),
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Qaytarish miqdori (${_unitLabel(prod, currentUnit)}):',
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.subtextColor),
+                              ),
+                              if (currentUnit != baseUnit && selectedQty > 0)
+                                Text(
+                                  '= ${qty(selectedQty)} ${_unitLabel(prod, baseUnit)}',
+                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.green),
+                                ),
+                            ],
+                          ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                decoration: BoxDecoration(
+                                  color: isDark ? const Color(0xFF1B232A) : const Color(0xFFF1F5F9),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: context.borderColor),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      icon: const Icon(Icons.remove, size: 16),
+                                      padding: const EdgeInsets.all(5),
+                                      constraints: const BoxConstraints(),
+                                      onPressed: selectedQty > 0
+                                          ? () {
+                                              setState(() {
+                                                _setReturnBaseQty(it.productId, selectedQty - factor, it.quantity);
+                                              });
+                                            }
+                                          : null,
+                                    ),
+                                    SizedBox(
+                                      width: 68,
+                                      child: TextField(
+                                        controller: ctrl,
+                                        textAlign: TextAlign.center,
+                                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800,
+                                          color: selectedQty > 0 ? (isDark ? AppColors.neonLime : AppColors.ink) : AppColors.muted,
+                                        ),
+                                        decoration: const InputDecoration(
+                                          isDense: true,
+                                          border: InputBorder.none,
+                                          contentPadding: EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                                        ),
+                                        onChanged: (val) {
+                                          final parsed = parseInput(val) ?? 0.0;
+                                          setState(() {
+                                            _setReturnBaseQty(
+                                              it.productId,
+                                              parsed * factor,
+                                              it.quantity,
+                                              updateText: false,
+                                            );
+                                          });
+                                        },
+                                      ),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.add, size: 16),
+                                      padding: const EdgeInsets.all(5),
+                                      constraints: const BoxConstraints(),
+                                      onPressed: selectedQty < it.quantity
+                                          ? () {
+                                              setState(() {
+                                                _setReturnBaseQty(it.productId, selectedQty + factor, it.quantity);
+                                              });
+                                            }
+                                          : null,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              TextButton(
+                                style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                onPressed: () {
+                                  setState(() {
+                                    _setReturnBaseQty(it.productId, it.quantity, it.quantity);
+                                  });
+                                },
+                                child: const Text('Barchasi', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ],
         ],

@@ -775,7 +775,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                                   style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                                 ),
                                 Text(
-                                  '${qty(it.quantity)} dona/m² × ${money(it.unitPrice)}',
+                                  '${qty(it.quantity)} m² × ${money(it.unitPrice)}',
                                   style: TextStyle(color: context.subtextColor, fontSize: 11),
                                 ),
                               ],
