@@ -1513,6 +1513,35 @@ class _PurchaseProductPickerDialogState extends State<_PurchaseProductPickerDial
                       ],
                     ),
                   ),
+                  FilledButton.icon(
+                    onPressed: () async {
+                      final productRepo = context.read<AppRepositories>().products;
+                      final prevIds = widget.products.map((e) => e.id).toSet();
+                      final saved = await showDialog<bool>(
+                        context: context,
+                        barrierDismissible: false,
+                        builder: (_) => ProductDialog(repo: productRepo),
+                      );
+                      if (saved == true && context.mounted) {
+                        final fresh = await productRepo.list();
+                        if (fresh.isNotEmpty && context.mounted) {
+                          final createdProd = fresh.firstWhere(
+                            (p) => !prevIds.contains(p.id),
+                            orElse: () => fresh.last,
+                          );
+                          Navigator.pop(context, createdProd);
+                        }
+                      }
+                    },
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.neonLime,
+                      foregroundColor: AppColors.ink,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    ),
+                    icon: const Icon(Icons.add_rounded, size: 16),
+                    label: const Text('Yangi mahsulot', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                  ),
+                  const SizedBox(width: 4),
                   IconButton(
                     icon: const Icon(Icons.close_rounded, size: 20),
                     onPressed: () => Navigator.pop(context),
