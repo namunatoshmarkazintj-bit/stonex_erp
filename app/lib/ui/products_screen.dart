@@ -3494,6 +3494,21 @@ class _ProductQrLabelDialogState extends State<ProductQrLabelDialog> {
                       ),
                       const SizedBox(height: 8),
 
+                      // Mahsulot nomi
+                      Text(
+                        widget.productName,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.black,
+                          height: 1.2,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+
                       // Kodi (masalan: 1209)
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -3513,21 +3528,6 @@ class _ProductQrLabelDialogState extends State<ProductQrLabelDialog> {
                             letterSpacing: 1.0,
                             color: Colors.black,
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-
-                      // Mahsulot nomi
-                      Text(
-                        widget.productName,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.black,
-                          height: 1.2,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -3846,12 +3846,12 @@ class _ProductQrLabelDialogState extends State<ProductQrLabelDialog> {
                       height: 60,
                     ),
                     pw.SizedBox(height: 4),
-                    pw.Text(cleanCode,
-                        style: pw.TextStyle(font: fontBold, fontSize: 11)),
-                    pw.SizedBox(height: 4),
                     pw.Text(cleanName,
                         textAlign: pw.TextAlign.center,
                         style: pw.TextStyle(font: fontBold, fontSize: 12)),
+                    pw.SizedBox(height: 4),
+                    pw.Text(cleanCode,
+                        style: pw.TextStyle(font: fontBold, fontSize: 11)),
                     pw.SizedBox(height: 2),
                     pw.Text('$cleanPrice / ${widget.unit}',
                         style: pw.TextStyle(font: fontBold, fontSize: 11)),
@@ -3884,6 +3884,13 @@ class _ProductQrLabelDialogState extends State<ProductQrLabelDialog> {
                           height: 24 * PdfPageFormat.mm,
                         ),
                         pw.SizedBox(height: 1.5 * PdfPageFormat.mm),
+                        pw.Text(
+                          cleanName,
+                          maxLines: 2,
+                          textAlign: pw.TextAlign.center,
+                          style: pw.TextStyle(font: fontBold, fontSize: 8.5),
+                        ),
+                        pw.SizedBox(height: 1.5 * PdfPageFormat.mm),
                         pw.Container(
                           padding: const pw.EdgeInsets.symmetric(
                               horizontal: 6, vertical: 1.5),
@@ -3898,13 +3905,6 @@ class _ProductQrLabelDialogState extends State<ProductQrLabelDialog> {
                             cleanCode,
                             style: pw.TextStyle(font: fontBold, fontSize: 8.5),
                           ),
-                        ),
-                        pw.SizedBox(height: 1.5 * PdfPageFormat.mm),
-                        pw.Text(
-                          cleanName,
-                          maxLines: 2,
-                          textAlign: pw.TextAlign.center,
-                          style: pw.TextStyle(font: fontBold, fontSize: 8.5),
                         ),
                         pw.SizedBox(height: 1.0 * PdfPageFormat.mm),
                         pw.Text(
