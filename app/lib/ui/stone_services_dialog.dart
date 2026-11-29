@@ -3273,27 +3273,27 @@ class _ProductPickerDialogState extends State<_ProductPickerDialog> {
     final isDark = context.isDark;
     final query = _searchCtrl.text.trim().toLowerCase();
 
-    final categories = ['Barchasi', 'Granit', 'Marmar', 'Kerama granit', 'Kafel', 'Travertin'];
+    final cuttableProducts = widget.products.where((p) => p.isCuttableStone).toList();
+    final presentCats = <String>{};
+    for (final p in cuttableProducts) {
+      final c = (p.category ?? '').trim();
+      if (c.isNotEmpty) presentCats.add(c);
+    }
+    const preferredOrder = ['Kafel', 'Kerama granit', 'Marmar', 'Xomashyo', 'Tayyor mahsulot'];
+    final categories = <String>[
+      'Barchasi',
+      ...preferredOrder.where((c) => presentCats.contains(c)),
+      ...presentCats.where((c) => !preferredOrder.contains(c)),
+    ];
+    if (!categories.contains(_categoryFilter)) {
+      _categoryFilter = 'Barchasi';
+    }
 
-    final filtered = widget.products.where((p) {
-      if (!p.isCuttableStone) return false;
+    final filtered = cuttableProducts.where((p) {
       if (_categoryFilter != 'Barchasi') {
-        final cat = (p.category ?? '').toLowerCase();
-        final name = p.name.toLowerCase();
+        final cat = (p.category ?? '').trim().toLowerCase();
         final filterLow = _categoryFilter.toLowerCase();
-        if (_categoryFilter == 'Marmar') {
-          if (!cat.contains('marmar') && !name.contains('marmar')) return false;
-        } else if (_categoryFilter == 'Granit') {
-          if ((!cat.contains('granit') && !name.contains('granit')) || cat.contains('keram') || name.contains('keram')) return false;
-        } else if (_categoryFilter == 'Kerama granit' || _categoryFilter == 'Keramogranit') {
-          if (!cat.contains('keram') && !name.contains('keram')) return false;
-        } else if (_categoryFilter == 'Kafel') {
-          if (!cat.contains('kafel') && !name.contains('kafel')) return false;
-        } else if (_categoryFilter == 'Travertin') {
-          if (!cat.contains('travertin') && !name.contains('travertin')) return false;
-        } else {
-          if (!cat.contains(filterLow) && !name.contains(filterLow)) return false;
-        }
+        if (cat != filterLow) return false;
       }
       if (query.isNotEmpty) {
         final nameMatch = p.name.toLowerCase().contains(query);
