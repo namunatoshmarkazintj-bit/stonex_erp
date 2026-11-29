@@ -99,7 +99,15 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
 
   bool _matchesSearch(SaleResult s, String query) {
     if (query.isEmpty) return true;
+    if (isReceiptQr(query)) {
+      final qrId = extractSaleId(query);
+      if (qrId != null) return s.id == qrId;
+    }
     final q = query.toLowerCase();
+    if (q.startsWith('#')) {
+      final numId = int.tryParse(q.substring(1));
+      if (numId != null && s.id == numId) return true;
+    }
     if ('chek #${s.id}'.contains(q) || s.id.toString().contains(q)) return true;
     if (s.customerName?.toLowerCase().contains(q) == true) return true;
     if (s.customerPhone?.toLowerCase().contains(q) == true) return true;
@@ -217,7 +225,10 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
 
           final allSales = snapshot.data ?? [];
           final query = _searchCtrl.text.trim();
+          final isQrQuery =
+              query.isNotEmpty && isReceiptQr(query) && extractSaleId(query) != null;
           final filtered = allSales.where((s) {
+            if (isQrQuery) return _matchesSearch(s, query);
             return _matchesDate(s.createdAt) && _matchesStatus(s) && _matchesSearch(s, query);
           }).toList();
 
