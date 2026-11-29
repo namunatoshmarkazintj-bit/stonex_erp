@@ -131,6 +131,50 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     return false;
   }
 
+  Future<void> _cancelSaleDialog(SaleResult sale) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: context.dialogBg,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            const Icon(Icons.cancel_outlined, color: AppColors.danger, size: 22),
+            const SizedBox(width: 8),
+            Text('Chek #${sale.id} ni bekor qilish',
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+          ],
+        ),
+        content: Text(
+          'Chek #${sale.id} (${money(sale.total)}) savdosini bekor qilmoqchimisiz?\n\n'
+          'Barcha tovarlar omborga qaytariladi va savdo bekor qilingan holatga o‘tadi.',
+          style: TextStyle(color: context.subtextColor, height: 1.4),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Yo‘q')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Ha, bekor qilish', style: TextStyle(fontWeight: FontWeight.w800)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await _repo.cancelOrder(sale.id);
+      if (mounted) {
+        showMessage(context, 'Chek #${sale.id} bekor qilindi');
+        _loadSales();
+      }
+    } catch (e) {
+      if (mounted) showMessage(context, e.toString(), error: true);
+    }
+  }
+
   Future<void> _payDebtDialog(SaleResult sale) async {
     final ctrl = TextEditingController(text: sale.debt.round().toString());
     String method = 'cash';
@@ -657,11 +701,15 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  hasDebt ? 'Nasiya' : 'To‘langan',
+                  sale.status == 'cancelled'
+                      ? 'Bekor qilingan'
+                      : (hasDebt ? 'Nasiya' : 'To‘langan'),
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
-                    color: hasDebt ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+                    color: sale.status == 'cancelled'
+                        ? const Color(0xFFEF4444)
+                        : (hasDebt ? const Color(0xFFEF4444) : const Color(0xFF10B981)),
                   ),
                 ),
               ),
@@ -827,7 +875,17 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                     icon: const Icon(Icons.payment_rounded, size: 16),
                     label: const Text('Qarz to‘lash', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
                   ),
-                if (sale.status != 'cancelled' && sale.status != 'returned')
+                if (sale.status != 'cancelled' && sale.status != 'returned') ...[
+                  OutlinedButton.icon(
+                    onPressed: () => _cancelSaleDialog(sale),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.danger,
+                      side: const BorderSide(color: AppColors.danger),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    ),
+                    icon: const Icon(Icons.cancel_outlined, size: 16),
+                    label: const Text('Bekor qilish', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                  ),
                   OutlinedButton.icon(
                     onPressed: () => ReturnProductDialog.show(context, sale, onSuccess: _loadSales),
                     style: OutlinedButton.styleFrom(
@@ -838,6 +896,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                     icon: const Icon(Icons.assignment_return_rounded, size: 16),
                     label: const Text('Qaytarish', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
                   ),
+                ],
                 FilledButton.icon(
                   onPressed: () => ReceiptDialog.show(context, sale),
                   style: FilledButton.styleFrom(

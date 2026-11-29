@@ -325,18 +325,44 @@ def fulfill_order(db: Session, user: m.User, sale_id: int, fulfill_data: SaleFul
 
 
 def cancel_order(db: Session, user: m.User, sale_id: int) -> m.Sale:
-    """Buyurtmani bekor qilish."""
+    """Buyurtma yoki savdoni (chekni) bekor qilish: tovarlar omborga qaytariladi."""
     sale = db.get(m.Sale, sale_id, with_for_update=True)
     if sale is None:
-        raise HTTPException(404, "Buyurtma topilmadi")
-    if sale.status != "order":
-        raise HTTPException(400, "Faqat faol buyurtmalarni bekor qilish mumkin")
+        raise HTTPException(404, "Savdo topilmadi")
+    if sale.status == "cancelled":
+        raise HTTPException(400, "Ushbu savdo allaqachon bekor qilingan")
+
+    if sale.status == "order":
+        for it in sale.items:
+            p = db.get(m.Product, it.product_id, with_for_update=True)
+            if p and getattr(p, "reserved_qty", None):
+                p.reserved_qty = max(Decimal(0), p.reserved_qty - it.quantity)
+    else:
+        for it in sale.items:
+            if it.quantity > Decimal(0):
+                add_movement(
+                    db,
+                    product_id=it.product_id,
+                    qty_delta=it.quantity,
+                    kind=m.MV_RETURN,
+                    ref_type="sale",
+                    ref_id=sale.id,
+                    note=f"Chek #{sale.id} bekor qilindi",
+                    user_id=user.id,
+                )
+        sale.total = Decimal(0)
+        sale.paid = Decimal(0)
+        today_str = m.get_server_now().strftime('%d.%m.%Y')
+        actor = user.full_name or user.username
+        cancel_note = f"[Bekor qilindi: {actor} ({today_str})]"
+        sale.note = f"{sale.note or ''} {cancel_note}".strip()
+        db.add(m.Notification(
+            title="Savdo bekor qilindi",
+            message=f"{actor} tomonidan Chek #{sale.id} bekor qilindi.",
+            kind="warning",
+        ))
 
     sale.status = "cancelled"
-    for it in sale.items:
-        p = db.get(m.Product, it.product_id, with_for_update=True)
-        if p and getattr(p, "reserved_qty", None):
-            p.reserved_qty = max(Decimal(0), p.reserved_qty - it.quantity)
     db.commit()
     db.refresh(sale)
     return sale
