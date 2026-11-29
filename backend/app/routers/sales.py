@@ -236,6 +236,27 @@ def cancel(sale_id: int, db: Session = Depends(get_db), user: m.User = Depends(r
     return to_out(svc.cancel_order(db, user, sale_id))
 
 
+@router.post("/cleanup-zero-cancelled")
+def cleanup_zero_cancelled(
+    db: Session = Depends(get_db),
+    _: m.User = Depends(require_roles(roles.ADMIN)),
+):
+    """Qiymati 0 bo'lgan va bekor qilingan cheklarni bazadan o'chirish (ombor qoldig'iga tegmasdan)."""
+    from sqlalchemy import text
+
+    rows = db.execute(text("SELECT id FROM sales WHERE total <= 0 OR status = 'cancelled';")).scalars().all()
+    if not rows:
+        return {"status": "ok", "deleted_ids": []}
+    ids_str = ",".join(str(int(i)) for i in rows)
+    db.execute(text(f"DELETE FROM delivery_items WHERE delivery_id IN (SELECT id FROM deliveries WHERE sale_id IN ({ids_str}));"))
+    db.execute(text(f"DELETE FROM deliveries WHERE sale_id IN ({ids_str});"))
+    db.execute(text(f"DELETE FROM payments WHERE sale_id IN ({ids_str});"))
+    db.execute(text(f"DELETE FROM sale_items WHERE sale_id IN ({ids_str});"))
+    db.execute(text(f"DELETE FROM sales WHERE id IN ({ids_str});"))
+    db.commit()
+    return {"status": "ok", "deleted_ids": list(rows)}
+
+
 @router.post("/{sale_id}/return", response_model=SaleOut)
 def return_sale(sale_id: int, data: SaleReturnIn, db: Session = Depends(get_db),
                 user: m.User = Depends(require_roles(roles.ADMIN, roles.CASHIER))):
