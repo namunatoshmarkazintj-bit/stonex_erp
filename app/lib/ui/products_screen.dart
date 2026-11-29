@@ -43,9 +43,8 @@ String generateUniqueProductCode({
       .replaceAll('O‘', 'O')
       .replaceAll('G‘', 'G')
       .replaceAll(RegExp(r'[^A-Z0-9]'), '');
-  final namePart = nameRaw.isNotEmpty
-      ? nameRaw.substring(0, min(3, nameRaw.length))
-      : 'PRD';
+  final namePart =
+      nameRaw.isNotEmpty ? nameRaw.substring(0, min(3, nameRaw.length)) : 'PRD';
 
   final sortCleaned = sort
       .trim()
@@ -55,7 +54,8 @@ String generateUniqueProductCode({
   String sortPart = '';
   if (sortCleaned.isNotEmpty) {
     final shortSort = sortCleaned.substring(0, min(2, sortCleaned.length));
-    sortPart = RegExp(r'^[0-9]').hasMatch(shortSort) ? 'S$shortSort' : shortSort;
+    sortPart =
+        RegExp(r'^[0-9]').hasMatch(shortSort) ? 'S$shortSort' : shortSort;
     if (sortPart.length > 3) sortPart = sortPart.substring(0, 3);
   }
 
@@ -130,7 +130,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
       builder: (_) => ProductDialog(repo: _repo, product: p),
     );
     if (saved == true && mounted) {
-      showMessage(context, p == null ? 'Yangi mahsulot saqlandi' : 'Mahsulot yangilandi');
+      showMessage(context,
+          p == null ? 'Yangi mahsulot saqlandi' : 'Mahsulot yangilandi');
       _reload();
     }
   }
@@ -140,7 +141,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
       context: context,
       builder: (_) => ProductQrLabelDialog(
         productName: p.name,
-        qrCode: p.qrCode.isNotEmpty ? p.qrCode : (p.sku.isNotEmpty ? p.sku : 'STX-${p.id}'),
+        qrCode: p.qrCode.isNotEmpty
+            ? p.qrCode
+            : (p.sku.isNotEmpty ? p.sku : 'STX-${p.id}'),
         sku: p.sku,
         price: p.price,
         unit: p.unit,
@@ -155,7 +158,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: context.dialogBg,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: const Text('Mahsulotni faolsizlantirish', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text('Mahsulotni faolsizlantirish',
+            style: TextStyle(fontWeight: FontWeight.w700)),
         content: Text(
           '"${p.name}" ro‘yxatdan olib tashlansinmi?\n(Oldingi savdo va ombor tarixi saqlanadi)',
           style: const TextStyle(height: 1.4, color: AppColors.muted),
@@ -209,7 +213,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
           ? null
           : FloatingActionButton.extended(
               onPressed: () => _edit(),
-              icon: const Icon(Icons.add_circle_outline_rounded, color: AppColors.neonLime),
+              icon: const Icon(Icons.add_circle_outline_rounded,
+                  color: AppColors.neonLime),
               label: const Text('Mahsulot qo‘shish'),
             ),
       body: FutureBuilder<List<Product>>(
@@ -222,7 +227,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
             return ErrorView(message: snap.error.toString(), onRetry: _reload);
           }
 
-          var allProducts = (snap.data ?? []).where((p) => !p.isService).toList();
+          var allProducts =
+              (snap.data ?? []).where((p) => !p.isService).toList();
           var displayList = List<Product>.from(allProducts);
 
           // Standart va dinamik kategoriyalar (Marmar, Granit, Kafel va barcha standartlar doim ko'rinadi)
@@ -263,22 +269,32 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
           if (orderedCategories.contains(_selectedFilter)) {
             displayList = displayList
-                .where((p) => p.effectiveCategory.trim().toLowerCase() == _selectedFilter.toLowerCase())
+                .where((p) =>
+                    p.effectiveCategory.trim().toLowerCase() ==
+                    _selectedFilter.toLowerCase())
                 .toList();
           } else if (_selectedFilter == 'Toshlar (m²)') {
             displayList = displayList.where((p) => p.unit == 'm2').toList();
           } else if (_selectedFilter == 'Sortli') {
-            displayList = displayList.where((p) => p.hasSorts || (p.sort != null && p.sort!.isNotEmpty)).toList();
+            displayList = displayList
+                .where(
+                    (p) => p.hasSorts || (p.sort != null && p.sort!.isNotEmpty))
+                .toList();
           } else if (_selectedFilter == 'Dona') {
-            displayList = displayList.where((p) => p.hasDona || p.unit == 'dona').toList();
+            displayList = displayList
+                .where((p) => p.hasDona || p.unit == 'dona')
+                .toList();
           } else if (_selectedFilter == 'Kam qolgan') {
-            displayList = displayList.where((p) => p.stock <= p.minStock).toList();
+            displayList =
+                displayList.where((p) => p.stock <= p.minStock).toList();
           }
 
           // Umumiy statistika
           final totalCount = allProducts.length;
-          final totalStockValue = allProducts.fold<double>(0, (sum, p) => sum + (p.stock * p.price));
-          final lowStockCount = allProducts.where((p) => p.stock <= p.minStock).length;
+          final totalStockValue = allProducts.fold<double>(
+              0, (sum, p) => sum + (p.stock * p.price));
+          final lowStockCount =
+              allProducts.where((p) => p.stock <= p.minStock).length;
 
           return RefreshIndicator(
             onRefresh: () async => _reload(),
@@ -290,7 +306,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
                 return ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: EdgeInsets.fromLTRB(isNarrow ? 14 : 28, 8, isNarrow ? 14 : 28, 80),
+                  padding: EdgeInsets.fromLTRB(
+                      isNarrow ? 14 : 28, 8, isNarrow ? 14 : 28, 80),
                   children: [
                     // Yuqori mini-statistika kartalari (Kassirga ombordagi umumiy qiymat ko'rinmaydi)
                     if (isDesktop)
@@ -384,19 +401,29 @@ class _ProductsScreenState extends State<ProductsScreen> {
                             height: 44,
                             child: TextField(
                               controller: _search,
-                              style: TextStyle(fontSize: 13, color: context.inkColor, fontWeight: FontWeight.w500),
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  color: context.inkColor,
+                                  fontWeight: FontWeight.w500),
                               textAlignVertical: TextAlignVertical.center,
                               decoration: InputDecoration(
                                 filled: true,
                                 fillColor: context.cardColor,
                                 isDense: true,
-                                hintText: isNarrow ? 'Qidirish...' : 'Qidirish (Nomi, SKU yoki QR kod)...',
-                                hintStyle: const TextStyle(fontSize: 13, color: AppColors.muted, fontWeight: FontWeight.normal),
-                                prefixIcon: const Icon(Icons.search_rounded, size: 20, color: AppColors.muted),
+                                hintText: isNarrow
+                                    ? 'Qidirish...'
+                                    : 'Qidirish (Nomi, SKU yoki QR kod)...',
+                                hintStyle: const TextStyle(
+                                    fontSize: 13,
+                                    color: AppColors.muted,
+                                    fontWeight: FontWeight.normal),
+                                prefixIcon: const Icon(Icons.search_rounded,
+                                    size: 20, color: AppColors.muted),
                                 suffixIcon: _search.text.isEmpty
                                     ? null
                                     : IconButton(
-                                        icon: const Icon(Icons.close_rounded, size: 18, color: AppColors.muted),
+                                        icon: const Icon(Icons.close_rounded,
+                                            size: 18, color: AppColors.muted),
                                         onPressed: () {
                                           _search.clear();
                                           setState(() {});
@@ -404,18 +431,25 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                         splashRadius: 18,
                                         padding: EdgeInsets.zero,
                                       ),
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+                                contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 16, vertical: 0),
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(30),
-                                  borderSide: BorderSide(color: context.borderColor),
+                                  borderSide:
+                                      BorderSide(color: context.borderColor),
                                 ),
                                 enabledBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(30),
-                                  borderSide: BorderSide(color: context.borderColor),
+                                  borderSide:
+                                      BorderSide(color: context.borderColor),
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(30),
-                                  borderSide: BorderSide(color: context.isDark ? AppColors.neonLime : AppColors.ink, width: 1.5),
+                                  borderSide: BorderSide(
+                                      color: context.isDark
+                                          ? AppColors.neonLime
+                                          : AppColors.ink,
+                                      width: 1.5),
                                 ),
                               ),
                               onChanged: (_) => setState(() {}),
@@ -429,17 +463,25 @@ class _ProductsScreenState extends State<ProductsScreen> {
                             onPressed: _openDeletedProducts,
                             style: OutlinedButton.styleFrom(
                               foregroundColor: AppColors.danger,
-                              side: BorderSide(color: AppColors.danger.withValues(alpha: 0.45)),
-                              padding: EdgeInsets.symmetric(horizontal: isNarrow ? 10 : 14, vertical: 12),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              side: BorderSide(
+                                  color:
+                                      AppColors.danger.withValues(alpha: 0.45)),
+                              padding: EdgeInsets.symmetric(
+                                  horizontal: isNarrow ? 10 : 14, vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12)),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.delete_outline_rounded, size: 18, color: AppColors.danger),
+                                const Icon(Icons.delete_outline_rounded,
+                                    size: 18, color: AppColors.danger),
                                 if (!isNarrow) ...[
                                   const SizedBox(width: 6),
-                                  const Text('O‘chirilganlar', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                                  const Text('O‘chirilganlar',
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 13)),
                                 ],
                               ],
                             ),
@@ -453,25 +495,44 @@ class _ProductsScreenState extends State<ProductsScreen> {
                               child: FilledButton(
                                 onPressed: () => _edit(),
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: context.isDark ? AppColors.neonLime : AppColors.darkCard,
-                                  foregroundColor: context.isDark ? AppColors.ink : Colors.white,
+                                  backgroundColor: context.isDark
+                                      ? AppColors.neonLime
+                                      : AppColors.darkCard,
+                                  foregroundColor: context.isDark
+                                      ? AppColors.ink
+                                      : Colors.white,
                                   padding: const EdgeInsets.all(12),
                                   shape: const CircleBorder(),
                                   minimumSize: const Size(44, 44),
                                 ),
-                                child: Icon(Icons.add, size: 20, color: context.isDark ? AppColors.ink : AppColors.neonLime),
+                                child: Icon(Icons.add,
+                                    size: 20,
+                                    color: context.isDark
+                                        ? AppColors.ink
+                                        : AppColors.neonLime),
                               ),
                             )
                           else
                             FilledButton.icon(
                               onPressed: () => _edit(),
                               style: FilledButton.styleFrom(
-                                backgroundColor: context.isDark ? AppColors.neonLime : AppColors.darkCard,
-                                foregroundColor: context.isDark ? AppColors.ink : Colors.white,
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                backgroundColor: context.isDark
+                                    ? AppColors.neonLime
+                                    : AppColors.darkCard,
+                                foregroundColor: context.isDark
+                                    ? AppColors.ink
+                                    : Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 16, vertical: 12),
                               ),
-                              icon: Icon(Icons.add, size: 18, color: context.isDark ? AppColors.ink : AppColors.neonLime),
-                              label: const Text('Qo‘shish', style: TextStyle(fontWeight: FontWeight.w700)),
+                              icon: Icon(Icons.add,
+                                  size: 18,
+                                  color: context.isDark
+                                      ? AppColors.ink
+                                      : AppColors.neonLime),
+                              label: const Text('Qo‘shish',
+                                  style:
+                                      TextStyle(fontWeight: FontWeight.w700)),
                             ),
                         ],
                       ],
@@ -489,15 +550,20 @@ class _ProductsScreenState extends State<ProductsScreen> {
                               onTap: () => setState(() => _selectedFilter = f),
                               child: AnimatedContainer(
                                 duration: const Duration(milliseconds: 200),
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 7),
                                 decoration: BoxDecoration(
                                   color: _selectedFilter == f
-                                      ? (context.isDark ? AppColors.neonLime : AppColors.darkCard)
+                                      ? (context.isDark
+                                          ? AppColors.neonLime
+                                          : AppColors.darkCard)
                                       : context.cardColor,
                                   borderRadius: BorderRadius.circular(20),
                                   border: Border.all(
                                     color: _selectedFilter == f
-                                        ? (context.isDark ? AppColors.neonLime : AppColors.darkCard)
+                                        ? (context.isDark
+                                            ? AppColors.neonLime
+                                            : AppColors.darkCard)
                                         : context.borderColor,
                                   ),
                                 ),
@@ -505,10 +571,14 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                   f,
                                   style: TextStyle(
                                     color: _selectedFilter == f
-                                        ? (context.isDark ? AppColors.ink : Colors.white)
+                                        ? (context.isDark
+                                            ? AppColors.ink
+                                            : Colors.white)
                                         : context.inkColor,
                                     fontSize: 12,
-                                    fontWeight: _selectedFilter == f ? FontWeight.w700 : FontWeight.w500,
+                                    fontWeight: _selectedFilter == f
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
                                   ),
                                 ),
                               ),
@@ -534,12 +604,18 @@ class _ProductsScreenState extends State<ProductsScreen> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.inventory_2_outlined, size: 48, color: AppColors.muted),
+                              Icon(Icons.inventory_2_outlined,
+                                  size: 48, color: AppColors.muted),
                               SizedBox(height: 12),
-                              Text('Mahsulotlar topilmadi', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                              Text('Mahsulotlar topilmadi',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 16)),
                               SizedBox(height: 4),
-                              Text('Qidiruv mezonlarini o‘zgartiring yoki yangi mahsulot qo‘shing',
-                                  style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                              Text(
+                                  'Qidiruv mezonlarini o‘zgartiring yoki yangi mahsulot qo‘shing',
+                                  style: TextStyle(
+                                      color: AppColors.muted, fontSize: 12)),
                             ],
                           ),
                         ),
@@ -553,7 +629,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         itemBuilder: (_, i) {
                           final p = displayList[i];
                           final isOutOfStock = p.stock <= 0;
-                          final isLowStock = p.stock > 0 && p.stock <= p.minStock;
+                          final isLowStock =
+                              p.stock > 0 && p.stock <= p.minStock;
 
                           Color stockColor = AppColors.green;
                           String stockLabel = '${qty(p.stock)} ${p.unit}';
@@ -562,7 +639,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
                             stockLabel = 'Tugagan (0 ${p.unit})';
                           } else if (isLowStock) {
                             stockColor = const Color(0xFFD97706);
-                            stockLabel = 'Kam qolgan (${qty(p.stock)} ${p.unit})';
+                            stockLabel =
+                                'Kam qolgan (${qty(p.stock)} ${p.unit})';
                           }
 
                           if (isNarrow) {
@@ -579,14 +657,16 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                 children: [
                                   // 1-qator: Logo, Nomi, SKU va Amallar
                                   Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       GestureDetector(
                                         onTap: () => showProductImagePreview(
                                           context,
                                           imageUrl: p.imageUrl,
                                           name: p.name,
-                                          subtitle: '${money(p.price)} / ${p.unit} • Qoldiq: ${qty(p.stock)} ${p.unit}',
+                                          subtitle:
+                                              '${money(p.price)} / ${p.unit} • Qoldiq: ${qty(p.stock)} ${p.unit}',
                                         ),
                                         child: ProductThumbnail(
                                           imageUrl: p.imageUrl,
@@ -598,7 +678,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                       const SizedBox(width: 10),
                                       Expanded(
                                         child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: [
                                             Text(
                                               p.name,
@@ -614,46 +695,93 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                             Wrap(
                                               spacing: 6,
                                               runSpacing: 4,
-                                              crossAxisAlignment: WrapCrossAlignment.center,
+                                              crossAxisAlignment:
+                                                  WrapCrossAlignment.center,
                                               children: [
                                                 Text(
                                                   'SKU: ${p.sku.isNotEmpty ? p.sku : 'Yo‘q'}',
-                                                  style: const TextStyle(color: AppColors.muted, fontSize: 10.5),
+                                                  style: const TextStyle(
+                                                      color: AppColors.muted,
+                                                      fontSize: 10.5),
                                                 ),
-                                                if (p.hasDona && p.donaM2Formatted.isNotEmpty)
+                                                if (p.hasDona &&
+                                                    p.donaM2Formatted
+                                                        .isNotEmpty)
                                                   Container(
-                                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                        horizontal: 5,
+                                                        vertical: 1.5),
                                                     decoration: BoxDecoration(
                                                       color: context.pillColor,
-                                                      borderRadius: BorderRadius.circular(6),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              6),
                                                     ),
-                                                    child: Text('1 dona = ${p.donaM2Formatted}',
-                                                        style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700)),
+                                                    child: Text(
+                                                        '1 dona = ${p.donaM2Formatted}',
+                                                        style: const TextStyle(
+                                                            fontSize: 9,
+                                                            fontWeight:
+                                                                FontWeight
+                                                                    .w700)),
                                                   ),
                                                 if (p.sortLabel.isNotEmpty)
                                                   Container(
-                                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                        horizontal: 5,
+                                                        vertical: 1.5),
                                                     decoration: BoxDecoration(
-                                                      color: context.isDark ? const Color(0xFF332512) : const Color(0xFFFEF3C7),
-                                                      borderRadius: BorderRadius.circular(6),
+                                                      color: context.isDark
+                                                          ? const Color(
+                                                              0xFF332512)
+                                                          : const Color(
+                                                              0xFFFEF3C7),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              6),
                                                     ),
                                                     child: Text(
                                                       p.sortLabel,
-                                                      style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Color(0xFFD97706)),
+                                                      style: const TextStyle(
+                                                          fontSize: 9,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                          color: Color(
+                                                              0xFFD97706)),
                                                     ),
                                                   )
                                                 else if (p.hasSorts)
                                                   Container(
-                                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                        horizontal: 5,
+                                                        vertical: 1.5),
                                                     decoration: BoxDecoration(
-                                                      color: context.isDark ? const Color(0xFF1B2E1D) : const Color(0xFFECFDF5),
-                                                      borderRadius: BorderRadius.circular(6),
+                                                      color: context.isDark
+                                                          ? const Color(
+                                                              0xFF1B2E1D)
+                                                          : const Color(
+                                                              0xFFECFDF5),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              6),
                                                     ),
-                                                    child: const Text('1 • 1.5 • 2 sort',
-                                                        style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.green)),
+                                                    child: const Text(
+                                                        '1 • 1.5 • 2 sort',
+                                                        style: TextStyle(
+                                                            fontSize: 9,
+                                                            fontWeight:
+                                                                FontWeight.w700,
+                                                            color: AppColors
+                                                                .green)),
                                                   ),
-                                                if (p.color != null && p.color!.isNotEmpty && p.color != p.sort)
-                                                  StoneColorBadge(colorName: p.color!),
+                                                if (p.color != null &&
+                                                    p.color!.isNotEmpty &&
+                                                    p.color != p.sort)
+                                                  StoneColorBadge(
+                                                      colorName: p.color!),
                                               ],
                                             ),
                                           ],
@@ -663,29 +791,41 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           IconButton(
-                                            visualDensity: VisualDensity.compact,
+                                            visualDensity:
+                                                VisualDensity.compact,
                                             padding: const EdgeInsets.all(4),
                                             constraints: const BoxConstraints(),
-                                            icon: const Icon(Icons.qr_code_2_rounded, size: 19),
+                                            icon: const Icon(
+                                                Icons.qr_code_2_rounded,
+                                                size: 19),
                                             tooltip: 'QR Yorliq',
                                             onPressed: () => _showQrLabel(p),
                                           ),
                                           if (!isHead) ...[
                                             const SizedBox(width: 4),
                                             IconButton(
-                                              visualDensity: VisualDensity.compact,
+                                              visualDensity:
+                                                  VisualDensity.compact,
                                               padding: const EdgeInsets.all(4),
-                                              constraints: const BoxConstraints(),
-                                              icon: const Icon(Icons.edit_outlined, size: 18),
+                                              constraints:
+                                                  const BoxConstraints(),
+                                              icon: const Icon(
+                                                  Icons.edit_outlined,
+                                                  size: 18),
                                               tooltip: 'Tahrirlash',
                                               onPressed: () => _edit(p),
                                             ),
                                             const SizedBox(width: 4),
                                             IconButton(
-                                              visualDensity: VisualDensity.compact,
+                                              visualDensity:
+                                                  VisualDensity.compact,
                                               padding: const EdgeInsets.all(4),
-                                              constraints: const BoxConstraints(),
-                                              icon: const Icon(Icons.delete_outline_rounded, size: 18, color: AppColors.danger),
+                                              constraints:
+                                                  const BoxConstraints(),
+                                              icon: const Icon(
+                                                  Icons.delete_outline_rounded,
+                                                  size: 18,
+                                                  color: AppColors.danger),
                                               tooltip: 'O‘chirish',
                                               onPressed: () => _delete(p),
                                             ),
@@ -696,16 +836,19 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                   ),
 
                                   const SizedBox(height: 10),
-                                  Divider(height: 1, color: context.borderColor),
+                                  Divider(
+                                      height: 1, color: context.borderColor),
                                   const SizedBox(height: 10),
 
                                   // 2-qator: Narx va Qoldiq
                                   Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
                                     children: [
                                       Expanded(
                                         child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: [
                                             FittedBox(
                                               fit: BoxFit.scaleDown,
@@ -722,21 +865,29 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                             if (p.costPrice > 0)
                                               Text(
                                                 'Tannarx: ${money(p.costPrice)}',
-                                                style: const TextStyle(color: AppColors.muted, fontSize: 10.5),
+                                                style: const TextStyle(
+                                                    color: AppColors.muted,
+                                                    fontSize: 10.5),
                                               ),
                                           ],
                                         ),
                                       ),
                                       const SizedBox(width: 8),
                                       Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 9, vertical: 4),
                                         decoration: BoxDecoration(
-                                          color: stockColor.withValues(alpha: 0.12),
-                                          borderRadius: BorderRadius.circular(14),
+                                          color: stockColor.withValues(
+                                              alpha: 0.12),
+                                          borderRadius:
+                                              BorderRadius.circular(14),
                                         ),
                                         child: Text(
                                           stockLabel,
-                                          style: TextStyle(color: stockColor, fontWeight: FontWeight.w700, fontSize: 11),
+                                          style: TextStyle(
+                                              color: stockColor,
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 11),
                                         ),
                                       ),
                                     ],
@@ -762,7 +913,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                     context,
                                     imageUrl: p.imageUrl,
                                     name: p.name,
-                                    subtitle: '${money(p.price)} / ${p.unit} • Qoldiq: ${qty(p.stock)} ${p.unit}',
+                                    subtitle:
+                                        '${money(p.price)} / ${p.unit} • Qoldiq: ${qty(p.stock)} ${p.unit}',
                                   ),
                                   child: ProductThumbnail(
                                     imageUrl: p.imageUrl,
@@ -777,7 +929,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                 Expanded(
                                   flex: 3,
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Row(
                                         children: [
@@ -786,118 +939,199 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                               p.name,
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                                              style: const TextStyle(
+                                                  fontWeight: FontWeight.w700,
+                                                  fontSize: 15),
                                             ),
                                           ),
-                                          if (p.effectiveCategory.isNotEmpty) ...[
+                                          if (p.effectiveCategory
+                                              .isNotEmpty) ...[
                                             const SizedBox(width: 6),
                                             Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 7,
+                                                      vertical: 2),
                                               decoration: BoxDecoration(
-                                                color: (context.isDark ? AppColors.neonLime : const Color(0xFF0D9488)).withOpacity(0.14),
-                                                borderRadius: BorderRadius.circular(8),
+                                                color: (context.isDark
+                                                        ? AppColors.neonLime
+                                                        : const Color(
+                                                            0xFF0D9488))
+                                                    .withOpacity(0.14),
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
                                               ),
                                               child: Text(
                                                 p.effectiveCategory,
                                                 style: TextStyle(
                                                   fontSize: 10,
                                                   fontWeight: FontWeight.w700,
-                                                  color: context.isDark ? AppColors.neonLime : const Color(0xFF0F766E),
+                                                  color: context.isDark
+                                                      ? AppColors.neonLime
+                                                      : const Color(0xFF0F766E),
                                                 ),
                                               ),
                                             ),
                                           ],
-                                          if (p.hasDona && p.donaM2Formatted.isNotEmpty) ...[
+                                          if (p.hasDona &&
+                                              p.donaM2Formatted.isNotEmpty) ...[
                                             const SizedBox(width: 8),
                                             Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 7,
+                                                      vertical: 2),
                                               decoration: BoxDecoration(
                                                 color: context.pillColor,
-                                                borderRadius: BorderRadius.circular(10),
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
                                               ),
-                                              child: Text('1 dona = ${p.donaM2Formatted}',
-                                                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
+                                              child: Text(
+                                                  '1 dona = ${p.donaM2Formatted}',
+                                                  style: const TextStyle(
+                                                      fontSize: 10,
+                                                      fontWeight:
+                                                          FontWeight.w700)),
                                             ),
                                           ],
                                           if (p.sortLabel.isNotEmpty) ...[
                                             const SizedBox(width: 8),
                                             Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 7,
+                                                      vertical: 2),
                                               decoration: BoxDecoration(
-                                                color: context.isDark ? const Color(0xFF332512) : const Color(0xFFFEF3C7),
-                                                borderRadius: BorderRadius.circular(10),
+                                                color: context.isDark
+                                                    ? const Color(0xFF332512)
+                                                    : const Color(0xFFFEF3C7),
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
                                               ),
                                               child: Text(
                                                 p.sortLabel,
-                                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFFD97706)),
+                                                style: const TextStyle(
+                                                    fontSize: 10,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: Color(0xFFD97706)),
                                               ),
                                             ),
                                           ] else if (p.hasSorts) ...[
                                             const SizedBox(width: 8),
                                             Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 7,
+                                                      vertical: 2),
                                               decoration: BoxDecoration(
-                                                color: context.isDark ? const Color(0xFF1B2E1D) : const Color(0xFFECFDF5),
-                                                borderRadius: BorderRadius.circular(10),
+                                                color: context.isDark
+                                                    ? const Color(0xFF1B2E1D)
+                                                    : const Color(0xFFECFDF5),
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
                                               ),
-                                              child: const Text('1 • 1.5 • 2 sort',
-                                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.green)),
+                                              child: const Text(
+                                                  '1 • 1.5 • 2 sort',
+                                                  style: TextStyle(
+                                                      fontSize: 10,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color: AppColors.green)),
                                             ),
                                           ],
                                           if (p.thickness != null) ...[
                                             const SizedBox(width: 6),
                                             Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 2),
                                               decoration: BoxDecoration(
-                                                color: context.isDark ? const Color(0xFF21262D) : const Color(0xFFF1F5F9),
-                                                borderRadius: BorderRadius.circular(8),
-                                                border: Border.all(color: context.borderColor),
+                                                color: context.isDark
+                                                    ? const Color(0xFF21262D)
+                                                    : const Color(0xFFF1F5F9),
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                                border: Border.all(
+                                                    color: context.borderColor),
                                               ),
                                               child: Text(
                                                 '${p.thickness} sm',
-                                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: context.subtextColor),
+                                                style: TextStyle(
+                                                    fontSize: 10,
+                                                    fontWeight: FontWeight.w700,
+                                                    color:
+                                                        context.subtextColor),
                                               ),
                                             ),
                                           ],
-                                          if (p.color != null && p.color!.isNotEmpty) ...[
+                                          if (p.color != null &&
+                                              p.color!.isNotEmpty) ...[
                                             const SizedBox(width: 6),
-                                            StoneColorBadge(colorName: p.color!),
+                                            StoneColorBadge(
+                                                colorName: p.color!),
                                           ],
                                         ],
                                       ),
                                       const SizedBox(height: 3),
                                       Wrap(
-                                        crossAxisAlignment: WrapCrossAlignment.center,
+                                        crossAxisAlignment:
+                                            WrapCrossAlignment.center,
                                         spacing: 8,
                                         children: [
                                           Text(
                                             'SKU: ${p.sku.isNotEmpty ? p.sku : 'Yo‘q'}',
-                                            style: const TextStyle(color: AppColors.muted, fontSize: 11),
+                                            style: const TextStyle(
+                                                color: AppColors.muted,
+                                                fontSize: 11),
                                           ),
                                           InkWell(
                                             onTap: () => _showQrLabel(p),
-                                            borderRadius: BorderRadius.circular(6),
+                                            borderRadius:
+                                                BorderRadius.circular(6),
                                             child: Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 2),
                                               decoration: BoxDecoration(
-                                                color: context.isDark ? const Color(0xFF1E2822) : const Color(0xFFE8F5E9),
-                                                borderRadius: BorderRadius.circular(6),
+                                                color: context.isDark
+                                                    ? const Color(0xFF1E2822)
+                                                    : const Color(0xFFE8F5E9),
+                                                borderRadius:
+                                                    BorderRadius.circular(6),
                                                 border: Border.all(
-                                                  color: (context.isDark ? AppColors.greenBright : AppColors.green).withValues(alpha: 0.3),
+                                                  color: (context.isDark
+                                                          ? AppColors
+                                                              .greenBright
+                                                          : AppColors.green)
+                                                      .withValues(alpha: 0.3),
                                                   width: 0.8,
                                                 ),
                                               ),
                                               child: Row(
                                                 mainAxisSize: MainAxisSize.min,
                                                 children: [
-                                                  Icon(Icons.qr_code_rounded, size: 12, color: context.isDark ? AppColors.greenBright : AppColors.green),
+                                                  Icon(Icons.qr_code_rounded,
+                                                      size: 12,
+                                                      color: context.isDark
+                                                          ? AppColors
+                                                              .greenBright
+                                                          : AppColors.green),
                                                   const SizedBox(width: 4),
                                                   Text(
-                                                    p.qrCode.isNotEmpty ? p.qrCode : 'QR Yorliq',
+                                                    p.qrCode.isNotEmpty
+                                                        ? p.qrCode
+                                                        : 'QR Yorliq',
                                                     style: TextStyle(
                                                       fontSize: 10.5,
-                                                      fontWeight: FontWeight.w700,
-                                                      color: context.isDark ? AppColors.greenBright : const Color(0xFF2E7D32),
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color: context.isDark
+                                                          ? AppColors
+                                                              .greenBright
+                                                          : const Color(
+                                                              0xFF2E7D32),
                                                     ),
                                                   ),
                                                 ],
@@ -914,20 +1148,25 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                 Expanded(
                                   flex: 2,
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       FittedBox(
                                         fit: BoxFit.scaleDown,
                                         alignment: Alignment.centerLeft,
                                         child: Text(
                                           '${money(p.price)} / ${p.unit}',
-                                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 14),
                                         ),
                                       ),
                                       if (p.costPrice > 0)
                                         Text(
                                           'Tannarx: ${money(p.costPrice)}',
-                                          style: const TextStyle(color: AppColors.muted, fontSize: 11),
+                                          style: const TextStyle(
+                                              color: AppColors.muted,
+                                              fontSize: 11),
                                         ),
                                     ],
                                   ),
@@ -935,14 +1174,18 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
                                 // Qoldiq holati nishoni
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 5),
                                   decoration: BoxDecoration(
                                     color: stockColor.withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: Text(
                                     stockLabel,
-                                    style: TextStyle(color: stockColor, fontWeight: FontWeight.w700, fontSize: 11),
+                                    style: TextStyle(
+                                        color: stockColor,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 11),
                                   ),
                                 ),
 
@@ -953,18 +1196,23 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     IconButton(
-                                      icon: const Icon(Icons.qr_code_2_rounded, size: 20),
+                                      icon: const Icon(Icons.qr_code_2_rounded,
+                                          size: 20),
                                       tooltip: 'QR Yorliq (Chop etish)',
                                       onPressed: () => _showQrLabel(p),
                                     ),
                                     if (!isHead) ...[
                                       IconButton(
-                                        icon: const Icon(Icons.edit_outlined, size: 19),
+                                        icon: const Icon(Icons.edit_outlined,
+                                            size: 19),
                                         tooltip: 'Tahrirlash',
                                         onPressed: () => _edit(p),
                                       ),
                                       IconButton(
-                                        icon: const Icon(Icons.delete_outline_rounded, size: 19, color: AppColors.danger),
+                                        icon: const Icon(
+                                            Icons.delete_outline_rounded,
+                                            size: 19,
+                                            color: AppColors.danger),
                                         tooltip: 'O‘chirish',
                                         onPressed: () => _delete(p),
                                       ),
@@ -1003,7 +1251,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
       decoration: BoxDecoration(
         color: isHero ? AppColors.darkCard : context.cardColor,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: isHero ? AppColors.darkCard : context.borderColor),
+        border: Border.all(
+            color: isHero ? AppColors.darkCard : context.borderColor),
       ),
       child: Row(
         children: [
@@ -1011,7 +1260,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
             width: isCompact ? 34 : 40,
             height: isCompact ? 34 : 40,
             decoration: BoxDecoration(
-              color: isHero ? const Color(0xFF22262B) : accentColor.withValues(alpha: 0.14),
+              color: isHero
+                  ? const Color(0xFF22262B)
+                  : accentColor.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(icon, color: accentColor, size: isCompact ? 18 : 20),
@@ -1027,7 +1278,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: isHero ? const Color(0xFF8E959E) : context.mutedColor,
+                    color:
+                        isHero ? const Color(0xFF8E959E) : context.mutedColor,
                     fontSize: isCompact ? 10.5 : 11,
                     fontWeight: FontWeight.w500,
                   ),
@@ -1074,14 +1326,28 @@ class _ProductDialogState extends State<ProductDialog> {
         ? widget.product!.sku
         : (widget.product?.qrCode ?? ''),
   );
-  late final _price = TextEditingController(text: widget.product == null ? '' : qty(widget.product!.price));
-  late final _cost = TextEditingController(text: widget.product == null ? '' : qty(widget.product!.costPrice));
+  late final _price = TextEditingController(
+      text: widget.product == null ? '' : qty(widget.product!.price));
+  late final _cost = TextEditingController(
+      text: widget.product == null ? '' : qty(widget.product!.costPrice));
   final _priceUsd = TextEditingController();
   final _costUsd = TextEditingController();
-  late final _thickness = TextEditingController(text: widget.product?.thickness != null ? qty(widget.product!.thickness!) : '');
-  late final _tileLength = TextEditingController(text: widget.product?.tileLength != null ? qty(widget.product!.tileLength!) : '');
-  late final _tileWidth = TextEditingController(text: widget.product?.tileWidth != null ? qty(widget.product!.tileWidth!) : '');
-  late final _boxPieces = TextEditingController(text: widget.product?.boxPieces != null ? widget.product!.boxPieces.toString() : '');
+  late final _thickness = TextEditingController(
+      text: widget.product?.thickness != null
+          ? qty(widget.product!.thickness!)
+          : '');
+  late final _tileLength = TextEditingController(
+      text: widget.product?.tileLength != null
+          ? qty(widget.product!.tileLength!)
+          : '');
+  late final _tileWidth = TextEditingController(
+      text: widget.product?.tileWidth != null
+          ? qty(widget.product!.tileWidth!)
+          : '');
+  late final _boxPieces = TextEditingController(
+      text: widget.product?.boxPieces != null
+          ? widget.product!.boxPieces.toString()
+          : '');
   late final _imageUrl = TextEditingController(text: widget.product?.imageUrl);
   final _stock = TextEditingController();
   final _stockPachka = TextEditingController();
@@ -1093,7 +1359,8 @@ class _ProductDialogState extends State<ProductDialog> {
         : '15',
   );
   final _minStockPachka = TextEditingController();
-  late final _sort = TextEditingController(text: widget.product?.sort ?? widget.product?.color ?? "");
+  late final _sort = TextEditingController(
+      text: widget.product?.sort ?? widget.product?.color ?? "");
   late String? _category = widget.product?.category;
   late String _unit = widget.product?.unit ?? 'm2';
   String? _error;
@@ -1124,14 +1391,20 @@ class _ProductDialogState extends State<ProductDialog> {
     if (v == v.roundToDouble()) {
       return v.toInt().toString();
     }
-    return v.toStringAsFixed(2).replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
+    return v
+        .toStringAsFixed(2)
+        .replaceAll(RegExp(r'0+$'), '')
+        .replaceAll(RegExp(r'\.$'), '');
   }
 
   static String _formatUsd(double v) {
     if (v == v.roundToDouble()) {
       return v.toInt().toString();
     }
-    return v.toStringAsFixed(2).replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
+    return v
+        .toStringAsFixed(2)
+        .replaceAll(RegExp(r'0+$'), '')
+        .replaceAll(RegExp(r'\.$'), '');
   }
 
   @override
@@ -1388,7 +1661,8 @@ class _ProductDialogState extends State<ProductDialog> {
     return Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: context.isDark ? const Color(0xFF192028) : const Color(0xFFF7F9FA),
+        color:
+            context.isDark ? const Color(0xFF192028) : const Color(0xFFF7F9FA),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: context.borderColor),
       ),
@@ -1412,12 +1686,14 @@ class _ProductDialogState extends State<ProductDialog> {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w700, fontSize: 13),
                     ),
                     if (subtitle.isNotEmpty)
                       Text(
                         subtitle,
-                        style: const TextStyle(color: AppColors.muted, fontSize: 10.5),
+                        style: const TextStyle(
+                            color: AppColors.muted, fontSize: 10.5),
                       ),
                   ],
                 ),
@@ -1435,16 +1711,22 @@ class _ProductDialogState extends State<ProductDialog> {
                     children: [
                       const Text(
                         "Pachkada (dona)",
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.muted),
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.muted),
                       ),
                       const SizedBox(height: 4),
                       TextField(
                         controller: pachkaController,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w700, fontSize: 13.5),
                         decoration: InputDecoration(
                           hintText: "Masalan: 10",
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 10),
                           isDense: true,
                           filled: true,
                           fillColor: context.cardColor,
@@ -1460,7 +1742,9 @@ class _ProductDialogState extends State<ProductDialog> {
                   child: Container(
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      color: context.isDark ? const Color(0xFF222B36) : const Color(0xFFE2E8F0),
+                      color: context.isDark
+                          ? const Color(0xFF222B36)
+                          : const Color(0xFFE2E8F0),
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
@@ -1477,18 +1761,25 @@ class _ProductDialogState extends State<ProductDialog> {
                     children: [
                       Text(
                         "Kvadratda ($_unit)",
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.muted),
+                        style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.muted),
                       ),
                       const SizedBox(height: 4),
                       TextField(
                         controller: m2Controller,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w700, fontSize: 13.5),
                         decoration: InputDecoration(
                           hintText: "Masalan: 14.4",
                           suffixText: _unit,
-                          suffixStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                          suffixStyle: const TextStyle(
+                              fontWeight: FontWeight.w700, fontSize: 11),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 10),
                           isDense: true,
                           filled: true,
                           fillColor: context.cardColor,
@@ -1503,7 +1794,11 @@ class _ProductDialogState extends State<ProductDialog> {
             const SizedBox(height: 8),
             Row(
               children: [
-                Icon(Icons.info_outline_rounded, size: 13, color: context.isDark ? AppColors.neonLime : const Color(0xFF0F766E)),
+                Icon(Icons.info_outline_rounded,
+                    size: 13,
+                    color: context.isDark
+                        ? AppColors.neonLime
+                        : const Color(0xFF0F766E)),
                 const SizedBox(width: 5),
                 Expanded(
                   child: Text(
@@ -1511,7 +1806,9 @@ class _ProductDialogState extends State<ProductDialog> {
                     style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w600,
-                      color: context.isDark ? AppColors.neonLime : const Color(0xFF0F766E),
+                      color: context.isDark
+                          ? AppColors.neonLime
+                          : const Color(0xFF0F766E),
                     ),
                   ),
                 ),
@@ -1520,11 +1817,13 @@ class _ProductDialogState extends State<ProductDialog> {
           ] else ...[
             TextField(
               controller: m2Controller,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
                 hintText: "0",
                 suffixText: _unit,
-                suffixStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                suffixStyle:
+                    const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                 isDense: true,
                 filled: true,
                 fillColor: context.cardColor,
@@ -1560,7 +1859,8 @@ class _ProductDialogState extends State<ProductDialog> {
     return Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: context.isDark ? const Color(0xFF192028) : const Color(0xFFF7F9FA),
+        color:
+            context.isDark ? const Color(0xFF192028) : const Color(0xFFF7F9FA),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: context.borderColor),
       ),
@@ -1584,12 +1884,14 @@ class _ProductDialogState extends State<ProductDialog> {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w700, fontSize: 13),
                     ),
                     if (subtitle.isNotEmpty)
                       Text(
                         subtitle,
-                        style: const TextStyle(color: AppColors.muted, fontSize: 10.5),
+                        style: const TextStyle(
+                            color: AppColors.muted, fontSize: 10.5),
                       ),
                   ],
                 ),
@@ -1608,18 +1910,27 @@ class _ProductDialogState extends State<ProductDialog> {
                   children: [
                     const Text(
                       "So‘mda (UZS)",
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.muted),
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.muted),
                     ),
                     const SizedBox(height: 4),
                     TextField(
                       controller: uzsController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w700, fontSize: 13.5),
                       decoration: InputDecoration(
                         hintText: "0",
                         suffixText: "so‘m",
-                        suffixStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.muted),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                        suffixStyle: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.muted),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 10),
                         isDense: true,
                         filled: true,
                         fillColor: context.cardColor,
@@ -1638,10 +1949,13 @@ class _ProductDialogState extends State<ProductDialog> {
                   child: Container(
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      color: context.isDark ? const Color(0xFF222B36) : const Color(0xFFE2E8F0),
+                      color: context.isDark
+                          ? const Color(0xFF222B36)
+                          : const Color(0xFFE2E8F0),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.sync_alt_rounded, size: 14, color: AppColors.muted),
+                    child: const Icon(Icons.sync_alt_rounded,
+                        size: 14, color: AppColors.muted),
                   ),
                 ),
               ),
@@ -1654,18 +1968,27 @@ class _ProductDialogState extends State<ProductDialog> {
                   children: [
                     const Text(
                       "Dollarda (\$ USD)",
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.muted),
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.muted),
                     ),
                     const SizedBox(height: 4),
                     TextField(
                       controller: usdController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w700, fontSize: 13.5),
                       decoration: InputDecoration(
                         hintText: "0.00",
                         prefixText: "\$ ",
-                        prefixStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF10B981)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                        prefixStyle: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF10B981)),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 10),
                         isDense: true,
                         filled: true,
                         fillColor: context.cardColor,
@@ -1892,7 +2215,9 @@ class _ProductDialogState extends State<ProductDialog> {
     showDialog<void>(
       context: context,
       builder: (_) => ProductQrLabelDialog(
-        productName: _name.text.trim().isNotEmpty ? _name.text.trim() : 'Nomsiz Mahsulot',
+        productName: _name.text.trim().isNotEmpty
+            ? _name.text.trim()
+            : 'Nomsiz Mahsulot',
         qrCode: qrData,
         sku: qrData,
         price: parseInput(_price.text) ?? (widget.product?.price ?? 0),
@@ -1907,7 +2232,8 @@ class _ProductDialogState extends State<ProductDialog> {
     final price = parseInput(_price.text);
     final cost = _cost.text.trim().isEmpty ? 0.0 : parseInput(_cost.text);
     final rawStock = _stock.text.trim().isEmpty ? 0.0 : parseInput(_stock.text);
-    final rawMinStock = _minStock.text.trim().isEmpty ? 15.0 : parseInput(_minStock.text);
+    final rawMinStock =
+        _minStock.text.trim().isEmpty ? 15.0 : parseInput(_minStock.text);
 
     if (_name.text.trim().isEmpty) {
       setState(() {
@@ -1921,7 +2247,12 @@ class _ProductDialogState extends State<ProductDialog> {
       });
       return;
     }
-    if (cost == null || cost < 0 || rawStock == null || rawStock < 0 || rawMinStock == null || rawMinStock < 0) {
+    if (cost == null ||
+        cost < 0 ||
+        rawStock == null ||
+        rawStock < 0 ||
+        rawMinStock == null ||
+        rawMinStock < 0) {
       setState(() {
         _error = 'Raqamlarni to‘g‘ri kiriting';
       });
@@ -1946,12 +2277,18 @@ class _ProductDialogState extends State<ProductDialog> {
 
     final boxM2 = calculatedBoxM2 ?? widget.product?.effectiveBoxM2;
     double effectiveStock = rawStock;
-    if (effectiveStock == 0 && _stockPachka.text.trim().isNotEmpty && boxM2 != null && boxM2 > 0) {
+    if (effectiveStock == 0 &&
+        _stockPachka.text.trim().isNotEmpty &&
+        boxM2 != null &&
+        boxM2 > 0) {
       effectiveStock = (parseInput(_stockPachka.text) ?? 0.0) * boxM2;
     }
 
     double effectiveMinStock = rawMinStock;
-    if (effectiveMinStock == 0 && _minStockPachka.text.trim().isNotEmpty && boxM2 != null && boxM2 > 0) {
+    if (effectiveMinStock == 0 &&
+        _minStockPachka.text.trim().isNotEmpty &&
+        boxM2 != null &&
+        boxM2 > 0) {
       effectiveMinStock = (parseInput(_minStockPachka.text) ?? 0.0) * boxM2;
     }
 
@@ -1964,8 +2301,13 @@ class _ProductDialogState extends State<ProductDialog> {
       unit: _unit,
       donaM2: isTile
           ? calculatedDonaM2
-          : (_unit == 'm2' ? (widget.product?.donaM2 ?? Units.stoneDonaM2) : null),
-      thickness: ((_category?.trim().toLowerCase() == 'marmar' || _category?.trim().toLowerCase() == 'granit') && thick != null && thick > 0)
+          : (_unit == 'm2'
+              ? (widget.product?.donaM2 ?? Units.stoneDonaM2)
+              : null),
+      thickness: ((_category?.trim().toLowerCase() == 'marmar' ||
+                  _category?.trim().toLowerCase() == 'granit') &&
+              thick != null &&
+              thick > 0)
           ? thick
           : null,
       tileLength: tLen,
@@ -1988,7 +2330,8 @@ class _ProductDialogState extends State<ProductDialog> {
 
     try {
       if (widget.product == null) {
-        final created = await widget.repo.create(p, initialStock: effectiveStock);
+        final created =
+            await widget.repo.create(p, initialStock: effectiveStock);
         LocalImageStore.saveImage(created.id, p.imageUrl, created.name);
       } else {
         LocalImageStore.saveImage(p.id, p.imageUrl, p.name);
@@ -2011,7 +2354,8 @@ class _ProductDialogState extends State<ProductDialog> {
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: context.isDark ? const Color(0xFF192028) : const Color(0xFFF7F9FA),
+        color:
+            context.isDark ? const Color(0xFF192028) : const Color(0xFFF7F9FA),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: context.borderColor),
       ),
@@ -2020,7 +2364,9 @@ class _ProductDialogState extends State<ProductDialog> {
         children: [
           Row(
             children: [
-              Icon(Icons.image_outlined, size: 18, color: context.isDark ? AppColors.neonLime : AppColors.ink),
+              Icon(Icons.image_outlined,
+                  size: 18,
+                  color: context.isDark ? AppColors.neonLime : AppColors.ink),
               const SizedBox(width: 8),
               const Text(
                 'Mahsulot rasmi',
@@ -2045,18 +2391,24 @@ class _ProductDialogState extends State<ProductDialog> {
                   Container(
                     height: 120,
                     width: double.infinity,
-                    color: context.isDark ? const Color(0xFF10151B) : const Color(0xFFE2E8F0),
+                    color: context.isDark
+                        ? const Color(0xFF10151B)
+                        : const Color(0xFFE2E8F0),
                     child: Builder(
                       builder: (_) {
                         try {
-                          if (currentUrl.startsWith('data:image/') || currentUrl.contains(';base64,')) {
+                          if (currentUrl.startsWith('data:image/') ||
+                              currentUrl.contains(';base64,')) {
                             final comma = currentUrl.indexOf(',');
-                            final b64 = comma != -1 ? currentUrl.substring(comma + 1).trim() : currentUrl;
+                            final b64 = comma != -1
+                                ? currentUrl.substring(comma + 1).trim()
+                                : currentUrl;
                             return Image.memory(
                               Uint8List.fromList(base64Decode(b64)),
                               fit: BoxFit.cover,
                               errorBuilder: (_, __, ___) => const Center(
-                                child: Icon(Icons.broken_image_outlined, size: 36, color: AppColors.muted),
+                                child: Icon(Icons.broken_image_outlined,
+                                    size: 36, color: AppColors.muted),
                               ),
                             );
                           }
@@ -2067,7 +2419,8 @@ class _ProductDialogState extends State<ProductDialog> {
                               File(currentUrl),
                               fit: BoxFit.cover,
                               errorBuilder: (_, __, ___) => const Center(
-                                child: Icon(Icons.broken_image_outlined, size: 36, color: AppColors.muted),
+                                child: Icon(Icons.broken_image_outlined,
+                                    size: 36, color: AppColors.muted),
                               ),
                             );
                           }
@@ -2075,12 +2428,14 @@ class _ProductDialogState extends State<ProductDialog> {
                             ApiClient.resolveUrl(currentUrl),
                             fit: BoxFit.cover,
                             errorBuilder: (_, __, ___) => const Center(
-                              child: Icon(Icons.broken_image_outlined, size: 36, color: AppColors.muted),
+                              child: Icon(Icons.broken_image_outlined,
+                                  size: 36, color: AppColors.muted),
                             ),
                           );
                         } catch (_) {
                           return const Center(
-                            child: Icon(Icons.broken_image_outlined, size: 36, color: AppColors.muted),
+                            child: Icon(Icons.broken_image_outlined,
+                                size: 36, color: AppColors.muted),
                           );
                         }
                       },
@@ -2094,7 +2449,8 @@ class _ProductDialogState extends State<ProductDialog> {
                       child: IconButton(
                         padding: EdgeInsets.zero,
                         iconSize: 16,
-                        icon: const Icon(Icons.close_rounded, color: Colors.white),
+                        icon: const Icon(Icons.close_rounded,
+                            color: Colors.white),
                         tooltip: 'Rasmni olib tashlash',
                         onPressed: () => setState(() => _imageUrl.clear()),
                       ),
@@ -2110,7 +2466,8 @@ class _ProductDialogState extends State<ProductDialog> {
                   child: OutlinedButton.icon(
                     onPressed: _uploadingImage ? null : _pickAndUploadImage,
                     icon: const Icon(Icons.photo_library_outlined, size: 16),
-                    label: const Text('Rasmni almashtirish', style: TextStyle(fontSize: 12)),
+                    label: const Text('Rasmni almashtirish',
+                        style: TextStyle(fontSize: 12)),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 8),
                     ),
@@ -2123,11 +2480,14 @@ class _ProductDialogState extends State<ProductDialog> {
               onTap: _uploadingImage ? null : _pickAndUploadImage,
               borderRadius: BorderRadius.circular(12),
               child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
+                padding:
+                    const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: (context.isDark ? AppColors.neonLime : AppColors.green).withValues(alpha: 0.35),
+                    color:
+                        (context.isDark ? AppColors.neonLime : AppColors.green)
+                            .withValues(alpha: 0.35),
                     style: BorderStyle.solid,
                     width: 1.2,
                   ),
@@ -2137,15 +2497,20 @@ class _ProductDialogState extends State<ProductDialog> {
                     Icon(
                       Icons.add_photo_alternate_outlined,
                       size: 32,
-                      color: context.isDark ? AppColors.neonLime : AppColors.green,
+                      color:
+                          context.isDark ? AppColors.neonLime : AppColors.green,
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      _uploadingImage ? 'Rasm serverga yuklanmoqda...' : 'Galereyadan rasm yuklash',
+                      _uploadingImage
+                          ? 'Rasm serverga yuklanmoqda...'
+                          : 'Galereyadan rasm yuklash',
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 12.5,
-                        color: context.isDark ? AppColors.neonLime : AppColors.green,
+                        color: context.isDark
+                            ? AppColors.neonLime
+                            : AppColors.green,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -2188,11 +2553,14 @@ class _ProductDialogState extends State<ProductDialog> {
       margin: const EdgeInsets.only(top: 14),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: context.isDark ? const Color(0xFF192028) : const Color(0xFFF7F9FA),
+        color:
+            context.isDark ? const Color(0xFF192028) : const Color(0xFFF7F9FA),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: qrData.isNotEmpty
-              ? (context.isDark ? AppColors.neonLime.withValues(alpha: 0.4) : AppColors.green.withValues(alpha: 0.4))
+              ? (context.isDark
+                  ? AppColors.neonLime.withValues(alpha: 0.4)
+                  : AppColors.green.withValues(alpha: 0.4))
               : context.borderColor,
           width: 1.2,
         ),
@@ -2219,9 +2587,12 @@ class _ProductDialogState extends State<ProductDialog> {
               const SizedBox(width: 6),
               if (qrData.isNotEmpty)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                   decoration: BoxDecoration(
-                    color: context.isDark ? const Color(0xFF132D21) : AppColors.greenSoft,
+                    color: context.isDark
+                        ? const Color(0xFF132D21)
+                        : AppColors.greenSoft,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
@@ -2229,7 +2600,9 @@ class _ProductDialogState extends State<ProductDialog> {
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
-                      color: context.isDark ? AppColors.greenBright : AppColors.green,
+                      color: context.isDark
+                          ? AppColors.greenBright
+                          : AppColors.green,
                     ),
                   ),
                 ),
@@ -2260,7 +2633,8 @@ class _ProductDialogState extends State<ProductDialog> {
                         Container(
                           width: 6,
                           height: 6,
-                          decoration: const BoxDecoration(color: Color(0xFF0F9D58), shape: BoxShape.circle),
+                          decoration: const BoxDecoration(
+                              color: Color(0xFF0F9D58), shape: BoxShape.circle),
                         ),
                         const SizedBox(width: 4),
                         const Text(
@@ -2296,7 +2670,10 @@ class _ProductDialogState extends State<ProductDialog> {
                       const SizedBox(height: 2),
                       Text(
                         _name.text.trim(),
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.black87),
+                        style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.black87),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -2315,9 +2692,11 @@ class _ProductDialogState extends State<ProductDialog> {
                 OutlinedButton.icon(
                   onPressed: () => _previewQrLabel(context),
                   icon: const Icon(Icons.print_rounded, size: 15),
-                  label: const Text('Chop etish / Ko‘rish', style: TextStyle(fontSize: 11.5)),
+                  label: const Text('Chop etish / Ko‘rish',
+                      style: TextStyle(fontSize: 11.5)),
                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     visualDensity: VisualDensity.compact,
                   ),
                 ),
@@ -2340,17 +2719,22 @@ class _ProductDialogState extends State<ProductDialog> {
               alignment: Alignment.center,
               child: Column(
                 children: [
-                  const Icon(Icons.qr_code_2_rounded, size: 36, color: AppColors.muted),
+                  const Icon(Icons.qr_code_2_rounded,
+                      size: 36, color: AppColors.muted),
                   const SizedBox(height: 6),
                   const Text(
                     'QR kod hali kiritilmagan',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.muted),
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.muted),
                   ),
                   const SizedBox(height: 8),
                   FilledButton.tonalIcon(
                     onPressed: _autoGenerateQr,
                     icon: const Icon(Icons.auto_awesome_rounded, size: 15),
-                    label: const Text('Avtomatik QR yaratish', style: TextStyle(fontSize: 11.5)),
+                    label: const Text('Avtomatik QR yaratish',
+                        style: TextStyle(fontSize: 11.5)),
                   ),
                 ],
               ),
@@ -2386,8 +2770,11 @@ class _ProductDialogState extends State<ProductDialog> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: standardProductCategories.contains(_category) ? _category : null,
-                dropdownColor: context.isDark ? const Color(0xFF1E2631) : Colors.white,
+                value: standardProductCategories.contains(_category)
+                    ? _category
+                    : null,
+                dropdownColor:
+                    context.isDark ? const Color(0xFF1E2631) : Colors.white,
                 borderRadius: BorderRadius.circular(16),
                 elevation: 8,
                 icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
@@ -2406,7 +2793,8 @@ class _ProductDialogState extends State<ProductDialog> {
                           onPressed: () => setState(() => _category = null),
                         )
                       : null,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                 ),
                 hint: const Text('Tanlang', style: TextStyle(fontSize: 12.5)),
                 selectedItemBuilder: (BuildContext context) {
@@ -2421,7 +2809,8 @@ class _ProductDialogState extends State<ProductDialog> {
                             color: color.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(5),
                           ),
-                          child: Icon(_getCategoryIcon(cat), size: 13, color: color),
+                          child: Icon(_getCategoryIcon(cat),
+                              size: 13, color: color),
                         ),
                         const SizedBox(width: 6),
                         Flexible(
@@ -2456,7 +2845,8 @@ class _ProductDialogState extends State<ProductDialog> {
                                   color: color.withValues(alpha: 0.14),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
-                                child: Icon(_getCategoryIcon(cat), size: 16, color: color),
+                                child: Icon(_getCategoryIcon(cat),
+                                    size: 16, color: color),
                               ),
                               const SizedBox(width: 10),
                               Expanded(
@@ -2464,9 +2854,13 @@ class _ProductDialogState extends State<ProductDialog> {
                                   cat,
                                   style: TextStyle(
                                     fontSize: 13,
-                                    fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
+                                    fontWeight: isSel
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
                                     color: isSel
-                                        ? (context.isDark ? AppColors.neonLime : color)
+                                        ? (context.isDark
+                                            ? AppColors.neonLime
+                                            : color)
                                         : context.inkColor,
                                   ),
                                 ),
@@ -2475,7 +2869,9 @@ class _ProductDialogState extends State<ProductDialog> {
                                 Icon(
                                   Icons.check_circle_rounded,
                                   size: 18,
-                                  color: context.isDark ? AppColors.neonLime : color,
+                                  color: context.isDark
+                                      ? AppColors.neonLime
+                                      : color,
                                 ),
                             ],
                           );
@@ -2505,7 +2901,8 @@ class _ProductDialogState extends State<ProductDialog> {
                   labelText: 'Turi (Sort, Rang...)',
                   hintText: '1-sort, Qora...',
                   prefixIcon: Icon(Icons.style_outlined, size: 18),
-                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  contentPadding:
+                      EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                 ),
                 onChanged: (_) => setState(() {}),
               ),
@@ -2516,12 +2913,14 @@ class _ProductDialogState extends State<ProductDialog> {
                 decoration: InputDecoration(
                   labelText: 'Shtrix kod (Barcode)',
                   hintText: 'Kamerada skanerlang yoki yozing',
-                  prefixIcon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
+                  prefixIcon:
+                      const Icon(Icons.qr_code_scanner_rounded, size: 20),
                   suffixIcon: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                        icon: const Icon(Icons.photo_camera_rounded, size: 20, color: AppColors.green),
+                        icon: const Icon(Icons.photo_camera_rounded,
+                            size: 20, color: AppColors.green),
                         tooltip: 'Kamera orqali skanerlash',
                         onPressed: _scanBarcodeWithCamera,
                       ),
@@ -2540,13 +2939,18 @@ class _ProductDialogState extends State<ProductDialog> {
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
                   onPressed: _scanBarcodeWithCamera,
-                  icon: const Icon(Icons.photo_camera_rounded, size: 16, color: AppColors.green),
+                  icon: const Icon(Icons.photo_camera_rounded,
+                      size: 16, color: AppColors.green),
                   label: const Text(
                     'Kamerada shtrix kodni o‘qish',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.green),
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.green),
                   ),
                   style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                     visualDensity: VisualDensity.compact,
                   ),
                 ),
@@ -2554,15 +2958,18 @@ class _ProductDialogState extends State<ProductDialog> {
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: _unit,
-                decoration: const InputDecoration(labelText: 'Bazaviy o‘lchov birligi'),
-                items: [for (final u in _units) DropdownMenuItem(value: u, child: Text(u))],
+                decoration:
+                    const InputDecoration(labelText: 'Bazaviy o‘lchov birligi'),
+                items: [
+                  for (final u in _units)
+                    DropdownMenuItem(value: u, child: Text(u))
+                ],
                 onChanged: (v) {
                   setState(() {
                     _unit = v ?? _unit;
                   });
                 },
               ),
-
 
               if (_category != null &&
                   (_category!.trim().toLowerCase() == 'kafel' ||
@@ -2571,10 +2978,15 @@ class _ProductDialogState extends State<ProductDialog> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: context.isDark ? const Color(0xFF1B2028) : const Color(0xFFF8FAFC),
+                    color: context.isDark
+                        ? const Color(0xFF1B2028)
+                        : const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: (context.isDark ? AppColors.neonLime : const Color(0xFF0D9488)).withValues(alpha: 0.35),
+                      color: (context.isDark
+                              ? AppColors.neonLime
+                              : const Color(0xFF0D9488))
+                          .withValues(alpha: 0.35),
                       width: 1.2,
                     ),
                   ),
@@ -2609,14 +3021,19 @@ class _ProductDialogState extends State<ProductDialog> {
                           Expanded(
                             child: TextField(
                               controller: _tileLength,
-                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                      decimal: true),
                               decoration: const InputDecoration(
                                 labelText: 'Bo‘yi (sm)',
                                 hintText: '60 yoki 120',
                                 isDense: true,
-                                contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                                prefixIcon: Icon(Icons.height_rounded, size: 16),
-                                prefixIconConstraints: BoxConstraints(minWidth: 26, minHeight: 26),
+                                contentPadding: EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 10),
+                                prefixIcon:
+                                    Icon(Icons.height_rounded, size: 16),
+                                prefixIconConstraints:
+                                    BoxConstraints(minWidth: 26, minHeight: 26),
                               ),
                               onChanged: (_) {
                                 _recalculatePachkasWhenDimensionsChange();
@@ -2628,14 +3045,19 @@ class _ProductDialogState extends State<ProductDialog> {
                           Expanded(
                             child: TextField(
                               controller: _tileWidth,
-                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                      decimal: true),
                               decoration: const InputDecoration(
                                 labelText: 'Eni (sm)',
                                 hintText: '60',
                                 isDense: true,
-                                contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                                prefixIcon: Icon(Icons.straighten_rounded, size: 16),
-                                prefixIconConstraints: BoxConstraints(minWidth: 26, minHeight: 26),
+                                contentPadding: EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 10),
+                                prefixIcon:
+                                    Icon(Icons.straighten_rounded, size: 16),
+                                prefixIconConstraints:
+                                    BoxConstraints(minWidth: 26, minHeight: 26),
                               ),
                               onChanged: (_) {
                                 _recalculatePachkasWhenDimensionsChange();
@@ -2652,9 +3074,12 @@ class _ProductDialogState extends State<ProductDialog> {
                                 labelText: 'Pachkada',
                                 hintText: '4',
                                 isDense: true,
-                                contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                                prefixIcon: Icon(Icons.all_inbox_rounded, size: 16),
-                                prefixIconConstraints: BoxConstraints(minWidth: 26, minHeight: 26),
+                                contentPadding: EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 10),
+                                prefixIcon:
+                                    Icon(Icons.all_inbox_rounded, size: 16),
+                                prefixIconConstraints:
+                                    BoxConstraints(minWidth: 26, minHeight: 26),
                               ),
                               onChanged: (_) {
                                 _recalculatePachkasWhenDimensionsChange();
@@ -2669,17 +3094,32 @@ class _ProductDialogState extends State<ProductDialog> {
                           final donaM2 = _calcTileDonaM2();
                           final boxM2 = _calcTileBoxM2();
                           if (donaM2 == null) return const SizedBox.shrink();
-                          final donaFormatted = donaM2.toStringAsFixed(4).replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
-                          final boxFormatted = boxM2 != null ? boxM2.toStringAsFixed(4).replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '') : null;
+                          final donaFormatted = donaM2
+                              .toStringAsFixed(4)
+                              .replaceAll(RegExp(r'0+$'), '')
+                              .replaceAll(RegExp(r'\.$'), '');
+                          final boxFormatted = boxM2 != null
+                              ? boxM2
+                                  .toStringAsFixed(4)
+                                  .replaceAll(RegExp(r'0+$'), '')
+                                  .replaceAll(RegExp(r'\.$'), '')
+                              : null;
                           return Padding(
                             padding: const EdgeInsets.only(top: 10),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 8),
                               decoration: BoxDecoration(
-                                color: (context.isDark ? AppColors.neonLime : const Color(0xFF0D9488)).withValues(alpha: 0.12),
+                                color: (context.isDark
+                                        ? AppColors.neonLime
+                                        : const Color(0xFF0D9488))
+                                    .withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
-                                  color: (context.isDark ? AppColors.neonLime : const Color(0xFF0D9488)).withValues(alpha: 0.3),
+                                  color: (context.isDark
+                                          ? AppColors.neonLime
+                                          : const Color(0xFF0D9488))
+                                      .withValues(alpha: 0.3),
                                 ),
                               ),
                               child: Row(
@@ -2687,7 +3127,9 @@ class _ProductDialogState extends State<ProductDialog> {
                                   Icon(
                                     Icons.calculate_rounded,
                                     size: 18,
-                                    color: context.isDark ? AppColors.neonLime : const Color(0xFF0F766E),
+                                    color: context.isDark
+                                        ? AppColors.neonLime
+                                        : const Color(0xFF0F766E),
                                   ),
                                   const SizedBox(width: 8),
                                   Expanded(
@@ -2697,7 +3139,9 @@ class _ProductDialogState extends State<ProductDialog> {
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
-                                        color: context.isDark ? AppColors.neonLime : const Color(0xFF0F766E),
+                                        color: context.isDark
+                                            ? AppColors.neonLime
+                                            : const Color(0xFF0F766E),
                                       ),
                                     ),
                                   ),
@@ -2711,11 +3155,14 @@ class _ProductDialogState extends State<ProductDialog> {
                   ),
                 ),
               ],
-              if (_category != null && (_category!.trim().toLowerCase() == 'marmar' || _category!.trim().toLowerCase() == 'granit')) ...[
+              if (_category != null &&
+                  (_category!.trim().toLowerCase() == 'marmar' ||
+                      _category!.trim().toLowerCase() == 'granit')) ...[
                 const SizedBox(height: 12),
                 TextField(
                   controller: _thickness,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
                   decoration: const InputDecoration(
                     labelText: 'Marmar qalinligi (sm)',
                     hintText: 'Masalan: 2.0 yoki 1.8',
@@ -2726,12 +3173,19 @@ class _ProductDialogState extends State<ProductDialog> {
               const SizedBox(height: 12),
               // Valyuta kursi banneri
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
                 decoration: BoxDecoration(
-                  color: (context.isDark ? AppColors.neonLime : const Color(0xFF0284C7)).withValues(alpha: 0.08),
+                  color: (context.isDark
+                          ? AppColors.neonLime
+                          : const Color(0xFF0284C7))
+                      .withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                    color: (context.isDark ? AppColors.neonLime : const Color(0xFF0284C7)).withValues(alpha: 0.25),
+                    color: (context.isDark
+                            ? AppColors.neonLime
+                            : const Color(0xFF0284C7))
+                        .withValues(alpha: 0.25),
                   ),
                 ),
                 child: Row(
@@ -2739,7 +3193,9 @@ class _ProductDialogState extends State<ProductDialog> {
                     Icon(
                       Icons.currency_exchange_rounded,
                       size: 15,
-                      color: context.isDark ? AppColors.neonLime : const Color(0xFF0284C7),
+                      color: context.isDark
+                          ? AppColors.neonLime
+                          : const Color(0xFF0284C7),
                     ),
                     const SizedBox(width: 7),
                     Expanded(
@@ -2748,7 +3204,9 @@ class _ProductDialogState extends State<ProductDialog> {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: context.isDark ? AppColors.neonLime : const Color(0xFF0369A1),
+                          color: context.isDark
+                              ? AppColors.neonLime
+                              : const Color(0xFF0369A1),
                         ),
                       ),
                     ),
@@ -2789,13 +3247,15 @@ class _ProductDialogState extends State<ProductDialog> {
                   onM2Changed: _onStockM2Changed,
                   onPachkaChanged: _onStockPachkaChanged,
                   icon: Icons.inventory_2_outlined,
-                  iconColor: context.isDark ? AppColors.neonLime : AppColors.green,
+                  iconColor:
+                      context.isDark ? AppColors.neonLime : AppColors.green,
                 ),
               ],
               const SizedBox(height: 12),
               _buildDualStockCard(
                 title: 'Minimal ombor qoldig‘i',
-                subtitle: 'Omborda kamida qancha bo‘lishi kerak (ogohlantirish chegarasi)',
+                subtitle:
+                    'Omborda kamida qancha bo‘lishi kerak (ogohlantirish chegarasi)',
                 m2Controller: _minStock,
                 pachkaController: _minStockPachka,
                 onM2Changed: _onMinStockM2Changed,
@@ -2810,7 +3270,9 @@ class _ProductDialogState extends State<ProductDialog> {
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
-                  child: Text(_error!, style: const TextStyle(color: AppColors.danger, fontSize: 12)),
+                  child: Text(_error!,
+                      style: const TextStyle(
+                          color: AppColors.danger, fontSize: 12)),
                 ),
             ],
           ),
@@ -2824,12 +3286,17 @@ class _ProductDialogState extends State<ProductDialog> {
         FilledButton(
           onPressed: _busy ? null : _save,
           style: FilledButton.styleFrom(
-            backgroundColor: context.isDark ? AppColors.neonLime : AppColors.darkCard,
+            backgroundColor:
+                context.isDark ? AppColors.neonLime : AppColors.darkCard,
             foregroundColor: context.isDark ? AppColors.ink : Colors.white,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           ),
           child: _busy
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: Colors.white))
               : const Text('Saqlash'),
         ),
       ],
@@ -2869,7 +3336,8 @@ class _ProductQrLabelDialogState extends State<ProductQrLabelDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final cleanCode = widget.qrCode.trim().isNotEmpty ? widget.qrCode.trim() : 'NO-CODE';
+    final cleanCode =
+        widget.qrCode.trim().isNotEmpty ? widget.qrCode.trim() : 'NO-CODE';
 
     return Dialog(
       backgroundColor: context.dialogBg,
@@ -2890,10 +3358,13 @@ class _ProductQrLabelDialogState extends State<ProductQrLabelDialog> {
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: context.isDark ? const Color(0xFF132D21) : AppColors.greenSoft,
+                      color: context.isDark
+                          ? const Color(0xFF132D21)
+                          : AppColors.greenSoft,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.qr_code_2_rounded, color: AppColors.green, size: 20),
+                    child: const Icon(Icons.qr_code_2_rounded,
+                        color: AppColors.green, size: 20),
                   ),
                   const SizedBox(width: 10),
                   const Expanded(
@@ -2901,9 +3372,11 @@ class _ProductQrLabelDialogState extends State<ProductQrLabelDialog> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('Mahsulot QR Yorlig‘i',
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                            style: TextStyle(
+                                fontSize: 16, fontWeight: FontWeight.w800)),
                         Text('58 x 41 mm etiketka stikeri',
-                            style: TextStyle(fontSize: 11, color: AppColors.muted)),
+                            style: TextStyle(
+                                fontSize: 11, color: AppColors.muted)),
                       ],
                     ),
                   ),
@@ -2922,7 +3395,10 @@ class _ProductQrLabelDialogState extends State<ProductQrLabelDialog> {
                 children: [
                   const Text(
                     'Qog‘oz formati:',
-                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.muted),
+                    style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.muted),
                   ),
                   const SizedBox(height: 6),
                   SizedBox(
@@ -2931,7 +3407,8 @@ class _ProductQrLabelDialogState extends State<ProductQrLabelDialog> {
                       style: SegmentedButton.styleFrom(
                         visualDensity: VisualDensity.compact,
                         textStyle: const TextStyle(fontSize: 11.5),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10)),
                       ),
                       segments: const [
                         ButtonSegment(
@@ -2946,7 +3423,8 @@ class _ProductQrLabelDialogState extends State<ProductQrLabelDialog> {
                         ),
                       ],
                       selected: {_selectedFormat},
-                      onSelectionChanged: (set) => setState(() => _selectedFormat = set.first),
+                      onSelectionChanged: (set) =>
+                          setState(() => _selectedFormat = set.first),
                     ),
                   ),
                 ],
@@ -2958,11 +3436,13 @@ class _ProductQrLabelDialogState extends State<ProductQrLabelDialog> {
               Center(
                 child: Container(
                   width: 250,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFD0D7DE), width: 1.2),
+                    border:
+                        Border.all(color: const Color(0xFFD0D7DE), width: 1.2),
                     boxShadow: const [
                       BoxShadow(
                         color: Color(0x1A000000),
@@ -2993,7 +3473,8 @@ class _ProductQrLabelDialogState extends State<ProductQrLabelDialog> {
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFFEAECEF), width: 1),
+                          border: Border.all(
+                              color: const Color(0xFFEAECEF), width: 1),
                         ),
                         child: QrImageView(
                           data: cleanCode,
@@ -3015,11 +3496,13 @@ class _ProductQrLabelDialogState extends State<ProductQrLabelDialog> {
 
                       // Kodi (masalan: 1209)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 3),
                         decoration: BoxDecoration(
                           color: const Color(0xFFF1F3F5),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFD0D7DE), width: 0.8),
+                          border: Border.all(
+                              color: const Color(0xFFD0D7DE), width: 0.8),
                         ),
                         child: Text(
                           cleanCode,
@@ -3076,10 +3559,12 @@ class _ProductQrLabelDialogState extends State<ProductQrLabelDialog> {
                         showMessage(context, 'QR kod nusxalandi: $cleanCode');
                       },
                       icon: const Icon(Icons.copy_rounded, size: 16),
-                      label: const Text('Nusxalash', style: TextStyle(fontSize: 12.5)),
+                      label: const Text('Nusxalash',
+                          style: TextStyle(fontSize: 12.5)),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
                       ),
                     ),
                   ),
@@ -3088,12 +3573,18 @@ class _ProductQrLabelDialogState extends State<ProductQrLabelDialog> {
                     child: FilledButton.icon(
                       onPressed: () => _printLabel(context),
                       icon: const Icon(Icons.print_rounded, size: 16),
-                      label: const Text('Chop etish', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                      label: const Text('Chop etish',
+                          style: TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w700)),
                       style: FilledButton.styleFrom(
-                        backgroundColor: context.isDark ? AppColors.neonLime : AppColors.darkCard,
-                        foregroundColor: context.isDark ? AppColors.ink : Colors.white,
+                        backgroundColor: context.isDark
+                            ? AppColors.neonLime
+                            : AppColors.darkCard,
+                        foregroundColor:
+                            context.isDark ? AppColors.ink : Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
                       ),
                     ),
                   ),
@@ -3107,14 +3598,17 @@ class _ProductQrLabelDialogState extends State<ProductQrLabelDialog> {
                   child: FilledButton.tonalIcon(
                     onPressed: () {
                       context.read<CartController>().add(widget.product!);
-                      showMessage(context, '✅ “${widget.productName}” kassa savatiga qo‘shildi!');
+                      showMessage(context,
+                          '✅ “${widget.productName}” kassa savatiga qo‘shildi!');
                     },
                     icon: const Icon(Icons.add_shopping_cart_rounded, size: 16),
                     label: const Text('Kassa savatiga qo‘shish (Sinash)',
-                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                        style: TextStyle(
+                            fontSize: 12.5, fontWeight: FontWeight.w700)),
                     style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 11),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
                 ),
@@ -3300,16 +3794,19 @@ class _ProductQrLabelDialogState extends State<ProductQrLabelDialog> {
   }
 
   Future<void> _printLabel(BuildContext context) async {
-    final cleanCode = widget.qrCode.trim().isNotEmpty ? widget.qrCode.trim() : 'NO-CODE';
+    final cleanCode =
+        widget.qrCode.trim().isNotEmpty ? widget.qrCode.trim() : 'NO-CODE';
     final cleanName = _cleanAsciiLabel(widget.productName);
     final cleanPrice = _cleanAsciiLabel(money(widget.price));
 
     // Web muhitida brauzer HTML orqali chiqarish (aniq 58x41mm stiker o'lchami bilan)
     if (kIsWeb) {
-      final ok = await printReceiptViaWebHtml(_buildLabelHtml(cleanCode, _selectedFormat));
+      final ok = await printReceiptViaWebHtml(
+          _buildLabelHtml(cleanCode, _selectedFormat));
       if (ok) {
         if (context.mounted) {
-          showMessage(context, '✓ QR Yorliq chop etish oynasi ochildi (58x41 mm)');
+          showMessage(
+              context, '✓ QR Yorliq chop etish oynasi ochildi (58x41 mm)');
         }
         return;
       }
@@ -3321,9 +3818,13 @@ class _ProductQrLabelDialogState extends State<ProductQrLabelDialog> {
 
       final PdfPageFormat pageFormat;
       if (_selectedFormat == 'roll_80mm') {
-        pageFormat = const PdfPageFormat(80.0 * PdfPageFormat.mm, double.infinity, marginAll: 3 * PdfPageFormat.mm);
+        pageFormat = const PdfPageFormat(
+            80.0 * PdfPageFormat.mm, double.infinity,
+            marginAll: 3 * PdfPageFormat.mm);
       } else {
-        pageFormat = const PdfPageFormat(58.0 * PdfPageFormat.mm, 41.0 * PdfPageFormat.mm, marginAll: 1.2 * PdfPageFormat.mm);
+        pageFormat = const PdfPageFormat(
+            41.0 * PdfPageFormat.mm, 58.0 * PdfPageFormat.mm,
+            marginAll: 0);
       }
 
       if (_selectedFormat == 'roll_80mm') {
@@ -3332,7 +3833,8 @@ class _ProductQrLabelDialogState extends State<ProductQrLabelDialog> {
             pageFormat: pageFormat,
             build: (pw.Context ctx) {
               return pw.Container(
-                padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                padding:
+                    const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 2),
                 child: pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.center,
                   mainAxisSize: pw.MainAxisSize.min,
@@ -3344,11 +3846,15 @@ class _ProductQrLabelDialogState extends State<ProductQrLabelDialog> {
                       height: 60,
                     ),
                     pw.SizedBox(height: 4),
-                    pw.Text(cleanCode, style: pw.TextStyle(font: fontBold, fontSize: 11)),
+                    pw.Text(cleanCode,
+                        style: pw.TextStyle(font: fontBold, fontSize: 11)),
                     pw.SizedBox(height: 4),
-                    pw.Text(cleanName, textAlign: pw.TextAlign.center, style: pw.TextStyle(font: fontBold, fontSize: 12)),
+                    pw.Text(cleanName,
+                        textAlign: pw.TextAlign.center,
+                        style: pw.TextStyle(font: fontBold, fontSize: 12)),
                     pw.SizedBox(height: 2),
-                    pw.Text('$cleanPrice / ${widget.unit}', style: pw.TextStyle(font: fontBold, fontSize: 11)),
+                    pw.Text('$cleanPrice / ${widget.unit}',
+                        style: pw.TextStyle(font: fontBold, fontSize: 11)),
                     pw.SizedBox(height: 18 * PdfPageFormat.mm),
                   ],
                 ),
@@ -3357,53 +3863,62 @@ class _ProductQrLabelDialogState extends State<ProductQrLabelDialog> {
           ),
         );
       } else {
-        // 58x41 mm stiker (faqat QR, kodi, nomi va narxi!)
+        // 41x58 mm vertikal stiker (har tomondan markazda!)
         doc.addPage(
           pw.Page(
             pageFormat: pageFormat,
             build: (pw.Context ctx) {
-              return pw.Center(
-                child: pw.Column(
-                  mainAxisAlignment: pw.MainAxisAlignment.center,
-                  crossAxisAlignment: pw.CrossAxisAlignment.center,
-                  children: [
-                    pw.BarcodeWidget(
-                      data: cleanCode,
-                      barcode: pw.Barcode.qrCode(),
-                      width: 21 * PdfPageFormat.mm,
-                      height: 21 * PdfPageFormat.mm,
+              return pw.SizedBox.expand(
+                child: pw.Padding(
+                  padding: const pw.EdgeInsets.all(2.0 * PdfPageFormat.mm),
+                  child: pw.Center(
+                    child: pw.Column(
+                      mainAxisSize: pw.MainAxisSize.min,
+                      mainAxisAlignment: pw.MainAxisAlignment.center,
+                      crossAxisAlignment: pw.CrossAxisAlignment.center,
+                      children: [
+                        pw.BarcodeWidget(
+                          data: cleanCode,
+                          barcode: pw.Barcode.qrCode(),
+                          width: 24 * PdfPageFormat.mm,
+                          height: 24 * PdfPageFormat.mm,
+                        ),
+                        pw.SizedBox(height: 1.5 * PdfPageFormat.mm),
+                        pw.Container(
+                          padding: const pw.EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 1.5),
+                          decoration: pw.BoxDecoration(
+                            color: PdfColors.grey200,
+                            borderRadius:
+                                const pw.BorderRadius.all(pw.Radius.circular(3)),
+                            border: pw.Border.all(
+                                color: PdfColors.grey400, width: 0.5),
+                          ),
+                          child: pw.Text(
+                            cleanCode,
+                            style: pw.TextStyle(font: fontBold, fontSize: 8.5),
+                          ),
+                        ),
+                        pw.SizedBox(height: 1.5 * PdfPageFormat.mm),
+                        pw.Text(
+                          cleanName,
+                          maxLines: 2,
+                          textAlign: pw.TextAlign.center,
+                          style: pw.TextStyle(font: fontBold, fontSize: 8.5),
+                        ),
+                        pw.SizedBox(height: 1.0 * PdfPageFormat.mm),
+                        pw.Text(
+                          '$cleanPrice / ${widget.unit}',
+                          textAlign: pw.TextAlign.center,
+                          style: pw.TextStyle(
+                            font: fontBold,
+                            fontSize: 8.5,
+                            color: PdfColor.fromHex('#1B5E20'),
+                          ),
+                        ),
+                      ],
                     ),
-                    pw.SizedBox(height: 1.0 * PdfPageFormat.mm),
-                    pw.Container(
-                      padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                      decoration: pw.BoxDecoration(
-                        color: PdfColors.grey200,
-                        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(3)),
-                        border: pw.Border.all(color: PdfColors.grey400, width: 0.5),
-                      ),
-                      child: pw.Text(
-                        cleanCode,
-                        style: pw.TextStyle(font: fontBold, fontSize: 8),
-                      ),
-                    ),
-                    pw.SizedBox(height: 1.0 * PdfPageFormat.mm),
-                    pw.Text(
-                      cleanName,
-                      maxLines: 1,
-                      textAlign: pw.TextAlign.center,
-                      style: pw.TextStyle(font: fontBold, fontSize: 8.5),
-                    ),
-                    pw.SizedBox(height: 0.8 * PdfPageFormat.mm),
-                    pw.Text(
-                      '$cleanPrice / ${widget.unit}',
-                      textAlign: pw.TextAlign.center,
-                      style: pw.TextStyle(
-                        font: fontBold,
-                        fontSize: 8.5,
-                        color: PdfColor.fromHex('#1B5E20'),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               );
             },
