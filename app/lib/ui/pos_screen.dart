@@ -4030,14 +4030,17 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
                               ],
                             ),
                           ),
-                          if (_discountAmount > 0)
+                          if (_showDiscountInput || _discountAmount > 0)
                             IconButton(
                               icon: const Icon(Icons.close_rounded,
                                   size: 18, color: Color(0xFFEF4444)),
-                              tooltip: 'Chegirmani bekor qilish',
-                              onPressed: () => _setDiscount(0),
+                              tooltip: 'Yopish / bekor qilish',
+                              onPressed: () {
+                                _setDiscount(0);
+                                setState(() => _showDiscountInput = false);
+                              },
                             )
-                          else if (!_showDiscountInput)
+                          else
                             ElevatedButton.icon(
                               onPressed: () {
                                 setState(() => _showDiscountInput = true);
@@ -4184,14 +4187,18 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
                               ],
                             ),
                           ),
-                          if (_serviceAmount > 0)
+                          if (_showServiceInput || _serviceAmount > 0)
                             IconButton(
                               icon: const Icon(Icons.close_rounded,
                                   size: 18, color: Color(0xFF0284C7)),
-                              tooltip: 'Xizmatni bekor qilish',
-                              onPressed: () => _setService(0),
+                              tooltip: 'Yopish / bekor qilish',
+                              onPressed: () {
+                                _setService(0);
+                                _serviceNoteCtrl.clear();
+                                setState(() => _showServiceInput = false);
+                              },
                             )
-                          else if (!_showServiceInput)
+                          else
                             ElevatedButton.icon(
                               onPressed: () {
                                 setState(() => _showServiceInput = true);
