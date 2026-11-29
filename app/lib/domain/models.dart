@@ -290,7 +290,6 @@ class SalaryReportItem {
 }
 
 const List<String> standardProductCategories = [
-  'Granit',
   'Marmar',
   'Kerama granit',
   'Kafel',
