@@ -36,6 +36,7 @@ abstract class SalesRepository {
     String status = 'completed',
     String? note,
     String paymentMethod = 'naqd',
+    double? serviceFee,
   });
   Future<List<SaleResult>> listSales({int limit = 50, String? status, int? customerId});
   Future<List<SaleResult>> listDebts();

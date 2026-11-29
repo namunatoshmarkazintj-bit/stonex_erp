@@ -1563,6 +1563,7 @@ class _CartPanel extends StatelessWidget {
         customerPhone: result.phone,
         customerPassport: result.passport,
         customerPhotoUrl: result.photoUrl,
+        serviceFee: result.serviceFee,
       );
       if (!context.mounted) return;
       if (res.isOrder) {
@@ -2272,6 +2273,7 @@ class _CheckoutInput {
   final String? passport;
   final String? photoUrl;
   final double? discount;
+  final double? serviceFee;
 
   _CheckoutInput({
     required this.paid,
@@ -2289,6 +2291,7 @@ class _CheckoutInput {
     this.passport,
     this.photoUrl,
     this.discount,
+    this.serviceFee,
   });
 }
 
@@ -2311,6 +2314,10 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
   final _discountCtrl = TextEditingController();
   double _discountAmount = 0.0;
   bool _showDiscountInput = false;
+  final _serviceCtrl = TextEditingController();
+  final _serviceNoteCtrl = TextEditingController();
+  double _serviceAmount = 0.0;
+  bool _showServiceInput = false;
   String _paymentMethod = 'naqd'; // 'naqd', 'karta', 'bank'
   DateTime? _debtDueDate = DateTime.now().add(const Duration(days: 14));
   DateTime? _orderDeliveryDate = DateTime.now().add(const Duration(days: 3));
@@ -2325,7 +2332,9 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
   String? _error;
 
   double get effectiveTotal =>
-      (widget.total - _discountAmount).clamp(0, double.infinity).toDouble();
+      (widget.total + _serviceAmount - _discountAmount)
+          .clamp(0, double.infinity)
+          .toDouble();
 
   @override
   void initState() {
@@ -2356,7 +2365,24 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
     _returnDaysCtrl.dispose();
     _bankAccountCtrl.dispose();
     _discountCtrl.dispose();
+    _serviceCtrl.dispose();
+    _serviceNoteCtrl.dispose();
     super.dispose();
+  }
+
+  void _setService(double s) {
+    setState(() {
+      _serviceAmount = s < 0 ? 0.0 : s;
+      if (_serviceAmount == 0) {
+        _serviceCtrl.clear();
+        _showServiceInput = false;
+      } else {
+        _serviceCtrl.text = _serviceAmount.round().toString();
+      }
+      _paidUzs.text = effectiveTotal.round().toString();
+      _paidUsd.text = '0';
+      _error = null;
+    });
   }
 
   void _setDiscount(double d) {
@@ -2506,6 +2532,12 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
     if (_discountAmount > 0) {
       combinedNote.write('[Chegirma: ${money(_discountAmount)}]');
     }
+    if (_serviceAmount > 0) {
+      final svcName = _serviceNoteCtrl.text.trim().isNotEmpty
+          ? _serviceNoteCtrl.text.trim()
+          : 'Qo‘shimcha xizmat';
+      combinedNote.write(' [Xizmat ($svcName): +${money(_serviceAmount)}]');
+    }
     combinedNote.write(' [Qaytarish: $_returnDays kun]');
     if (debt > 0.5 && _debtDueDate != null) {
       combinedNote.write(' [Nasiya muddati: ${formatDate(_debtDueDate!)}]');
@@ -2543,6 +2575,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
             _passport.text.trim().isNotEmpty ? _passport.text.trim() : null,
         photoUrl: _photoUrl,
         discount: _discountAmount > 0 ? _discountAmount : null,
+        serviceFee: _serviceAmount > 0 ? _serviceAmount : null,
       ),
     );
   }
@@ -4089,6 +4122,157 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
                                 },
                               ),
                             ],
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 10),
+                // Qo'shimcha xizmatlar bo'limi
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: _serviceAmount > 0
+                        ? const Color(0xFF0EA5E9).withOpacity(0.08)
+                        : (context.isDark
+                            ? const Color(0xFF1A2229)
+                            : const Color(0xFFF8FAFC)),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: _serviceAmount > 0
+                          ? const Color(0xFF0EA5E9).withOpacity(0.4)
+                          : context.borderColor,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.handyman_rounded,
+                              size: 18,
+                              color: _serviceAmount > 0
+                                  ? const Color(0xFF0284C7)
+                                  : context.subtextColor),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Qo‘shimcha xizmatlar',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13),
+                                ),
+                                Text(
+                                  _serviceAmount > 0
+                                      ? 'Xizmat: +${money(_serviceAmount)} | Jami: ${money(effTotal)}'
+                                      : 'Yetkazib berish, yuklash yoki boshqa xizmat summasi',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: _serviceAmount > 0
+                                        ? const Color(0xFF0284C7)
+                                        : context.mutedColor,
+                                    fontWeight: _serviceAmount > 0
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (_serviceAmount > 0)
+                            IconButton(
+                              icon: const Icon(Icons.close_rounded,
+                                  size: 18, color: Color(0xFF0284C7)),
+                              tooltip: 'Xizmatni bekor qilish',
+                              onPressed: () => _setService(0),
+                            )
+                          else if (!_showServiceInput)
+                            ElevatedButton.icon(
+                              onPressed: () {
+                                setState(() => _showServiceInput = true);
+                              },
+                              icon: const Icon(Icons.add_rounded, size: 16),
+                              label: const Text('Xizmatlar',
+                                  style: TextStyle(fontSize: 12)),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor:
+                                    const Color(0xFF0EA5E9).withOpacity(0.12),
+                                foregroundColor: const Color(0xFF0284C7),
+                                elevation: 0,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 6),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8)),
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (_showServiceInput || _serviceAmount > 0) ...[
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              flex: 3,
+                              child: TextField(
+                                controller: _serviceCtrl,
+                                keyboardType: TextInputType.number,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly
+                                ],
+                                decoration: const InputDecoration(
+                                  labelText: 'Xizmat summasi (so‘m)',
+                                  hintText: 'Masalan: 50 000',
+                                  prefixIcon: Icon(Icons.handyman_rounded,
+                                      size: 18, color: Color(0xFF0284C7)),
+                                  suffixText: 'so‘m',
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 10),
+                                ),
+                                onChanged: (val) {
+                                  final parsed = parseInput(val) ?? 0.0;
+                                  setState(() {
+                                    _serviceAmount = parsed < 0 ? 0.0 : parsed;
+                                    _paidUzs.text =
+                                        effectiveTotal.round().toString();
+                                    _paidUsd.text = '0';
+                                    _error = null;
+                                  });
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              flex: 2,
+                              child: TextField(
+                                controller: _serviceNoteCtrl,
+                                decoration: const InputDecoration(
+                                  labelText: 'Izoh (ixtiyoriy)',
+                                  hintText: 'Dostavka / Kesish',
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 10),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final s in [20000, 50000, 100000, 200000])
+                              ActionChip(
+                                label: Text('+${money(s.toDouble())}',
+                                    style: const TextStyle(fontSize: 11)),
+                                onPressed: () => _setService(s.toDouble()),
+                              ),
                           ],
                         ),
                       ],

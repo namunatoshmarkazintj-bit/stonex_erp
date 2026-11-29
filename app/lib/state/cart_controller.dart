@@ -152,6 +152,7 @@ class CartController extends ChangeNotifier {
     String? customerPhone,
     String? customerPassport,
     String? customerPhotoUrl,
+    double? serviceFee,
   }) async {
     busy = true;
     notifyListeners();
@@ -170,6 +171,7 @@ class CartController extends ChangeNotifier {
         customerPhone: customerPhone,
         customerPassport: customerPassport,
         customerPhotoUrl: customerPhotoUrl,
+        serviceFee: serviceFee,
       );
       lines.clear();
       return res;

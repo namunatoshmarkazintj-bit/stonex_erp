@@ -287,6 +287,7 @@ class SaleIn(BaseModel):
     status: str = "completed"  # completed | order
     payment_method: str = "cash"
     note: str | None = None
+    service_fee: Decimal = Field(default=Decimal(0), ge=0)
     created_at: datetime | None = None
     offline_id: str | None = None
 

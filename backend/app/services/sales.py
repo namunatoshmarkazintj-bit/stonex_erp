@@ -113,7 +113,8 @@ def create_sale(db: Session, cashier: m.User, data: SaleIn) -> m.Sale:
 
         lines.append((product, qty, it.custom_name, eff_price))
 
-    total = sum((q2(q * pr) for p, q, _, pr in lines), Decimal(0))
+    service_fee = q2(getattr(data, "service_fee", Decimal(0)) or Decimal(0))
+    total = sum((q2(q * pr) for p, q, _, pr in lines), Decimal(0)) + service_fee
     total_cost = sum((q2(q * p.cost_price) for p, q, _, _ in lines), Decimal(0))
     paid_usd = Decimal(str(getattr(data, "paid_usd", None) or 0))
     paid = q2(data.paid_amount)

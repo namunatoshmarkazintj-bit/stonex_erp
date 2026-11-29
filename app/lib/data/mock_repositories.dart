@@ -765,6 +765,7 @@ class MockSalesRepository implements SalesRepository {
     String status = 'completed',
     String? note,
     String paymentMethod = 'naqd',
+    double? serviceFee,
   }) async {
     if (lines.isEmpty) throw ApiException('Savat bo‘sh', 400);
     final isOrder = status == 'order';

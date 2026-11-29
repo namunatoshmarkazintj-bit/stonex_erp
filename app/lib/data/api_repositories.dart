@@ -233,6 +233,7 @@ class ApiSalesRepository implements SalesRepository {
     String status = 'completed',
     String? note,
     String paymentMethod = 'naqd',
+    double? serviceFee,
   }) async {
     final payload = <String, dynamic>{
       'items': [
@@ -253,6 +254,7 @@ class ApiSalesRepository implements SalesRepository {
       if (paidUsd != null) 'paid_usd': paidUsd,
       'status': status,
       if (note != null && note.isNotEmpty) 'note': note,
+      if (serviceFee != null && serviceFee > 0) 'service_fee': serviceFee,
       'payment_method': paymentMethod,
       if (customerId != null) 'customer_id': customerId,
       if (customerName != null && customerName.isNotEmpty) 'customer_name': customerName,
