@@ -19,6 +19,7 @@ class SalesHistoryScreen extends StatefulWidget {
 
 class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
   late Future<List<SaleResult>> _salesFuture;
+  Map<int, Product> _productsById = {};
   final _searchCtrl = TextEditingController();
   String _dateFilter = 'Barchasi'; // 'Barchasi', 'Bugun', 'Shu hafta', 'Shu oy', 'Tanlangan'
   DateTime? _selectedCustomDate;
@@ -30,6 +31,17 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
   void initState() {
     super.initState();
     _loadSales();
+    _loadProducts();
+  }
+
+  Future<void> _loadProducts() async {
+    try {
+      final prods = await context.read<AppRepositories>().products.list();
+      if (!mounted) return;
+      setState(() {
+        _productsById = {for (final p in prods) p.id: p};
+      });
+    } catch (_) {}
   }
 
   @override
@@ -775,7 +787,11 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                                   style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                                 ),
                                 Text(
-                                  '${qty(it.quantity)} m² × ${money(it.unitPrice)}',
+                                  () {
+                                    final u = _productsById[it.productId]?.unit ?? '';
+                                    final unitStr = u.isEmpty ? '' : ' ${u == 'm2' ? 'm²' : u}';
+                                    return '${qty(it.quantity)}$unitStr × ${money(it.unitPrice)}';
+                                  }(),
                                   style: TextStyle(color: context.subtextColor, fontSize: 11),
                                 ),
                               ],
