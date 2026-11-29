@@ -7,6 +7,7 @@ import '../data/repositories.dart';
 import '../domain/models.dart';
 import '../state/auth_controller.dart';
 import 'common.dart';
+import 'products_screen.dart';
 
 class PurchasesScreen extends StatefulWidget {
   const PurchasesScreen({super.key});
@@ -145,14 +146,22 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
   }
 
   Future<void> _openNewPurchaseDialog(List<Product> products) async {
-    if (products.isEmpty) {
-      showMessage(context, 'Kirim qilish uchun avval mahsulot qo‘shilgan bo‘lishi kerak', error: true);
-      return;
+    var currentProducts = List<Product>.from(products);
+    if (currentProducts.isEmpty) {
+      final created = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => ProductDialog(repo: _productRepo),
+      );
+      if (created != true || !mounted) return;
+      currentProducts = await _productRepo.list();
+      if (currentProducts.isEmpty || !mounted) return;
     }
 
-    Product selected = products.first;
+    Product selected = currentProducts.first;
     final qtyCtrl = TextEditingController();
     final costCtrl = TextEditingController(text: selected.costPrice > 0 ? selected.costPrice.round().toString() : '');
+    final totalCtrl = TextEditingController();
     final supplierCtrl = TextEditingController();
     final noteCtrl = TextEditingController();
     String paymentMethod = 'cash';
@@ -162,13 +171,47 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
     bool busy = false;
     String? errorText;
 
+    double calcBaseQty(double qVal) {
+      if (inPachka && selected.hasPachka) {
+        return qVal * (selected.effectiveBoxM2 ?? 1.0);
+      }
+      if (inDona && selected.hasDona) {
+        return qVal * (selected.effectiveDonaM2 ?? selected.donaM2 ?? 1.0);
+      }
+      return qVal;
+    }
+
+    void syncTotalFromCost() {
+      final qVal = parseInput(qtyCtrl.text) ?? 0;
+      final cVal = parseInput(costCtrl.text) ?? 0;
+      final bQty = calcBaseQty(qVal);
+      if (bQty > 0 && cVal > 0) {
+        totalCtrl.text = (bQty * cVal).round().toString();
+      } else {
+        totalCtrl.clear();
+      }
+    }
+
+    void syncCostFromTotal() {
+      final qVal = parseInput(qtyCtrl.text) ?? 0;
+      final tVal = parseInput(totalCtrl.text) ?? 0;
+      final bQty = calcBaseQty(qVal);
+      if (bQty > 0 && tVal >= 0) {
+        final unitCost = tVal / bQty;
+        costCtrl.text = (unitCost - unitCost.roundToDouble()).abs() < 0.01
+            ? unitCost.round().toString()
+            : unitCost.toStringAsFixed(2);
+      }
+    }
+
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) {
           final q = parseInput(qtyCtrl.text) ?? 0;
           final c = parseInput(costCtrl.text) ?? 0;
-          final totalEst = q * c;
+          final bQty = calcBaseQty(q);
+          final totalEst = parseInput(totalCtrl.text) ?? (bQty * c);
 
           return AlertDialog(
             backgroundColor: context.dialogBg,
@@ -213,7 +256,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                         final chosen = await showDialog<Product>(
                           context: context,
                           builder: (c) => _PurchaseProductPickerDialog(
-                            products: products,
+                            products: currentProducts,
                             current: selected,
                           ),
                         );
@@ -224,7 +267,10 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                             inPachka = false;
                             if (chosen.costPrice > 0) {
                               costCtrl.text = chosen.costPrice.round().toString();
+                            } else {
+                              costCtrl.clear();
                             }
+                            syncTotalFromCost();
                           });
                         }
                       },
@@ -285,7 +331,44 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final prevIds = currentProducts.map((e) => e.id).toSet();
+                          final saved = await showDialog<bool>(
+                            context: context,
+                            barrierDismissible: false,
+                            builder: (_) => ProductDialog(repo: _productRepo),
+                          );
+                          if (saved == true) {
+                            final fresh = await _productRepo.list();
+                            if (fresh.isNotEmpty) {
+                              final createdProd = fresh.firstWhere(
+                                (p) => !prevIds.contains(p.id),
+                                orElse: () => fresh.last,
+                              );
+                              setS(() {
+                                currentProducts = fresh;
+                                selected = createdProd;
+                                inDona = false;
+                                inPachka = false;
+                                if (createdProd.costPrice > 0) {
+                                  costCtrl.text = createdProd.costPrice.round().toString();
+                                } else {
+                                  costCtrl.clear();
+                                }
+                                syncTotalFromCost();
+                              });
+                            }
+                          }
+                        },
+                        icon: const Icon(Icons.add_box_outlined, size: 16),
+                        label: const Text('Yangi mahsulot qo‘shish', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
 
                     // Miqdor va O'lchov
                     Row(
@@ -294,12 +377,12 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                           flex: 3,
                           child: TextField(
                             controller: qtyCtrl,
-                            keyboardType: TextInputType.number,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
                             decoration: InputDecoration(
                               labelText: 'Miqdor (${inPachka ? 'pachka' : (inDona ? 'dona' : selected.unit)})',
                               hintText: 'Masalan: 50',
                             ),
-                            onChanged: (_) => setS(() {}),
+                            onChanged: (_) => setS(() => syncTotalFromCost()),
                           ),
                         ),
                         if (selected.hasPachka) ...[
@@ -310,6 +393,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                             onSelected: (v) => setS(() {
                               inPachka = v;
                               if (inPachka) inDona = false;
+                              syncTotalFromCost();
                             }),
                           ),
                         ] else if (selected.hasDona) ...[
@@ -320,6 +404,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                             onSelected: (v) => setS(() {
                               inDona = v;
                               if (inDona) inPachka = false;
+                              syncTotalFromCost();
                             }),
                           ),
                         ],
@@ -327,16 +412,35 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                     ),
                     const SizedBox(height: 12),
 
-                    // Xarid narxi (Tannarx)
-                    TextField(
-                      controller: costCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        labelText: 'Birlik xarid narxi (so‘m)',
-                        hintText: '1 ${selected.unit} narxi',
-                        suffixText: 'so‘m',
-                      ),
-                      onChanged: (_) => setS(() {}),
+                    // Xarid narxi (Tannarx) va Jami xarid summasi (ikkalasi ham tahrirlanadi)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: costCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            decoration: InputDecoration(
+                              labelText: '1 ${selected.unit} tannarxi',
+                              hintText: '1 ${selected.unit} narxi',
+                              suffixText: 'so‘m',
+                            ),
+                            onChanged: (_) => setS(() => syncTotalFromCost()),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: totalCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Jami xarid summasi',
+                              hintText: 'Masalan: 5 000 000',
+                              suffixText: 'so‘m',
+                            ),
+                            onChanged: (_) => setS(() => syncCostFromTotal()),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 12),
 
