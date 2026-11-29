@@ -831,7 +831,16 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  it.productName,
+                                  () {
+                                    final p = _productsById[it.productId];
+                                    final code = p != null
+                                        ? (p.sku.isNotEmpty ? p.sku : p.qrCode)
+                                        : '';
+                                    if (code.isNotEmpty && !it.productName.contains(code)) {
+                                      return '${it.productName} [$code]';
+                                    }
+                                    return it.productName;
+                                  }(),
                                   style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                                 ),
                                 Text(
@@ -875,7 +884,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                     icon: const Icon(Icons.payment_rounded, size: 16),
                     label: const Text('Qarz to‘lash', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
                   ),
-                if (sale.status != 'cancelled' && sale.status != 'returned') ...[
+                if (sale.status != 'cancelled')
                   OutlinedButton.icon(
                     onPressed: () => _cancelSaleDialog(sale),
                     style: OutlinedButton.styleFrom(
@@ -886,6 +895,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                     icon: const Icon(Icons.cancel_outlined, size: 16),
                     label: const Text('Bekor qilish', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
                   ),
+                if (sale.status != 'cancelled' && sale.status != 'returned' && sale.total > 0)
                   OutlinedButton.icon(
                     onPressed: () => ReturnProductDialog.show(context, sale, onSuccess: _loadSales),
                     style: OutlinedButton.styleFrom(
@@ -896,7 +906,6 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                     icon: const Icon(Icons.assignment_return_rounded, size: 16),
                     label: const Text('Qaytarish', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
                   ),
-                ],
                 FilledButton.icon(
                   onPressed: () => ReceiptDialog.show(context, sale),
                   style: FilledButton.styleFrom(

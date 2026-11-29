@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../core/config.dart';
@@ -15,6 +16,7 @@ import '../core/format.dart';
 import '../core/qr_svg.dart';
 import '../core/theme.dart';
 import '../data/local_printer_store.dart';
+import '../data/repositories.dart';
 import '../domain/models.dart';
 import 'common.dart';
 import 'receipt_html_printer.dart';
@@ -190,6 +192,37 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
   final GlobalKey _receiptKey = GlobalKey();
   bool _isPrinting = false;
   bool _isCapturing = false;
+  Map<int, Product> _productsById = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProducts();
+  }
+
+  Future<void> _loadProducts() async {
+    try {
+      final prods = await context.read<AppRepositories>().products.list();
+      if (!mounted) return;
+      setState(() {
+        _productsById = {for (final p in prods) p.id: p};
+      });
+    } catch (_) {}
+  }
+
+  String _productCode(SaleItemRecord item) {
+    final p = _productsById[item.productId];
+    if (p == null) return '';
+    return p.sku.isNotEmpty ? p.sku : p.qrCode;
+  }
+
+  String _itemTitle(SaleItemRecord item) {
+    final code = _productCode(item);
+    if (code.isNotEmpty && !item.productName.contains(code)) {
+      return '${item.productName} [$code]';
+    }
+    return item.productName;
+  }
 
   String _buildPlainText() {
     final sale = widget.sale;
@@ -238,7 +271,7 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
     final nameMax = is80 ? 28 : 14;
     final qtyMax = is80 ? 7 : 6;
     for (final it in sale.items) {
-      final cleanName = _cleanAscii(it.productName);
+      final cleanName = _cleanAscii(_itemTitle(it));
       final name = cleanName.length > nameMax
           ? '${cleanName.substring(0, nameMax - 2)}..'
           : cleanName.padRight(nameMax);
@@ -398,7 +431,7 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
 
     final itemsHtml = StringBuffer();
     for (final item in sale.items) {
-      final name = _cleanAscii(item.productName);
+      final name = _cleanAscii(_itemTitle(item));
       final qtyStr = qty(item.quantity);
       final total = _cleanAscii(money(item.lineTotal));
       itemsHtml.writeln('''
@@ -826,7 +859,7 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
                             crossAxisAlignment: pw.CrossAxisAlignment.start,
                             children: [
                               pw.Text(
-                                _cleanAscii(item.productName),
+                                _cleanAscii(_itemTitle(item)),
                                 style: pw.TextStyle(font: fontBold, fontSize: fontSizeBase),
                               ),
                               pw.Text(
@@ -1762,7 +1795,7 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
                                             CrossAxisAlignment.start,
                                         children: [
                                           Text(
-                                            item.productName,
+                                            _itemTitle(item),
                                             style: const TextStyle(
                                               fontFamily: 'Courier',
                                               fontSize: 12,
