@@ -1311,9 +1311,15 @@ class _ProductsScreenState extends State<ProductsScreen> {
 // ---------------------------------------------------------------------------
 
 class ProductDialog extends StatefulWidget {
-  const ProductDialog({super.key, required this.repo, this.product});
+  const ProductDialog({
+    super.key,
+    required this.repo,
+    this.product,
+    this.isPurchaseMode = false,
+  });
   final ProductRepository repo;
   final Product? product;
+  final bool isPurchaseMode;
 
   @override
   State<ProductDialog> createState() => _ProductDialogState();
@@ -1363,6 +1369,9 @@ class _ProductDialogState extends State<ProductDialog> {
       text: widget.product?.sort ?? widget.product?.color ?? "");
   late String? _category = widget.product?.category;
   late String _unit = widget.product?.unit ?? 'm2';
+  final _supplierCtrl = TextEditingController();
+  String _purchasePaymentMethod = 'cash';
+  DateTime _debtDueDate = DateTime.now().add(const Duration(days: 30));
   String? _error;
   bool _busy = false;
   bool _uploadingImage = false;
@@ -1448,7 +1457,47 @@ class _ProductDialogState extends State<ProductDialog> {
     _minStock.dispose();
     _minStockPachka.dispose();
     _sort.dispose();
+    _supplierCtrl.dispose();
     super.dispose();
+  }
+
+  Widget _purchaseMethodChip(String value, String label, IconData icon) {
+    final active = _purchasePaymentMethod == value;
+    return InkWell(
+      onTap: () => setState(() => _purchasePaymentMethod = value),
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: active
+              ? AppColors.neonLime
+              : (context.isDark ? const Color(0xFF21262D) : Colors.white),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: active ? AppColors.neonLime : context.borderColor,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 14,
+              color: active ? AppColors.ink : context.mutedColor,
+            ),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                color: active ? AppColors.ink : context.inkColor,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _onPriceUzsChanged(String val) {
@@ -2330,9 +2379,40 @@ class _ProductDialogState extends State<ProductDialog> {
 
     try {
       if (widget.product == null) {
-        final created =
-            await widget.repo.create(p, initialStock: effectiveStock);
-        LocalImageStore.saveImage(created.id, p.imageUrl, created.name);
+        if (widget.isPurchaseMode) {
+          final stockRepo = context.read<AppRepositories>().stock;
+          final created = await widget.repo.create(p, initialStock: 0);
+          LocalImageStore.saveImage(created.id, p.imageUrl, created.name);
+          if (effectiveStock > 0) {
+            final notes = <String>[];
+            final sup = _supplierCtrl.text.trim();
+            if (sup.isNotEmpty) {
+              notes.add('Yetkazib beruvchi: $sup');
+            }
+            if (_purchasePaymentMethod == 'debt') {
+              final dueStr =
+                  '${_debtDueDate.year}-${_debtDueDate.month.toString().padLeft(2, '0')}-${_debtDueDate.day.toString().padLeft(2, '0')}';
+              notes.add('To‘lov: Nasiya/Qarz');
+              notes.add('Qaytarish: $dueStr');
+            } else if (_purchasePaymentMethod == 'bank') {
+              notes.add('To‘lov: Bank o‘tkazmasi');
+            } else if (_purchasePaymentMethod == 'card') {
+              notes.add('To‘lov: Korporativ karta');
+            } else {
+              notes.add('To‘lov: Naqd pul');
+            }
+            await stockRepo.purchase(
+                  productId: created.id,
+                  quantity: effectiveStock,
+                  unitCost: cost,
+                  note: notes.join(' • '),
+                );
+          }
+        } else {
+          final created =
+              await widget.repo.create(p, initialStock: effectiveStock);
+          LocalImageStore.saveImage(created.id, p.imageUrl, created.name);
+        }
       } else {
         LocalImageStore.saveImage(p.id, p.imageUrl, p.name);
         await widget.repo.update(p);
@@ -3266,6 +3346,118 @@ class _ProductDialogState extends State<ProductDialog> {
 
               // Haqiqiy jonli QR-kod stiker ko'rinishi
               _buildLiveQrPreview(context),
+
+              if (widget.isPurchaseMode && isNew) ...[
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: context.isDark
+                        ? const Color(0xFF1F242C)
+                        : const Color(0xFFF6F8FA),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: AppColors.neonLime.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.shopping_cart_checkout_rounded,
+                            size: 16,
+                            color: context.isDark
+                                ? AppColors.neonLime
+                                : AppColors.ink,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Xarid ma’lumotlari',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: context.inkColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: _supplierCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Yetkazib beruvchi korxona',
+                          hintText: 'Masalan: Toshkent Marmar Zavodi',
+                          prefixIcon: Icon(Icons.business_rounded, size: 18),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'To‘lov turi:',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: context.mutedColor,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          _purchaseMethodChip('cash', 'Naqd pul', Icons.payments_outlined),
+                          _purchaseMethodChip('debt', 'Qarz (Nasiya)', Icons.event_repeat_rounded),
+                          _purchaseMethodChip('bank', 'Bank', Icons.account_balance_outlined),
+                          _purchaseMethodChip('card', 'Karta', Icons.credit_card_rounded),
+                        ],
+                      ),
+                      if (_purchasePaymentMethod == 'debt') ...[
+                        const SizedBox(height: 10),
+                        InkWell(
+                          onTap: () async {
+                            final picked = await showDatePicker(
+                              context: context,
+                              initialDate: _debtDueDate,
+                              firstDate: DateTime.now(),
+                              lastDate: DateTime.now().add(const Duration(days: 1095)),
+                            );
+                            if (picked != null) {
+                              setState(() => _debtDueDate = picked);
+                            }
+                          },
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: context.isDark ? const Color(0xFF161B22) : Colors.white,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: context.borderColor),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.calendar_month_rounded, size: 18, color: Color(0xFFD97706)),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Qaytarish sanasi: ${_debtDueDate.year}-${_debtDueDate.month.toString().padLeft(2, '0')}-${_debtDueDate.day.toString().padLeft(2, '0')}',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: context.inkColor,
+                                    ),
+                                  ),
+                                ),
+                                Icon(Icons.edit_calendar_rounded, size: 16, color: context.mutedColor),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
 
               if (_error != null)
                 Padding(

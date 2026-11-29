@@ -151,11 +151,18 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
       final created = await showDialog<bool>(
         context: context,
         barrierDismissible: false,
-        builder: (_) => ProductDialog(repo: _productRepo),
+        builder: (_) => ProductDialog(repo: _productRepo, isPurchaseMode: true),
       );
       if (created != true || !mounted) return;
       currentProducts = await _productRepo.list();
       if (currentProducts.isEmpty || !mounted) return;
+      if (currentProducts.any((p) => p.stock > 0)) {
+        _loadData();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Yangi mahsulot xarid sifatida saqlandi')),
+        );
+        return;
+      }
     }
 
     Product selected = currentProducts.first;
@@ -253,6 +260,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                     // Mahsulot tanlash (Qidiruv oynali zamonaviy tanlov)
                     InkWell(
                       onTap: () async {
+                        final prevIds = currentProducts.map((e) => e.id).toSet();
                         final chosen = await showDialog<Product>(
                           context: context,
                           builder: (c) => _PurchaseProductPickerDialog(
@@ -261,7 +269,14 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                           ),
                         );
                         if (chosen != null) {
+                          if (!prevIds.contains(chosen.id) && chosen.stock > 0) {
+                            if (ctx.mounted) Navigator.pop(ctx, true);
+                            return;
+                          }
                           setS(() {
+                            if (!prevIds.contains(chosen.id)) {
+                              currentProducts = [...currentProducts, chosen];
+                            }
                             selected = chosen;
                             inDona = false;
                             inPachka = false;
@@ -340,7 +355,10 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                           final saved = await showDialog<bool>(
                             context: context,
                             barrierDismissible: false,
-                            builder: (_) => ProductDialog(repo: _productRepo),
+                            builder: (_) => ProductDialog(
+                              repo: _productRepo,
+                              isPurchaseMode: true,
+                            ),
                           );
                           if (saved == true) {
                             final fresh = await _productRepo.list();
@@ -349,6 +367,10 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                                 (p) => !prevIds.contains(p.id),
                                 orElse: () => fresh.last,
                               );
+                              if (createdProd.stock > 0) {
+                                if (ctx.mounted) Navigator.pop(ctx, true);
+                                return;
+                              }
                               setS(() {
                                 currentProducts = fresh;
                                 selected = createdProd;
@@ -1520,7 +1542,10 @@ class _PurchaseProductPickerDialogState extends State<_PurchaseProductPickerDial
                       final saved = await showDialog<bool>(
                         context: context,
                         barrierDismissible: false,
-                        builder: (_) => ProductDialog(repo: productRepo),
+                        builder: (_) => ProductDialog(
+                          repo: productRepo,
+                          isPurchaseMode: true,
+                        ),
                       );
                       if (saved == true && context.mounted) {
                         final fresh = await productRepo.list();
