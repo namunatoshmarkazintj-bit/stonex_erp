@@ -342,7 +342,14 @@ def revenue_breakdown(
             "debt": ("Qarz (Nasiya)", "#F59E0B"),
             "nasiya": ("Qarz (Nasiya)", "#F59E0B"),
         }
-        buckets: dict[str, dict] = {}
+        buckets: dict[str, dict] = {
+            "Naqd pul": {"amount": Decimal(0), "profit": Decimal(0), "count": 0, "color": "#10B981"},
+            "Plastik karta": {"amount": Decimal(0), "profit": Decimal(0), "count": 0, "color": "#0284C7"},
+            "So‘mda (UZS)": {"amount": Decimal(0), "profit": Decimal(0), "count": 0, "color": "#14B8A6"},
+            "Dollarda (USD)": {"amount": Decimal(0), "profit": Decimal(0), "count": 0, "color": "#6366F1"},
+            "Qarz (Nasiya)": {"amount": Decimal(0), "profit": Decimal(0), "count": 0, "color": "#F59E0B"},
+        }
+        total_usd_raw = Decimal(0)
         total_all = Decimal(0)
         sale_ids = [s.id for s in sales]
         payments_by_sale: dict[int, list[m.Payment]] = {}
@@ -382,32 +389,55 @@ def revenue_breakdown(
                     buckets[label]["count"] += 1
                     seen_labels.add(label)
 
+            # Valyuta bo'yicha: So'm (UZS) va Dollar (USD)
+            p_uzs = s.paid_uzs or Decimal(0)
+            p_usd = s.paid_usd or Decimal(0)
+            rate = s.currency_rate or Decimal(1)
+            usd_in_uzs = p_usd * rate if p_usd > 0 else Decimal(0)
+            if p_uzs <= 0 and p_usd <= 0 and paid_sum > 0:
+                p_uzs = paid_sum
+
+            if p_uzs > 0:
+                buckets["So‘mda (UZS)"]["amount"] += p_uzs
+                if amt > 0:
+                    buckets["So‘mda (UZS)"]["profit"] += (sale_profit * p_uzs / amt)
+                buckets["So‘mda (UZS)"]["count"] += 1
+
+            if usd_in_uzs > 0:
+                total_usd_raw += p_usd
+                buckets["Dollarda (USD)"]["amount"] += usd_in_uzs
+                if amt > 0:
+                    buckets["Dollarda (USD)"]["profit"] += (sale_profit * usd_in_uzs / amt)
+                buckets["Dollarda (USD)"]["count"] += 1
+
             unpaid = amt - paid_sum
             if unpaid > Decimal("0.01") or (not sale_payments and amt > 0):
                 rem = unpaid if sale_payments else amt
-                label, color = ("Qarz (Nasiya)", "#F59E0B")
-                if label not in buckets:
-                    buckets[label] = {"amount": Decimal(0), "profit": Decimal(0), "count": 0, "color": color}
+                label = "Qarz (Nasiya)"
                 buckets[label]["amount"] += rem
                 if amt > 0:
                     buckets[label]["profit"] += (sale_profit * rem / amt)
                 buckets[label]["count"] += 1
 
+        if total_usd_raw > 0:
+            usd_val = buckets.pop("Dollarda (USD)")
+            usd_str = f"{total_usd_raw:,.2f}".rstrip("0").rstrip(".").replace(",", " ")
+            buckets[f"Dollarda (${usd_str})"] = usd_val
+
         result: list[RevenueBreakdownItem] = []
         for k, v in buckets.items():
             amt = v["amount"]
-            if amt > 0 or total_all == 0:
-                pct = float((amt / total_all * 100)) if total_all > 0 else 0.0
-                result.append(
-                    RevenueBreakdownItem(
-                        category=k,
-                        amount=amt,
-                        profit=round(v["profit"], 2),
-                        percentage=round(pct, 1),
-                        count=v["count"],
-                        color_hex=v["color"],
-                    )
+            pct = float((amt / total_all * 100)) if total_all > 0 else 0.0
+            result.append(
+                RevenueBreakdownItem(
+                    category=k,
+                    amount=amt,
+                    profit=round(v["profit"], 2),
+                    percentage=round(pct, 1),
+                    count=v["count"],
+                    color_hex=v["color"],
                 )
+            )
         result.sort(key=lambda x: x.amount, reverse=True)
         return result
 
