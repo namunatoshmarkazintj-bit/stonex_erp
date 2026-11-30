@@ -337,31 +337,62 @@ def revenue_breakdown(
             "cash": ("Naqd pul", "#10B981"),
             "karta": ("Plastik karta", "#0284C7"),
             "card": ("Plastik karta", "#0284C7"),
-            "bank": ("Bank o‘tkazmasi", "#8B5CF6"),
-            "transfer": ("Bank o‘tkazmasi", "#8B5CF6"),
+            "bank": ("Bank hisobi", "#8B5CF6"),
+            "transfer": ("Bank hisobi", "#8B5CF6"),
             "debt": ("Qarz (Nasiya)", "#F59E0B"),
             "nasiya": ("Qarz (Nasiya)", "#F59E0B"),
         }
         buckets: dict[str, dict] = {}
         total_all = Decimal(0)
+        sale_ids = [s.id for s in sales]
+        payments_by_sale: dict[int, list[m.Payment]] = {}
+        if sale_ids:
+            all_payments = db.scalars(
+                select(m.Payment).where(m.Payment.sale_id.in_(sale_ids))
+            ).all()
+            for p in all_payments:
+                payments_by_sale.setdefault(p.sale_id, []).append(p)
+
         for idx, s in enumerate(sales):
             amt = s.total or Decimal(0)
             cost = s.total_cost or Decimal(0)
-            paid_amt = s.paid or Decimal(0)
+            sale_profit = amt - cost
             total_all += amt
-            pm = (s.payment_method or "naqd").strip().lower()
-            if paid_amt <= 0 and amt > 0 and pm not in ("debt", "nasiya"):
+            sale_payments = payments_by_sale.get(s.id, [])
+            paid_sum = Decimal(0)
+            seen_labels: set[str] = set()
+
+            for p in sale_payments:
+                p_amt = p.amount or Decimal(0)
+                if p_amt <= 0:
+                    continue
+                paid_sum += p_amt
+                pm = (p.method or "naqd").strip().lower()
+                if pm in method_labels:
+                    label, color = method_labels[pm]
+                else:
+                    label = pm.capitalize() if pm else "Boshqa"
+                    color = palette[idx % len(palette)]
+                if label not in buckets:
+                    buckets[label] = {"amount": Decimal(0), "profit": Decimal(0), "count": 0, "color": color}
+                buckets[label]["amount"] += p_amt
+                if amt > 0:
+                    buckets[label]["profit"] += (sale_profit * p_amt / amt)
+                if label not in seen_labels:
+                    buckets[label]["count"] += 1
+                    seen_labels.add(label)
+
+            unpaid = amt - paid_sum
+            if unpaid > Decimal("0.01") or (not sale_payments and amt > 0):
+                rem = unpaid if sale_payments else amt
                 label, color = ("Qarz (Nasiya)", "#F59E0B")
-            elif pm in method_labels:
-                label, color = method_labels[pm]
-            else:
-                label = pm.capitalize() if pm else "Boshqa"
-                color = palette[idx % len(palette)]
-            if label not in buckets:
-                buckets[label] = {"amount": Decimal(0), "profit": Decimal(0), "count": 0, "color": color}
-            buckets[label]["amount"] += amt
-            buckets[label]["profit"] += (amt - cost)
-            buckets[label]["count"] += 1
+                if label not in buckets:
+                    buckets[label] = {"amount": Decimal(0), "profit": Decimal(0), "count": 0, "color": color}
+                buckets[label]["amount"] += rem
+                if amt > 0:
+                    buckets[label]["profit"] += (sale_profit * rem / amt)
+                buckets[label]["count"] += 1
+
         result: list[RevenueBreakdownItem] = []
         for k, v in buckets.items():
             amt = v["amount"]
@@ -371,7 +402,7 @@ def revenue_breakdown(
                     RevenueBreakdownItem(
                         category=k,
                         amount=amt,
-                        profit=v["profit"],
+                        profit=round(v["profit"], 2),
                         percentage=round(pct, 1),
                         count=v["count"],
                         color_hex=v["color"],
@@ -410,6 +441,14 @@ def revenue_breakdown(
             c_clean = (c or "").strip()
             if c_clean and c_clean.lower() != "granit" and c_clean not in buckets:
                 buckets[c_clean] = {"amount": Decimal(0), "profit": Decimal(0), "count": 0}
+    elif group_by == "services":
+        for std_srv in [
+            "Razmer kesish",
+            "Faska ochish",
+            "Silliqlash",
+            "Chizish",
+        ]:
+            buckets[std_srv] = {"amount": Decimal(0), "profit": Decimal(0), "count": 0}
 
     total_all = Decimal(0)
     for item, prod in rows:
@@ -422,13 +461,22 @@ def revenue_breakdown(
             or "silliqlash" in p_name
             or "faska" in p_name
             or "chizish" in p_name
+            or "xizmat" in p_name
             or "xizmat" in cat
-            or "[" in p_name
         )
         if group_by == "services":
             if not is_service:
                 continue
-            key = raw_name
+            if "kesish" in p_name:
+                key = "Razmer kesish"
+            elif "faska" in p_name:
+                key = "Faska ochish"
+            elif "silliqlash" in p_name:
+                key = "Silliqlash"
+            elif "chizish" in p_name:
+                key = "Chizish"
+            else:
+                key = raw_name
         elif group_by == "products":
             key = raw_name
         else:  # categories (mahsulot qo'shishdagi kategoriyalar bo'yicha)
@@ -450,7 +498,7 @@ def revenue_breakdown(
     result: list[RevenueBreakdownItem] = []
     for idx, (k, v) in enumerate(sorted_items):
         amt = v["amount"]
-        if group_by == "categories" or amt > 0 or total_all == 0:
+        if group_by in ("categories", "services") or amt > 0 or total_all == 0:
             pct = float((amt / total_all * 100)) if total_all > 0 else 0.0
             result.append(
                 RevenueBreakdownItem(
