@@ -333,19 +333,30 @@ def revenue_breakdown(
             sale_stmt = sale_stmt.where(*conds)
         sales = db.scalars(sale_stmt).all()
         method_labels = {
+            "naqd": ("Naqd pul", "#10B981"),
             "cash": ("Naqd pul", "#10B981"),
+            "karta": ("Plastik karta", "#0284C7"),
             "card": ("Plastik karta", "#0284C7"),
             "bank": ("Bank o‘tkazmasi", "#8B5CF6"),
+            "transfer": ("Bank o‘tkazmasi", "#8B5CF6"),
             "debt": ("Qarz (Nasiya)", "#F59E0B"),
+            "nasiya": ("Qarz (Nasiya)", "#F59E0B"),
         }
         buckets: dict[str, dict] = {}
         total_all = Decimal(0)
-        for s in sales:
+        for idx, s in enumerate(sales):
             amt = s.total or Decimal(0)
             cost = s.total_cost or Decimal(0)
+            paid_amt = s.paid or Decimal(0)
             total_all += amt
-            pm = (s.payment_method or "cash").lower()
-            label, color = method_labels.get(pm, ("Boshqa to‘lovlar", "#64748B"))
+            pm = (s.payment_method or "naqd").strip().lower()
+            if paid_amt <= 0 and amt > 0 and pm not in ("debt", "nasiya"):
+                label, color = ("Qarz (Nasiya)", "#F59E0B")
+            elif pm in method_labels:
+                label, color = method_labels[pm]
+            else:
+                label = pm.capitalize() if pm else "Boshqa"
+                color = palette[idx % len(palette)]
             if label not in buckets:
                 buckets[label] = {"amount": Decimal(0), "profit": Decimal(0), "count": 0, "color": color}
             buckets[label]["amount"] += amt
