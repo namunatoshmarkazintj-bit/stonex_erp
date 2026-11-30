@@ -525,7 +525,7 @@ def revenue_breakdown(
         for tok in (raw_name, raw_cat, prod.sku or "", prod.qr_code or ""):
             t = tok.strip()
             if t:
-                buckets[key]["tokens"].add(t)
+                buckets[key].setdefault("tokens", set()).add(t)
 
     sorted_items = sorted(buckets.items(), key=lambda kv: kv[1]["amount"], reverse=True)
     result: list[RevenueBreakdownItem] = []
