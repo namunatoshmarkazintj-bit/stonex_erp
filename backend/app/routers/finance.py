@@ -311,11 +311,11 @@ def monthly_comparison(
 def revenue_breakdown(
     date_from: date | None = None,
     date_to: date | None = None,
-    group_by: str = "sources",
+    group_by: str = "categories",
     db: Session = Depends(get_db),
     _: m.User = Depends(_admin_or_cashier),
 ):
-    """Nimadan ko'p pul tushdi (Manbalar, kategoriyalar, mahsulotlar, xizmatlar va to'lov turlari bo'yicha)."""
+    """Nimadan ko'p pul tushdi (Kategoriyalar, mahsulotlar, xizmatlar va to'lov turlari bo'yicha)."""
     conds = []
     if date_from:
         conds.append(m.Sale.created_at >= datetime.combine(date_from, time.min))
@@ -324,7 +324,7 @@ def revenue_breakdown(
 
     palette = [
         "#10B981", "#0284C7", "#8B5CF6", "#F59E0B", "#EC4899",
-        "#14B981", "#6366F1", "#EF4444", "#84CC16", "#64748B",
+        "#14B8A6", "#6366F1", "#EF4444", "#84CC16", "#64748B",
     ]
 
     if group_by == "payment":
@@ -342,12 +342,14 @@ def revenue_breakdown(
         total_all = Decimal(0)
         for s in sales:
             amt = s.total or Decimal(0)
+            cost = s.total_cost or Decimal(0)
             total_all += amt
             pm = (s.payment_method or "cash").lower()
             label, color = method_labels.get(pm, ("Boshqa to‘lovlar", "#64748B"))
             if label not in buckets:
-                buckets[label] = {"amount": Decimal(0), "count": 0, "color": color}
+                buckets[label] = {"amount": Decimal(0), "profit": Decimal(0), "count": 0, "color": color}
             buckets[label]["amount"] += amt
+            buckets[label]["profit"] += (amt - cost)
             buckets[label]["count"] += 1
         result: list[RevenueBreakdownItem] = []
         for k, v in buckets.items():
@@ -358,6 +360,7 @@ def revenue_breakdown(
                     RevenueBreakdownItem(
                         category=k,
                         amount=amt,
+                        profit=v["profit"],
                         percentage=round(pct, 1),
                         count=v["count"],
                         color_hex=v["color"],
@@ -376,94 +379,45 @@ def revenue_breakdown(
 
     rows = db.execute(stmt).all()
 
-    if group_by in ("categories", "products", "services"):
-        buckets: dict[str, dict] = {}
-        total_all = Decimal(0)
-        for item, prod in rows:
-            raw_name = (item.product_name or prod.name or "Noma'lum").strip()
-            p_name = raw_name.lower()
-            raw_cat = (prod.category or "").strip()
-            cat = raw_cat.lower()
-            is_service = (
-                "kesish" in p_name
-                or "silliqlash" in p_name
-                or "faska" in p_name
-                or "chizish" in p_name
-                or "xizmat" in cat
-                or "[" in p_name
-            )
-            if group_by == "services":
-                if not is_service:
-                    continue
-                key = raw_name
-            elif group_by == "categories":
-                key = "Xizmatlar" if is_service else (raw_cat or "Boshqa mahsulotlar")
-            else:  # products
-                key = raw_name
-
-            item_total = item.line_total
-            total_all += item_total
-            if key not in buckets:
-                buckets[key] = {"amount": Decimal(0), "count": 0}
-            buckets[key]["amount"] += item_total
-            buckets[key]["count"] += 1
-
-        sorted_items = sorted(buckets.items(), key=lambda kv: kv[1]["amount"], reverse=True)
-        if group_by == "products" and len(sorted_items) > 15:
-            top_items = sorted_items[:15]
-            other_amt = sum(v["amount"] for _, v in sorted_items[15:])
-            other_cnt = sum(v["count"] for _, v in sorted_items[15:])
-            sorted_items = top_items + [("Boshqa mahsulotlar", {"amount": other_amt, "count": other_cnt})]
-
-        result: list[RevenueBreakdownItem] = []
-        for idx, (k, v) in enumerate(sorted_items):
-            amt = v["amount"]
-            if amt > 0 or total_all == 0:
-                pct = float((amt / total_all * 100)) if total_all > 0 else 0.0
-                result.append(
-                    RevenueBreakdownItem(
-                        category=k,
-                        amount=amt,
-                        percentage=round(pct, 1),
-                        count=v["count"],
-                        color_hex=palette[idx % len(palette)],
-                    )
-                )
-        return result
-
-    categories_map: dict[str, dict] = {
-        "Plita va tosh mahsulotlari": {"amount": Decimal(0), "count": 0, "color": "#0284C7"},
-        "Tosh kesish va ishlov xizmatlari": {"amount": Decimal(0), "count": 0, "color": "#10B981"},
-        "Kerama granit va kafel": {"amount": Decimal(0), "count": 0, "color": "#8B5CF6"},
-        "Marmar va travertin": {"amount": Decimal(0), "count": 0, "color": "#F59E0B"},
-        "Yordamchi tovarlar va kley": {"amount": Decimal(0), "count": 0, "color": "#64748B"},
-    }
-
+    buckets: dict[str, dict] = {}
     total_all = Decimal(0)
-
     for item, prod in rows:
-        p_name = (item.product_name or prod.name or "").lower()
-        cat = (prod.category or "").lower()
-        item_total = item.line_total
+        raw_name = (item.product_name or prod.name or "Noma'lum").strip()
+        p_name = raw_name.lower()
+        raw_cat = (prod.category or "").strip()
+        cat = raw_cat.lower()
+        is_service = (
+            "kesish" in p_name
+            or "silliqlash" in p_name
+            or "faska" in p_name
+            or "chizish" in p_name
+            or "xizmat" in cat
+            or "[" in p_name
+        )
+        if group_by == "services":
+            if not is_service:
+                continue
+            key = raw_name
+        elif group_by == "products":
+            key = raw_name
+        else:  # categories (mahsulot qo'shishdagi kategoriyalar bo'yicha)
+            key = raw_cat if raw_cat else ("Xizmatlar" if is_service else "Boshqa")
+
+        item_total = item.line_total or Decimal(0)
+        u_cost = item.unit_cost if (item.unit_cost is not None and item.unit_cost > 0) else (prod.cost_price or Decimal(0))
+        item_cost = (item.quantity or Decimal(0)) * u_cost
+        item_profit = item_total - item_cost
 
         total_all += item_total
+        if key not in buckets:
+            buckets[key] = {"amount": Decimal(0), "profit": Decimal(0), "count": 0}
+        buckets[key]["amount"] += item_total
+        buckets[key]["profit"] += item_profit
+        buckets[key]["count"] += 1
 
-        if "kesish" in p_name or "silliqlash" in p_name or "faska" in p_name or "chizish" in p_name or "xizmat" in cat or "[" in p_name:
-            key = "Tosh kesish va ishlov xizmatlari"
-        elif "keram" in p_name or "keram" in cat or "kafel" in p_name or "kafel" in cat:
-            key = "Kerama granit va kafel"
-        elif "marmar" in p_name or "marmar" in cat or "travertin" in p_name or "travertin" in cat:
-            key = "Marmar va travertin"
-        elif "kley" in p_name or "disk" in p_name or "profil" in p_name or "asbob" in cat:
-            key = "Yordamchi tovarlar va kley"
-        else:
-            key = "Plita va tosh mahsulotlari"
-
-        categories_map[key]["amount"] += item_total
-        categories_map[key]["count"] += 1
-
+    sorted_items = sorted(buckets.items(), key=lambda kv: kv[1]["amount"], reverse=True)
     result: list[RevenueBreakdownItem] = []
-    for k, v in categories_map.items():
+    for idx, (k, v) in enumerate(sorted_items):
         amt = v["amount"]
         if amt > 0 or total_all == 0:
             pct = float((amt / total_all * 100)) if total_all > 0 else 0.0
@@ -471,13 +425,12 @@ def revenue_breakdown(
                 RevenueBreakdownItem(
                     category=k,
                     amount=amt,
+                    profit=v["profit"],
                     percentage=round(pct, 1),
                     count=v["count"],
-                    color_hex=v["color"],
+                    color_hex=palette[idx % len(palette)],
                 )
             )
-
-    result.sort(key=lambda x: x.amount, reverse=True)
     return result
 
 

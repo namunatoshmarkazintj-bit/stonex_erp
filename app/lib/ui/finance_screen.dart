@@ -42,7 +42,10 @@ class _FinanceScreenState extends State<FinanceScreen> {
   String? _compPrevLabel;
   bool _compLoading = false;
 
-  String _breakdownGroupBy = 'sources';
+  String _breakdownGroupBy = 'categories';
+  String _breakdownPeriod = 'all';
+  DateTime? _breakdownDateFrom;
+  DateTime? _breakdownDateTo;
   bool _breakdownLoading = false;
 
   // Jurnal filtrlari
@@ -182,8 +185,8 @@ class _FinanceScreenState extends State<FinanceScreen> {
         repos.finance.summary(),
         _fetchComparison(repos),
         repos.finance.revenueBreakdown(
-          dateFrom: _dateFrom,
-          dateTo: _dateTo,
+          dateFrom: _breakdownDateFrom ?? _dateFrom,
+          dateTo: _breakdownDateTo ?? _dateTo,
           groupBy: _breakdownGroupBy,
         ),
         repos.finance.listTransactions(
@@ -1245,11 +1248,23 @@ class _FinanceScreenState extends State<FinanceScreen> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  _buildBreakdownTabChip('sources', 'Umumiy manbalar', Icons.pie_chart_outline_rounded, isDark),
                   _buildBreakdownTabChip('categories', 'Kategoriyalar bo‘yicha', Icons.category_outlined, isDark),
                   _buildBreakdownTabChip('products', 'Mahsulotlar bo‘yicha', Icons.inventory_2_outlined, isDark),
                   _buildBreakdownTabChip('services', 'Xizmatlar bo‘yicha', Icons.handyman_outlined, isDark),
                   _buildBreakdownTabChip('payment', 'To‘lov turlari', Icons.payments_outlined, isDark),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  _buildBreakdownPeriodChip('all', 'Barchasi', isDark),
+                  _buildBreakdownPeriodChip('today', 'Bugun', isDark),
+                  _buildBreakdownPeriodChip('week', 'Hafta', isDark),
+                  _buildBreakdownPeriodChip('month', 'Oy', isDark),
+                  _buildBreakdownPeriodChip('year', 'Yil', isDark),
+                  _buildBreakdownPeriodChip('custom', _breakdownCustomLabel(), isDark, icon: Icons.date_range_rounded),
                 ],
               ),
               if (_breakdownLoading) ...[
@@ -2758,17 +2773,13 @@ class _FinanceScreenState extends State<FinanceScreen> {
     );
   }
 
-  Future<void> _changeBreakdownGroup(String groupBy) async {
-    if (_breakdownGroupBy == groupBy && _breakdown.isNotEmpty) return;
-    setState(() {
-      _breakdownGroupBy = groupBy;
-      _breakdownLoading = true;
-    });
+  Future<void> _fetchBreakdown() async {
+    setState(() => _breakdownLoading = true);
     try {
       final list = await context.read<AppRepositories>().finance.revenueBreakdown(
-            dateFrom: _dateFrom,
-            dateTo: _dateTo,
-            groupBy: groupBy,
+            dateFrom: _breakdownDateFrom ?? _dateFrom,
+            dateTo: _breakdownDateTo ?? _dateTo,
+            groupBy: _breakdownGroupBy,
           );
       if (mounted) {
         setState(() {
@@ -2781,6 +2792,114 @@ class _FinanceScreenState extends State<FinanceScreen> {
         setState(() => _breakdownLoading = false);
       }
     }
+  }
+
+  Future<void> _changeBreakdownGroup(String groupBy) async {
+    if (_breakdownGroupBy == groupBy && _breakdown.isNotEmpty) return;
+    setState(() => _breakdownGroupBy = groupBy);
+    await _fetchBreakdown();
+  }
+
+  String _breakdownCustomLabel() {
+    if (_breakdownPeriod == 'custom' &&
+        _breakdownDateFrom != null &&
+        _breakdownDateTo != null) {
+      String fmt(DateTime d) =>
+          '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year}';
+      return '${fmt(_breakdownDateFrom!)} - ${fmt(_breakdownDateTo!)}';
+    }
+    return 'Ixtiyoriy sana';
+  }
+
+  Future<void> _selectBreakdownPeriod(String period) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    if (period == 'custom') {
+      final picked = await showDateRangePicker(
+        context: context,
+        firstDate: DateTime(2023),
+        lastDate: DateTime(now.year + 1, 12, 31),
+        initialDateRange: _breakdownDateFrom != null && _breakdownDateTo != null
+            ? DateTimeRange(start: _breakdownDateFrom!, end: _breakdownDateTo!)
+            : DateTimeRange(start: today.subtract(const Duration(days: 7)), end: today),
+      );
+      if (picked == null) return;
+      setState(() {
+        _breakdownPeriod = 'custom';
+        _breakdownDateFrom = picked.start;
+        _breakdownDateTo = picked.end;
+      });
+    } else {
+      DateTime? from;
+      DateTime? to;
+      if (period == 'today') {
+        from = today;
+        to = today;
+      } else if (period == 'week') {
+        from = today.subtract(Duration(days: today.weekday - 1));
+        to = today;
+      } else if (period == 'month') {
+        from = DateTime(now.year, now.month, 1);
+        to = today;
+      } else if (period == 'year') {
+        from = DateTime(now.year, 1, 1);
+        to = today;
+      }
+      setState(() {
+        _breakdownPeriod = period;
+        _breakdownDateFrom = from;
+        _breakdownDateTo = to;
+      });
+    }
+    await _fetchBreakdown();
+  }
+
+  Widget _buildBreakdownPeriodChip(String value, String label, bool isDark,
+      {IconData? icon}) {
+    final active = _breakdownPeriod == value;
+    return InkWell(
+      onTap: _breakdownLoading ? null : () => _selectBreakdownPeriod(value),
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: active
+              ? (isDark ? const Color(0xFF28313E) : const Color(0xFF0F172A))
+              : (isDark ? const Color(0xFF161B22) : Colors.white),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: active
+                ? (isDark ? AppColors.neonLime : const Color(0xFF0F172A))
+                : context.borderColor,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(
+                icon,
+                size: 13,
+                color: active
+                    ? (isDark ? AppColors.neonLime : Colors.white)
+                    : context.mutedColor,
+              ),
+              const SizedBox(width: 4),
+            ],
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                color: active
+                    ? (isDark ? AppColors.neonLime : Colors.white)
+                    : context.mutedColor,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildBreakdownTabChip(
@@ -2921,13 +3040,29 @@ class _FinanceScreenState extends State<FinanceScreen> {
                 ),
               ],
               const Spacer(),
-              Text(
-                money(item.amount),
-                style: TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w900,
-                  color: context.inkColor,
-                ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    money(item.amount),
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w900,
+                      color: context.inkColor,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Sof foyda: ${money(item.profit)}',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: item.profit >= 0
+                          ? const Color(0xFF10B981)
+                          : AppColors.danger,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

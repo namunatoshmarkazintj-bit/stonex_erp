@@ -18,7 +18,8 @@ abstract class ProductRepository {
   Future<void> purgeAll();
   Future<void> purge(int id);
   Future<String> uploadImage(List<int> bytes, String filename);
-  Future<Product> uploadProductImage(int productId, List<int> bytes, String filename);
+  Future<Product> uploadProductImage(
+      int productId, List<int> bytes, String filename);
 }
 
 abstract class SalesRepository {
@@ -38,9 +39,11 @@ abstract class SalesRepository {
     String paymentMethod = 'naqd',
     double? serviceFee,
   });
-  Future<List<SaleResult>> listSales({int limit = 50, String? status, int? customerId});
+  Future<List<SaleResult>> listSales(
+      {int limit = 50, String? status, int? customerId});
   Future<List<SaleResult>> listDebts();
-  Future<SaleResult> payDebt(int saleId, double amount, {String method = 'cash'});
+  Future<SaleResult> payDebt(int saleId, double amount,
+      {String method = 'cash'});
   Future<SaleResult> fulfillOrder(
     int saleId, {
     String? receivedByName,
@@ -90,7 +93,7 @@ abstract class FinanceRepository {
   Future<List<RevenueBreakdownItem>> revenueBreakdown({
     DateTime? dateFrom,
     DateTime? dateTo,
-    String groupBy = 'sources',
+    String groupBy = 'categories',
   });
   Future<String> exportCsv({DateTime? dateFrom, DateTime? dateTo});
 }
@@ -109,7 +112,8 @@ abstract class ProductionRepository {
     int? cutPieces,
     String? cutSpec,
   });
-  Future<void> report(int taskId, double producedQty, {double? wasteQty, String? note});
+  Future<void> report(int taskId, double producedQty,
+      {double? wasteQty, String? note});
   Future<void> approve(int taskId);
   Future<void> reject(int taskId, {String? reason});
 }
@@ -144,14 +148,17 @@ abstract class UserRepository {
 }
 
 abstract class AttendanceRepository {
-  Future<List<AttendanceRecord>> list({String? date, String? month, int? userId});
+  Future<List<AttendanceRecord>> list(
+      {String? date, String? month, int? userId});
   Future<AttendanceRecord> checkIn(int userId, {DateTime? time, String? note});
   Future<AttendanceRecord> checkOut(int userId, {DateTime? time, String? note});
   Future<void> bulkCheckIn(List<int> userIds, {DateTime? time, String? date});
   Future<AttendanceRecord> saveRecord(AttendanceRecord record);
-  Future<List<SalaryReportItem>> getSalaryReport({required String month, int totalWorkingDays = 26});
+  Future<List<SalaryReportItem>> getSalaryReport(
+      {required String month, int totalWorkingDays = 26});
   Future<void> paySalary(int userId, String month, double amount);
-  Future<void> addBonus(int userId, String month, double amount, {String? reason});
+  Future<void> addBonus(int userId, String month, double amount,
+      {String? reason});
   Future<Map<String, dynamic>> getShiftConfig();
   Future<void> updateShiftConfig(Map<String, dynamic> config);
 }
@@ -217,4 +224,3 @@ class AppRepositories {
     required this.deliveries,
   });
 }
-

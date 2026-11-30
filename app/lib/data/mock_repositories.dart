@@ -1300,7 +1300,7 @@ class MockFinanceRepository implements FinanceRepository {
   Future<List<RevenueBreakdownItem>> revenueBreakdown({
     DateTime? dateFrom,
     DateTime? dateTo,
-    String groupBy = 'sources',
+    String groupBy = 'categories',
   }) async {
     if (groupBy == 'payment') {
       return const [

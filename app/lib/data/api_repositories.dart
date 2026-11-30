@@ -464,7 +464,7 @@ class ApiFinanceRepository implements FinanceRepository {
   Future<List<RevenueBreakdownItem>> revenueBreakdown({
     DateTime? dateFrom,
     DateTime? dateTo,
-    String groupBy = 'sources',
+    String groupBy = 'categories',
   }) async {
     final query = <String, String>{
       if (dateFrom != null) 'date_from': dateFrom.toIso8601String().substring(0, 10),

@@ -456,6 +456,7 @@ class MonthlyComparisonOut(BaseModel):
 class RevenueBreakdownItem(BaseModel):
     category: str
     amount: Decimal
+    profit: Decimal = Decimal(0)
     percentage: float
     count: int
     color_hex: str = "#10B981"

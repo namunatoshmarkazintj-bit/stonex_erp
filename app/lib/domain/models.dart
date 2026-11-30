@@ -1606,6 +1606,7 @@ class MonthlyComparison {
 class RevenueBreakdownItem {
   final String category;
   final double amount;
+  final double profit;
   final double percentage;
   final int count;
   final String colorHex;
@@ -1613,6 +1614,7 @@ class RevenueBreakdownItem {
   const RevenueBreakdownItem({
     required this.category,
     required this.amount,
+    this.profit = 0,
     required this.percentage,
     required this.count,
     this.colorHex = '#10B981',
@@ -1622,6 +1624,7 @@ class RevenueBreakdownItem {
       RevenueBreakdownItem(
         category: (j['category'] ?? '').toString(),
         amount: parseNum(j['amount']),
+        profit: parseNum(j['profit']),
         percentage: parseNum(j['percentage']),
         count: (j['count'] as num?)?.toInt() ?? 0,
         colorHex: (j['color_hex'] ?? '#10B981').toString(),
