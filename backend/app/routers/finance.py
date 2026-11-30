@@ -391,6 +391,26 @@ def revenue_breakdown(
     rows = db.execute(stmt).all()
 
     buckets: dict[str, dict] = {}
+    if group_by == "categories":
+        for std_cat in [
+            "Marmar",
+            "Kerama granit",
+            "Kafel",
+            "Tayyor mahsulot",
+            "Xomashyo",
+            "Qo‘shimcha",
+        ]:
+            buckets[std_cat] = {"amount": Decimal(0), "profit": Decimal(0), "count": 0}
+        db_cats = db.scalars(
+            select(m.Product.category)
+            .where(m.Product.is_active == True, m.Product.deleted_at.is_(None))  # noqa: E712
+            .distinct()
+        ).all()
+        for c in db_cats:
+            c_clean = (c or "").strip()
+            if c_clean and c_clean.lower() != "granit" and c_clean not in buckets:
+                buckets[c_clean] = {"amount": Decimal(0), "profit": Decimal(0), "count": 0}
+
     total_all = Decimal(0)
     for item, prod in rows:
         raw_name = (item.product_name or prod.name or "Noma'lum").strip()
@@ -430,7 +450,7 @@ def revenue_breakdown(
     result: list[RevenueBreakdownItem] = []
     for idx, (k, v) in enumerate(sorted_items):
         amt = v["amount"]
-        if amt > 0 or total_all == 0:
+        if group_by == "categories" or amt > 0 or total_all == 0:
             pct = float((amt / total_all * 100)) if total_all > 0 else 0.0
             result.append(
                 RevenueBreakdownItem(
