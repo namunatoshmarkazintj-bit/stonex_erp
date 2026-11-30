@@ -1610,6 +1610,7 @@ class RevenueBreakdownItem {
   final double percentage;
   final int count;
   final String colorHex;
+  final String searchText;
 
   const RevenueBreakdownItem({
     required this.category,
@@ -1618,6 +1619,7 @@ class RevenueBreakdownItem {
     required this.percentage,
     required this.count,
     this.colorHex = '#10B981',
+    this.searchText = '',
   });
 
   factory RevenueBreakdownItem.fromJson(Map<String, dynamic> j) =>
@@ -1628,6 +1630,7 @@ class RevenueBreakdownItem {
         percentage: parseNum(j['percentage']),
         count: (j['count'] as num?)?.toInt() ?? 0,
         colorHex: (j['color_hex'] ?? '#10B981').toString(),
+        searchText: (j['search_text'] ?? '').toString(),
       );
 }
 

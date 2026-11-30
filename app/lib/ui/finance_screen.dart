@@ -47,6 +47,8 @@ class _FinanceScreenState extends State<FinanceScreen> {
   DateTime? _breakdownDateFrom;
   DateTime? _breakdownDateTo;
   bool _breakdownLoading = false;
+  final _breakdownSearchCtrl = TextEditingController();
+  String _breakdownSearch = '';
 
   // Jurnal filtrlari
   String _filterType = 'Barchasi'; // 'Barchasi', 'income', 'expense'
@@ -63,6 +65,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
   @override
   void dispose() {
     _searchCtrl.dispose();
+    _breakdownSearchCtrl.dispose();
     super.dispose();
   }
 
@@ -1267,26 +1270,74 @@ class _FinanceScreenState extends State<FinanceScreen> {
                   _buildBreakdownPeriodChip('custom', _breakdownCustomLabel(), isDark, icon: Icons.date_range_rounded),
                 ],
               ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _breakdownSearchCtrl,
+                onChanged: (val) => setState(() => _breakdownSearch = val.trim()),
+                decoration: InputDecoration(
+                  hintText: 'Qidirish... (mahsulot kodi, nomi yoki kategoriya)',
+                  prefixIcon: const Icon(Icons.search_rounded, size: 19),
+                  suffixIcon: _breakdownSearch.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                          onPressed: () {
+                            _breakdownSearchCtrl.clear();
+                            setState(() => _breakdownSearch = '');
+                          },
+                        )
+                      : null,
+                  isDense: true,
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  filled: true,
+                  fillColor:
+                      isDark ? const Color(0xFF161B22) : const Color(0xFFF8FAFC),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: context.borderColor),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: context.borderColor),
+                  ),
+                ),
+              ),
               if (_breakdownLoading) ...[
                 const SizedBox(height: 12),
                 const LinearProgressIndicator(minHeight: 2),
               ],
               const SizedBox(height: 16),
-              if (_breakdown.isEmpty)
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  alignment: Alignment.center,
-                  child: Text('Ushbu davrda tushumlar mavjud emas',
-                      style: TextStyle(color: context.mutedColor)),
-                )
-              else
-                Column(
-                  children: [
-                    for (int i = 0; i < _breakdown.length; i++)
-                      _buildBreakdownItem(
-                          i + 1, _breakdown[i], context, isDark),
-                  ],
-                ),
+              Builder(
+                builder: (_) {
+                  final q = _breakdownSearch.toLowerCase();
+                  final filtered = q.isEmpty
+                      ? _breakdown
+                      : _breakdown
+                          .where((item) =>
+                              item.category.toLowerCase().contains(q) ||
+                              item.searchText.toLowerCase().contains(q))
+                          .toList();
+                  if (filtered.isEmpty) {
+                    return Container(
+                      padding: const EdgeInsets.all(24),
+                      alignment: Alignment.center,
+                      child: Text(
+                        q.isEmpty
+                            ? 'Ushbu davrda tushumlar mavjud emas'
+                            : '“$_breakdownSearch” bo‘yicha natija topilmadi',
+                        style: TextStyle(color: context.mutedColor),
+                      ),
+                    );
+                  }
+                  return Column(
+                    children: [
+                      for (int i = 0; i < filtered.length; i++)
+                        _buildBreakdownItem(
+                            i + 1, filtered[i], context, isDark),
+                    ],
+                  );
+                },
+              ),
             ],
           ),
         ),

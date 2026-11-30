@@ -518,10 +518,14 @@ def revenue_breakdown(
 
         total_all += item_total
         if key not in buckets:
-            buckets[key] = {"amount": Decimal(0), "profit": Decimal(0), "count": 0}
+            buckets[key] = {"amount": Decimal(0), "profit": Decimal(0), "count": 0, "tokens": set()}
         buckets[key]["amount"] += item_total
         buckets[key]["profit"] += item_profit
         buckets[key]["count"] += 1
+        for tok in (raw_name, raw_cat, prod.sku or "", prod.qr_code or ""):
+            t = tok.strip()
+            if t:
+                buckets[key]["tokens"].add(t)
 
     sorted_items = sorted(buckets.items(), key=lambda kv: kv[1]["amount"], reverse=True)
     result: list[RevenueBreakdownItem] = []
@@ -537,6 +541,7 @@ def revenue_breakdown(
                     percentage=round(pct, 1),
                     count=v["count"],
                     color_hex=palette[idx % len(palette)],
+                    search_text=" ".join(v.get("tokens", ())),
                 )
             )
     return result

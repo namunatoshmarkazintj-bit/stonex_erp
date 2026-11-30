@@ -460,6 +460,7 @@ class RevenueBreakdownItem(BaseModel):
     percentage: float
     count: int
     color_hex: str = "#10B981"
+    search_text: str = ""
 
 
 class FinanceSummary(BaseModel):
