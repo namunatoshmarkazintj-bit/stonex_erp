@@ -289,7 +289,7 @@ class SaleIn(BaseModel):
     note: str | None = None
     service_fee: Decimal = Field(default=Decimal(0), ge=0)
     created_at: datetime | None = None
-    offline_id: str | None = None
+    offline_id: str | None = Field(default=None, max_length=64)
 
 
 class SaleReturnItemIn(BaseModel):
@@ -461,6 +461,7 @@ class RevenueBreakdownItem(BaseModel):
     count: int
     color_hex: str = "#10B981"
     search_text: str = ""
+    product_code: str = ""
 
 
 class FinanceSummary(BaseModel):

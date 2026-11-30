@@ -3046,13 +3046,29 @@ class _FinanceScreenState extends State<FinanceScreen> {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  item.category,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: context.inkColor,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.category,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: context.inkColor,
+                      ),
+                    ),
+                    if (item.productCode.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        'Kod: ${item.productCode}',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: context.mutedColor,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
               const SizedBox(width: 8),

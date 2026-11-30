@@ -6,7 +6,7 @@ import urllib.request
 
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from .. import models as m
 from .. import roles
@@ -124,7 +124,7 @@ def list_transactions(
     items: list[FinanceTransactionOut] = []
 
     # 1. Chiqimlar va qo'shimcha kirimlar (Expense jadvalidan)
-    stmt_exp = select(m.Expense)
+    stmt_exp = select(m.Expense).options(selectinload(m.Expense.creator).load_only(m.User.full_name))
     if date_from:
         stmt_exp = stmt_exp.where(m.Expense.created_at >= datetime.combine(date_from, time.min))
     if date_to:
@@ -152,7 +152,11 @@ def list_transactions(
 
     # 2. Savdo tushumlari (Payment jadvalidan faqat income so'ralganda yoki barchasi olinganda)
     if not real_type or real_type == "income":
-        stmt_pay = select(m.Payment, m.Sale).join(m.Sale, m.Payment.sale_id == m.Sale.id)
+        stmt_pay = (
+            select(m.Payment, m.Sale)
+            .join(m.Sale, m.Payment.sale_id == m.Sale.id)
+            .options(selectinload(m.Sale.customer).load_only(m.Customer.name))
+        )
         if date_from:
             stmt_pay = stmt_pay.where(m.Payment.created_at >= datetime.combine(date_from, time.min))
         if date_to:
@@ -518,10 +522,14 @@ def revenue_breakdown(
 
         total_all += item_total
         if key not in buckets:
-            buckets[key] = {"amount": Decimal(0), "profit": Decimal(0), "count": 0, "tokens": set()}
+            buckets[key] = {"amount": Decimal(0), "profit": Decimal(0), "count": 0, "tokens": set(), "product_code": ""}
         buckets[key]["amount"] += item_total
         buckets[key]["profit"] += item_profit
         buckets[key]["count"] += 1
+        if group_by == "products" and not buckets[key].get("product_code"):
+            p_code = (prod.sku or prod.qr_code or "").strip()
+            if p_code:
+                buckets[key]["product_code"] = p_code
         for tok in (raw_name, raw_cat, prod.sku or "", prod.qr_code or ""):
             t = tok.strip()
             if t:
@@ -542,6 +550,7 @@ def revenue_breakdown(
                     count=v["count"],
                     color_hex=palette[idx % len(palette)],
                     search_text=" ".join(v.get("tokens", ())),
+                    product_code=v.get("product_code", ""),
                 )
             )
     return result

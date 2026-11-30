@@ -1611,6 +1611,7 @@ class RevenueBreakdownItem {
   final int count;
   final String colorHex;
   final String searchText;
+  final String productCode;
 
   const RevenueBreakdownItem({
     required this.category,
@@ -1620,6 +1621,7 @@ class RevenueBreakdownItem {
     required this.count,
     this.colorHex = '#10B981',
     this.searchText = '',
+    this.productCode = '',
   });
 
   factory RevenueBreakdownItem.fromJson(Map<String, dynamic> j) =>
@@ -1631,6 +1633,7 @@ class RevenueBreakdownItem {
         count: (j['count'] as num?)?.toInt() ?? 0,
         colorHex: (j['color_hex'] ?? '#10B981').toString(),
         searchText: (j['search_text'] ?? '').toString(),
+        productCode: (j['product_code'] ?? '').toString(),
       );
 }
 
