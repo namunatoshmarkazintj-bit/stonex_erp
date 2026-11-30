@@ -42,6 +42,9 @@ class _FinanceScreenState extends State<FinanceScreen> {
   String? _compPrevLabel;
   bool _compLoading = false;
 
+  String _breakdownGroupBy = 'sources';
+  bool _breakdownLoading = false;
+
   // Jurnal filtrlari
   String _filterType = 'Barchasi'; // 'Barchasi', 'income', 'expense'
   String _filterCategory = 'Barchasi';
@@ -178,7 +181,11 @@ class _FinanceScreenState extends State<FinanceScreen> {
       final results = await Future.wait([
         repos.finance.summary(),
         _fetchComparison(repos),
-        repos.finance.revenueBreakdown(dateFrom: _dateFrom, dateTo: _dateTo),
+        repos.finance.revenueBreakdown(
+          dateFrom: _dateFrom,
+          dateTo: _dateTo,
+          groupBy: _breakdownGroupBy,
+        ),
         repos.finance.listTransactions(
           type: _filterType == 'Barchasi' ? null : _filterType,
           category: _filterCategory == 'Barchasi' ? null : _filterCategory,
@@ -1233,7 +1240,23 @@ class _FinanceScreenState extends State<FinanceScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _buildBreakdownTabChip('sources', 'Umumiy manbalar', Icons.pie_chart_outline_rounded, isDark),
+                  _buildBreakdownTabChip('categories', 'Kategoriyalar bo‘yicha', Icons.category_outlined, isDark),
+                  _buildBreakdownTabChip('products', 'Mahsulotlar bo‘yicha', Icons.inventory_2_outlined, isDark),
+                  _buildBreakdownTabChip('services', 'Xizmatlar bo‘yicha', Icons.handyman_outlined, isDark),
+                  _buildBreakdownTabChip('payment', 'To‘lov turlari', Icons.payments_outlined, isDark),
+                ],
+              ),
+              if (_breakdownLoading) ...[
+                const SizedBox(height: 12),
+                const LinearProgressIndicator(minHeight: 2),
+              ],
+              const SizedBox(height: 16),
               if (_breakdown.isEmpty)
                 Container(
                   padding: const EdgeInsets.all(24),
@@ -2731,6 +2754,77 @@ class _FinanceScreenState extends State<FinanceScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _changeBreakdownGroup(String groupBy) async {
+    if (_breakdownGroupBy == groupBy && _breakdown.isNotEmpty) return;
+    setState(() {
+      _breakdownGroupBy = groupBy;
+      _breakdownLoading = true;
+    });
+    try {
+      final list = await context.read<AppRepositories>().finance.revenueBreakdown(
+            dateFrom: _dateFrom,
+            dateTo: _dateTo,
+            groupBy: groupBy,
+          );
+      if (mounted) {
+        setState(() {
+          _breakdown = list;
+          _breakdownLoading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _breakdownLoading = false);
+      }
+    }
+  }
+
+  Widget _buildBreakdownTabChip(
+      String value, String label, IconData icon, bool isDark) {
+    final active = _breakdownGroupBy == value;
+    return InkWell(
+      onTap: _breakdownLoading ? null : () => _changeBreakdownGroup(value),
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: active
+              ? (isDark ? AppColors.neonLime : const Color(0xFF10B981))
+              : (isDark ? const Color(0xFF1E232B) : const Color(0xFFF1F5F9)),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: active
+                ? (isDark ? AppColors.neonLime : const Color(0xFF10B981))
+                : context.borderColor,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 15,
+              color: active
+                  ? (isDark ? AppColors.ink : Colors.white)
+                  : context.mutedColor,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                color: active
+                    ? (isDark ? AppColors.ink : Colors.white)
+                    : context.inkColor,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

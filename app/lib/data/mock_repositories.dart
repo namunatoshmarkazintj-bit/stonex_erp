@@ -1297,11 +1297,22 @@ class MockFinanceRepository implements FinanceRepository {
   }
 
   @override
-  Future<List<RevenueBreakdownItem>> revenueBreakdown(
-      {DateTime? dateFrom, DateTime? dateTo}) async {
+  Future<List<RevenueBreakdownItem>> revenueBreakdown({
+    DateTime? dateFrom,
+    DateTime? dateTo,
+    String groupBy = 'sources',
+  }) async {
+    if (groupBy == 'payment') {
+      return const [
+        RevenueBreakdownItem(category: 'Naqd pul', amount: 22500000, percentage: 58.4, count: 42, colorHex: '#10B981'),
+        RevenueBreakdownItem(category: 'Plastik karta', amount: 9800000, percentage: 25.5, count: 21, colorHex: '#0284C7'),
+        RevenueBreakdownItem(category: 'Bank o‘tkazmasi', amount: 4200000, percentage: 10.9, count: 6, colorHex: '#8B5CF6'),
+        RevenueBreakdownItem(category: 'Qarz (Nasiya)', amount: 2000000, percentage: 5.2, count: 4, colorHex: '#F59E0B'),
+      ];
+    }
     return const [
       RevenueBreakdownItem(
-        category: 'Granit plitalar (Angola, Miramir, Tan Brown)',
+        category: 'Marmar va travertin',
         amount: 19500000,
         percentage: 50.6,
         count: 24,

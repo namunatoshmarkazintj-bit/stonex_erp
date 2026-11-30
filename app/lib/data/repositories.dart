@@ -87,7 +87,11 @@ abstract class FinanceRepository {
     String? curLabel,
     String? prevLabel,
   });
-  Future<List<RevenueBreakdownItem>> revenueBreakdown({DateTime? dateFrom, DateTime? dateTo});
+  Future<List<RevenueBreakdownItem>> revenueBreakdown({
+    DateTime? dateFrom,
+    DateTime? dateTo,
+    String groupBy = 'sources',
+  });
   Future<String> exportCsv({DateTime? dateFrom, DateTime? dateTo});
 }
 

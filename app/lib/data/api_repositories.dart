@@ -461,10 +461,15 @@ class ApiFinanceRepository implements FinanceRepository {
   }
 
   @override
-  Future<List<RevenueBreakdownItem>> revenueBreakdown({DateTime? dateFrom, DateTime? dateTo}) async {
+  Future<List<RevenueBreakdownItem>> revenueBreakdown({
+    DateTime? dateFrom,
+    DateTime? dateTo,
+    String groupBy = 'sources',
+  }) async {
     final query = <String, String>{
       if (dateFrom != null) 'date_from': dateFrom.toIso8601String().substring(0, 10),
       if (dateTo != null) 'date_to': dateTo.toIso8601String().substring(0, 10),
+      'group_by': groupBy,
     };
     final res = await _api.get('/finance/revenue-breakdown', query: query) as List;
     return res.map((e) => RevenueBreakdownItem.fromJson(e as Map<String, dynamic>)).toList();
