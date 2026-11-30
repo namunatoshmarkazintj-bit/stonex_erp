@@ -457,23 +457,22 @@ def revenue_breakdown(
         raw_cat = (prod.category or "").strip()
         cat = raw_cat.lower()
         is_service = (
-            "kesish" in p_name
-            or "silliqlash" in p_name
-            or "faska" in p_name
-            or "chizish" in p_name
-            or "xizmat" in p_name
-            or "xizmat" in cat
+            "xizmat" in cat
+            or p_name.startswith("razmer kesish")
+            or p_name.startswith("faska ochish")
+            or p_name.startswith("silliqlash")
+            or p_name.startswith("chizish")
         )
         if group_by == "services":
             if not is_service:
                 continue
-            if "kesish" in p_name:
+            if p_name.startswith("razmer kesish"):
                 key = "Razmer kesish"
-            elif "faska" in p_name:
+            elif p_name.startswith("faska ochish"):
                 key = "Faska ochish"
-            elif "silliqlash" in p_name:
+            elif p_name.startswith("silliqlash"):
                 key = "Silliqlash"
-            elif "chizish" in p_name:
+            elif p_name.startswith("chizish"):
                 key = "Chizish"
             else:
                 key = raw_name
