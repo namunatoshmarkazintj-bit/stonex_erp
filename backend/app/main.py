@@ -15,6 +15,7 @@ from .routers import (
     customers,
     deliveries,
     finance,
+    maintenance,
     notifications,
     production,
     products,
@@ -93,7 +94,7 @@ async def security_headers_middleware(request, call_next):
 
 app.mount("/uploads", StaticFiles(directory=str(uploads_dir)), name="uploads")
 
-for r in (auth, users, products, stock, customers, sales, production, finance, notifications, attendance, deliveries, settings_router, backup):
+for r in (auth, users, products, stock, customers, sales, production, finance, notifications, attendance, deliveries, settings_router, backup, maintenance):
     app.include_router(r.router)
 
 

@@ -392,6 +392,7 @@ def process_return(db: Session, user: m.User, sale_id: int, return_items: list, 
 
     sale_item_map = {item.product_id: item for item in sale.items}
     total_refund = Decimal(0)
+    total_cost_refund = Decimal(0)
 
     for ret in return_items:
         p_id = getattr(ret, "product_id", None) or (ret.get("product_id") if isinstance(ret, dict) else None)
@@ -435,6 +436,8 @@ def process_return(db: Session, user: m.User, sale_id: int, return_items: list, 
 
         s_item.quantity -= qty
         s_item.line_total = s_item.quantity * s_item.unit_price
+        # Qaytgan tovar tannarxi ham savdo tannarxidan chiqariladi, aks holda foyda kam ko'rinadi
+        total_cost_refund += q2(qty * (s_item.unit_cost or Decimal(0)))
 
     if total_refund <= Decimal(0):
         raise HTTPException(400, "Qaytarish uchun kamida bitta mahsulot miqdori tanlanishi kerak")
@@ -445,6 +448,7 @@ def process_return(db: Session, user: m.User, sale_id: int, return_items: list, 
     cash_refund = total_refund - debt_reduced
 
     sale.total = max(Decimal(0), sale.total - total_refund)
+    sale.total_cost = max(Decimal(0), (sale.total_cost or Decimal(0)) - total_cost_refund)
     sale.paid = max(Decimal(0), sale.paid - cash_refund)
 
     all_returned = all(item.quantity <= Decimal(0) for item in sale.items)
