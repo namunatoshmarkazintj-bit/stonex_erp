@@ -18,7 +18,6 @@ import '../state/auth_controller.dart';
 import '../state/theme_controller.dart';
 import '../state/cart_controller.dart';
 import '../data/work_state_store.dart';
-import 'ai_assistant_screen.dart';
 import 'backup_restore_dialog.dart';
 import 'common.dart';
 import 'currency_badge.dart';
@@ -125,10 +124,6 @@ List<_Dest> _destinationsFor(Role role,
           note: 'IP-kamera / DVR oqimlari keyingi bosqichda ulanadi.'),
       isGeneral: true,
       actionLabel: '');
-  // AI yordamchi: faqat rahbariyat (server ham shu rollarni tekshiradi)
-  const ai = _Dest('AI yordamchi', Icons.auto_awesome_rounded, AiAssistantScreen.new,
-      actionLabel: '');
-  final canUseAi = role == Role.admin || role == Role.boshliq || role == Role.master;
 
   if (role == Role.master) {
     const masterPanel = _Dest(
@@ -137,7 +132,7 @@ List<_Dest> _destinationsFor(Role role,
       MasterPermissionsScreen.new,
       actionLabel: 'Ruxsatlar',
     );
-    return [masterPanel, ai];
+    return [masterPanel];
   }
 
   bool can(String key) => RolePermissionsStore.instance.can(role, key);
@@ -156,7 +151,6 @@ List<_Dest> _destinationsFor(Role role,
   if (can('stock')) list.add(stock);
   if (can('production')) list.add(prod);
   if (can('users')) list.add(staff);
-  if (canUseAi) list.add(ai);
 
   if (list.isEmpty) {
     list.add(role == Role.ishchi ? prod : pos);
