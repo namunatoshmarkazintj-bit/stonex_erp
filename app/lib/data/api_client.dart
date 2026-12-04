@@ -18,7 +18,8 @@ class ApiClient {
   final http.Client _client;
 
   Future<dynamic> get(String path, {Map<String, String>? query}) => _send('GET', path, query: query);
-  Future<dynamic> post(String path, {Object? body}) => _send('POST', path, body: body);
+  Future<dynamic> post(String path, {Object? body, Duration? timeout}) =>
+      _send('POST', path, body: body, timeout: timeout);
   Future<dynamic> put(String path, {Object? body}) => _send('PUT', path, body: body);
   Future<dynamic> patch(String path, {Object? body}) => _send('PATCH', path, body: body);
   Future<dynamic> delete(String path) => _send('DELETE', path);
@@ -95,7 +96,8 @@ class ApiClient {
     return '$base$path';
   }
 
-  Future<dynamic> _send(String method, String path, {Map<String, String>? query, Object? body}) async {
+  Future<dynamic> _send(String method, String path,
+      {Map<String, String>? query, Object? body, Duration? timeout}) async {
     baseUrl = AppConfig.apiBaseUrl;
     final uri = Uri.parse('$baseUrl$path').replace(queryParameters: query);
     final req = http.Request(method, uri)
@@ -106,7 +108,7 @@ class ApiClient {
 
     http.Response res;
     try {
-      res = await http.Response.fromStream(await _client.send(req).timeout(const Duration(seconds: 35)));
+      res = await http.Response.fromStream(await _client.send(req).timeout(timeout ?? const Duration(seconds: 35)));
     } on Exception {
       throw ApiException('Serverga ulanib bo‘lmadi. Internet va server manzilini tekshiring.');
     }

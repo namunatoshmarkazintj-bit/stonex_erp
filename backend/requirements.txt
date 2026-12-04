@@ -6,4 +6,5 @@ cryptography>=42
 pydantic>=2.6
 psycopg2-binary>=2.9.9
 python-multipart>=0.0.9
+anthropic>=2.17
 httpx>=0.27   # faqat testlar uchun (TestClient)
