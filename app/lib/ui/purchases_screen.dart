@@ -319,7 +319,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    '${selected.name} (Hozir: ${selected.stock.toStringAsFixed(1)} ${selected.unit})',
+                                    '${selected.name}${selected.sortLabel.isNotEmpty ? ' · ${selected.sortLabel}' : ''} (Hozir: ${selected.stock.toStringAsFixed(1)} ${selected.unit})',
                                     style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: context.inkColor),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -1476,7 +1476,8 @@ class _PurchaseProductPickerDialogState extends State<_PurchaseProductPickerDial
         final skuMatch = p.sku.toLowerCase().contains(query);
         final qrMatch = p.qrCode.toLowerCase().contains(query);
         final catMatch = (p.category ?? '').toLowerCase().contains(query);
-        return nameMatch || skuMatch || qrMatch || catMatch;
+        final sortMatch = p.sortLabel.toLowerCase().contains(query);
+        return nameMatch || skuMatch || qrMatch || catMatch || sortMatch;
       }
       return true;
     }).toList();
@@ -1689,14 +1690,48 @@ class _PurchaseProductPickerDialogState extends State<_PurchaseProductPickerDial
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        p.name,
-                                        style: TextStyle(
-                                          fontSize: 13.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: isSel ? AppColors.green : context.inkColor,
-                                        ),
+                                      Row(
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              p.name,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w800,
+                                                color: isSel ? AppColors.green : context.inkColor,
+                                              ),
+                                            ),
+                                          ),
+                                          // Bir xil nomli mahsulotlarni (1-sort, 2-sort) ajratish uchun
+                                          if (p.sortLabel.isNotEmpty) ...[
+                                            const SizedBox(width: 6),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                              decoration: BoxDecoration(
+                                                color: context.isDark
+                                                    ? const Color(0xFF332512)
+                                                    : const Color(0xFFFEF3C7),
+                                                borderRadius: BorderRadius.circular(6),
+                                              ),
+                                              child: Text(
+                                                p.sortLabel,
+                                                style: const TextStyle(
+                                                  fontSize: 10.5,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: Color(0xFFD97706),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ],
                                       ),
+                                      if (p.sku.isNotEmpty)
+                                        Text(
+                                          'Kod: ${p.sku}',
+                                          style: TextStyle(fontSize: 11, color: context.mutedColor),
+                                        ),
                                       const SizedBox(height: 2),
                                       Row(
                                         children: [

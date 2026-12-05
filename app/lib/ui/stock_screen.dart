@@ -1578,11 +1578,23 @@ class _StockPurchaseDialogState extends State<StockPurchaseDialog> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  DropdownButtonFormField<Product>(
-                    value: _selected,
-                    decoration: const InputDecoration(labelText: 'Mahsulot'),
-                    items: products.where((p) => !p.isService).map((p) => DropdownMenuItem(value: p, child: Text(p.name))).toList(),
-                    onChanged: (v) {
+                  // Qidiriladigan ro'yxat: nom, sort va kod bo'yicha (bir xil nomli 1-sort / 2-sortni ajratish uchun)
+                  DropdownMenu<Product>(
+                    initialSelection: _selected,
+                    label: const Text('Mahsulot (nomi, kodi yoki sorti bo‘yicha qidiring)'),
+                    expandedInsets: EdgeInsets.zero,
+                    menuHeight: 320,
+                    enableFilter: true,
+                    requestFocusOnTap: true,
+                    dropdownMenuEntries: products.where((p) => !p.isService).map((p) {
+                      final parts = <String>[
+                        p.name,
+                        if (p.sortLabel.isNotEmpty) p.sortLabel,
+                        if (p.sku.isNotEmpty) 'Kod: ${p.sku}',
+                      ];
+                      return DropdownMenuEntry<Product>(value: p, label: parts.join(' · '));
+                    }).toList(),
+                    onSelected: (v) {
                       if (v != null) {
                         setState(() {
                           _selected = v;
