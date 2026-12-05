@@ -779,6 +779,11 @@ class ApiStockRepository implements StockRepository {
   }
 
   @override
+  Future<void> payPurchaseDebt(int id) async {
+    await _api.post('/stock/movements/$id/pay', body: {});
+  }
+
+  @override
   Future<void> cleanPurchases() async {
     await _api.post('/stock/clean-purchases', body: {});
   }

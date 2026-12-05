@@ -21,6 +21,19 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
   late Future<List<Product>> _productsFuture;
   final _searchCtrl = TextEditingController();
   String _dateFilter = 'Barchasi';
+  DateTimeRange? _customRange; // kalendardan tanlangan ixtiyoriy sana oralig'i
+
+  static const _paidMark = '[To‘landi:';
+  static const _paidFilter = 'To‘langanlar';
+
+  /// Qarzga (nasiyaga) olingan xarid — to'langan bo'lsa ham
+  static bool _isDebtPurchase(String? note) =>
+      note != null && (note.contains('Qarz') || note.contains('Nasiya'));
+
+  static bool _isPaidDebt(String? note) => _isDebtPurchase(note) && note!.contains(_paidMark);
+
+  /// Hali to'lanmagan qarz
+  static bool _isOpenDebt(String? note) => _isDebtPurchase(note) && !note!.contains(_paidMark);
 
   StockRepository get _stockRepo => context.read<AppRepositories>().stock;
   ProductRepository get _productRepo => context.read<AppRepositories>().products;
@@ -45,6 +58,14 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
   }
 
   bool _matchesDate(DateTime dt) {
+    final range = _customRange;
+    if (range != null) {
+      final local = dt.toLocal();
+      final day = DateTime(local.year, local.month, local.day);
+      final start = DateTime(range.start.year, range.start.month, range.start.day);
+      final end = DateTime(range.end.year, range.end.month, range.end.day);
+      if (day.isBefore(start) || day.isAfter(end)) return false;
+    }
     final now = DateTime.now();
     switch (_dateFilter) {
       case 'Bugun':
@@ -56,6 +77,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
       case 'Shu oy':
         return dt.year == now.year && dt.month == now.month;
       case 'Nasiyalar':
+      case _paidFilter:
         return true;
       default:
         return true;
@@ -943,6 +965,56 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
     }
   }
 
+  Future<void> _pickDateRange() async {
+    final now = DateTime.now();
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(now.year + 1, 12, 31),
+      initialDateRange: _customRange ?? DateTimeRange(start: DateTime(now.year, now.month, 1), end: now),
+      helpText: 'Sana oralig‘ini tanlang',
+      saveText: 'Tanlash',
+      cancelText: 'Bekor',
+    );
+    if (picked == null) return;
+    setState(() {
+      _customRange = picked;
+      // Davr kalendardan olinadi; holat filtrlari (Nasiyalar / To'langanlar) saqlanadi
+      if (_dateFilter == 'Bugun' || _dateFilter == 'Shu hafta' || _dateFilter == 'Shu oy') {
+        _dateFilter = 'Barchasi';
+      }
+    });
+  }
+
+  Future<void> _confirmPayDebt(StockMovementRecord m, String productName, double amount) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Qarzni to‘lash'),
+        content: Text(
+          '$productName xaridi uchun ${amount > 0 ? '${money(amount)} ' : ''}qarz to‘langan deb belgilansinmi?',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Bekor')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF10B981)),
+            child: const Text('To‘landi'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await _stockRepo.payPurchaseDebt(m.id);
+      if (!mounted) return;
+      showMessage(context, 'Qarz to‘langan deb belgilandi');
+      _loadData();
+    } catch (e) {
+      if (mounted) showMessage(context, 'To‘lashda xatolik: $e', error: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -980,10 +1052,8 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
 
           final filtered = purchases.where((p) {
             if (!_matchesDate(p.createdAt)) return false;
-            if (_dateFilter == 'Nasiyalar') {
-              final isDebt = p.note != null && (p.note!.contains('Qarz') || p.note!.contains('Nasiya'));
-              if (!isDebt) return false;
-            }
+            if (_dateFilter == 'Nasiyalar' && !_isOpenDebt(p.note)) return false;
+            if (_dateFilter == _paidFilter && !_isPaidDebt(p.note)) return false;
             if (query.isNotEmpty) {
               final prod = prodMap[p.productId];
               final pName = p.productName ?? prod?.name ?? '';
@@ -1007,8 +1077,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
             final cost = p.unitCost ?? prod?.costPrice ?? 0;
             final lineTotal = p.qtyDelta.abs() * cost;
             totalSpent += lineTotal;
-            final isDebt = p.note != null && (p.note!.contains('Qarz') || p.note!.contains('Nasiya'));
-            if (isDebt) {
+            if (_isOpenDebt(p.note)) {
               totalDebt += lineTotal;
               debtCount++;
             }
@@ -1165,17 +1234,43 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                         scrollDirection: Axis.horizontal,
                         child: Row(
                           children: [
-                            for (final d in ['Barchasi', 'Bugun', 'Shu hafta', 'Shu oy', 'Nasiyalar'])
+                            for (final d in ['Barchasi', 'Bugun', 'Shu hafta', 'Shu oy', 'Nasiyalar', _paidFilter])
                               Padding(
                                 padding: const EdgeInsets.only(right: 6),
                                 child: ChoiceChip(
+                                  avatar: d == _paidFilter
+                                      ? const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF10B981))
+                                      : null,
                                   label: Text(d, style: const TextStyle(fontSize: 12)),
                                   selected: _dateFilter == d,
                                   onSelected: (sel) {
-                                    if (sel) setState(() => _dateFilter = d);
+                                    if (!sel) return;
+                                    setState(() {
+                                      _dateFilter = d;
+                                      // Tayyor davr tanlansa, kalendar oralig'i bekor qilinadi
+                                      if (d == 'Bugun' || d == 'Shu hafta' || d == 'Shu oy' || d == 'Barchasi') {
+                                        _customRange = null;
+                                      }
+                                    });
                                   },
                                 ),
                               ),
+                            // Ixtiyoriy sana oralig'ini kalendardan tanlash
+                            InputChip(
+                              avatar: const Icon(Icons.calendar_month_rounded, size: 16),
+                              label: Text(
+                                _customRange == null
+                                    ? 'Sana tanlash'
+                                    : (formatDate(_customRange!.start) == formatDate(_customRange!.end)
+                                        ? formatDate(_customRange!.start)
+                                        : '${formatDate(_customRange!.start)} – ${formatDate(_customRange!.end)}'),
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              selected: _customRange != null,
+                              onPressed: _pickDateRange,
+                              onDeleted: _customRange == null ? null : () => setState(() => _customRange = null),
+                              deleteIcon: const Icon(Icons.close_rounded, size: 16),
+                            ),
                           ],
                         ),
                       ),
@@ -1270,6 +1365,11 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
     final unit = prod?.unit ?? 'birlik';
     final cost = m.unitCost ?? prod?.costPrice ?? 0;
     final totalCost = m.qtyDelta.abs() * cost;
+    final openDebt = _isOpenDebt(m.note);
+    final paidDebt = _isPaidDebt(m.note);
+    const debtColor = Color(0xFFD97706);
+    const paidColor = Color(0xFF10B981);
+    final noteColor = openDebt ? debtColor : (paidDebt ? paidColor : null);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -1352,36 +1452,51 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: (m.note!.contains('Qarz') || m.note!.contains('Nasiya'))
-                          ? const Color(0xFFD97706).withOpacity(0.15)
-                          : Colors.black.withOpacity(0.12),
+                      color: noteColor != null
+                          ? noteColor.withValues(alpha: 0.15)
+                          : Colors.black.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
-                      border: (m.note!.contains('Qarz') || m.note!.contains('Nasiya'))
-                          ? Border.all(color: const Color(0xFFD97706).withOpacity(0.4))
+                      border: noteColor != null
+                          ? Border.all(color: noteColor.withValues(alpha: 0.4))
                           : null,
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (m.note!.contains('Qarz') || m.note!.contains('Nasiya')) ...[
-                          const Icon(Icons.event_available_rounded, size: 14, color: Color(0xFFD97706)),
+                        if (noteColor != null) ...[
+                          Icon(paidDebt ? Icons.check_circle_rounded : Icons.event_available_rounded,
+                              size: 14, color: noteColor),
                           const SizedBox(width: 5),
                         ],
                         Flexible(
                           child: Text(
                             m.note!,
                             style: TextStyle(
-                              color: (m.note!.contains('Qarz') || m.note!.contains('Nasiya'))
-                                  ? const Color(0xFFD97706)
-                                  : context.subtextColor,
+                              color: noteColor ?? context.subtextColor,
                               fontSize: 12,
-                              fontWeight: (m.note!.contains('Qarz') || m.note!.contains('Nasiya'))
-                                  ? FontWeight.w700
-                                  : FontWeight.normal,
+                              fontWeight: noteColor != null ? FontWeight.w700 : FontWeight.normal,
                             ),
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                ],
+                if (openDebt) ...[
+                  const SizedBox(height: 8),
+                  FilledButton.icon(
+                    onPressed: () => _confirmPayDebt(m, pName, totalCost),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: paidColor,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      minimumSize: const Size(0, 34),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    icon: const Icon(Icons.payments_rounded, size: 16),
+                    label: Text(
+                      totalCost > 0 ? 'To‘lash · ${money(totalCost)}' : 'To‘lash',
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
                     ),
                   ),
                 ],
@@ -1727,13 +1842,17 @@ class _PurchaseProductPickerDialogState extends State<_PurchaseProductPickerDial
                                           ],
                                         ],
                                       ),
-                                      if (p.sku.isNotEmpty)
-                                        Text(
-                                          'Kod: ${p.sku}',
-                                          style: TextStyle(fontSize: 11, color: context.mutedColor),
-                                        ),
-                                      const SizedBox(height: 2),
-                                      Row(
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        'SKU: ${p.sku.isNotEmpty ? p.sku : 'Yo‘q'}',
+                                        style: TextStyle(fontSize: 11, color: context.mutedColor),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      // Ombor qoldig'i va tannarx
+                                      Wrap(
+                                        crossAxisAlignment: WrapCrossAlignment.center,
+                                        spacing: 8,
+                                        runSpacing: 3,
                                         children: [
                                           Container(
                                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
@@ -1752,13 +1871,10 @@ class _PurchaseProductPickerDialogState extends State<_PurchaseProductPickerDial
                                               ),
                                             ),
                                           ),
-                                          if (p.costPrice > 0) ...[
-                                            const SizedBox(width: 8),
-                                            Text(
-                                              'Tannarx: ${money(p.costPrice)}',
-                                              style: TextStyle(fontSize: 11, color: context.mutedColor),
-                                            ),
-                                          ],
+                                          Text(
+                                            'Tannarx: ${money(p.costPrice)}',
+                                            style: TextStyle(fontSize: 11, color: context.mutedColor),
+                                          ),
                                         ],
                                       ),
                                     ],

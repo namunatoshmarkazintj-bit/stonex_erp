@@ -2106,6 +2106,26 @@ class MockStockRepository implements StockRepository {
   }
 
   @override
+  Future<void> payPurchaseDebt(int id) async {
+    final i = _s.movements.indexWhere((m) => m.id == id);
+    if (i < 0) return;
+    final m = _s.movements[i];
+    final now = DateTime.now();
+    final d = '${now.day.toString().padLeft(2, '0')}.${now.month.toString().padLeft(2, '0')}.${now.year}';
+    _s.movements[i] = StockMovementRecord(
+      id: m.id,
+      productId: m.productId,
+      productName: m.productName,
+      qtyDelta: m.qtyDelta,
+      kind: m.kind,
+      note: '${m.note ?? ''} [To‘landi: $d]',
+      createdByName: m.createdByName,
+      unitCost: m.unitCost,
+      createdAt: m.createdAt,
+    );
+  }
+
+  @override
   Future<void> cleanPurchases() async {
     _s.movements.removeWhere((m) => m.kind == 'purchase');
   }

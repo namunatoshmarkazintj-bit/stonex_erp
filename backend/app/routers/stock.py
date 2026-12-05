@@ -1,3 +1,4 @@
+from datetime import datetime
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -150,6 +151,46 @@ def clean_all_purchases(
     except Exception as e:
         db.rollback()
         raise HTTPException(500, f"Xaridlarni tozalashda xatolik: {e}")
+
+
+PAID_MARK = "[To‘landi:"
+
+
+def _is_debt_note(note: str | None) -> bool:
+    return bool(note) and ("Qarz" in note or "Nasiya" in note)
+
+
+@router.post("/movements/{movement_id}/pay", response_model=MovementOut)
+def pay_purchase_debt(
+    movement_id: int,
+    db: Session = Depends(get_db),
+    admin: m.User = Depends(_stock_access),
+):
+    """Qarzga (nasiyaga) olingan xaridni to'langan deb belgilash. Qoldiq va tannarx o'zgarmaydi."""
+    mv = db.get(m.StockMovement, movement_id, with_for_update=True)
+    if mv is None or mv.kind != m.MV_PURCHASE:
+        raise HTTPException(404, "Xarid topilmadi")
+    if not _is_debt_note(mv.note):
+        raise HTTPException(400, "Bu xarid qarzga olinmagan")
+    if PAID_MARK in mv.note:
+        raise HTTPException(400, "Bu qarz allaqachon to'langan")
+    who = admin.full_name or admin.username
+    mark = f" {PAID_MARK} {datetime.now().strftime('%d.%m.%Y')} — {who}]"
+    limit = 255
+    base = mv.note
+    if len(base) + len(mark) > limit:
+        base = base[: max(0, limit - len(mark) - 1)].rstrip() + "…"
+    mv.note = (base + mark)[:limit]
+    product_name = mv.product.name if mv.product else f"#{mv.product_id}"
+    db.add(m.Notification(
+        title="Xarid qarzi to‘landi",
+        message=f"{product_name}: qarz to‘landi ({who})",
+        kind="system",
+        is_read=False,
+    ))
+    db.commit()
+    db.refresh(mv)
+    return _mv_to_out(mv)
 
 
 @router.delete("/movements/{movement_id}", status_code=204)

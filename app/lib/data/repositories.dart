@@ -177,6 +177,8 @@ abstract class StockRepository {
     required String note,
   });
   Future<void> deleteMovement(int id);
+  /// Qarzga olingan xaridni to‘langan deb belgilash
+  Future<void> payPurchaseDebt(int id);
   Future<void> cleanPurchases();
 }
 
