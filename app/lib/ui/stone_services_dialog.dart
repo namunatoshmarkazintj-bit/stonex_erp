@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/repositories.dart';
+import '../data/repository_factory.dart' show appApiClient;
 import '../domain/models.dart';
 import '../state/cart_controller.dart';
 import 'common.dart';
@@ -104,28 +105,33 @@ class StoneServicesStore {
 
   static Map<String, double> getAllPrices() => Map.unmodifiable(_prices);
 
-  /// Repozitoriyadan eng so'nggi xizmat narxlarini yuklash
-  static Future<void> syncFromRepo(ProductRepository repo) async {
+  static void _applyServerPrices(dynamic res) {
+    final prices = res is Map ? res['prices'] : null;
+    if (prices is! Map) return;
+    for (final e in prices.entries) {
+      final key = e.key.toString();
+      final v = e.value is num ? (e.value as num).toDouble() : double.tryParse(e.value.toString());
+      if (v != null && v >= 0 && _prices.containsKey(key)) _prices[key] = v;
+    }
+  }
+
+  /// Serverda saqlangan xizmat narxlarini yuklash.
+  /// Avval narxlar mahsulotlar (ID 19–24) narxidan olinardi — bu ID'lar haqiqiy plitkalarga tegishli edi.
+  static Future<void> syncFromRepo(ProductRepository repo) => loadFromServer();
+
+  static Future<void> loadFromServer() async {
     try {
-      final list = await repo.list();
-      for (final p in list) {
-        final name = p.name.trim().toLowerCase();
-        if (p.id == 19 || (name.contains('kesish') && (name.contains('metr') || !name.contains('kvadrat')))) {
-          _prices['cut_meter'] = p.price;
-          _prices['cut'] = p.price;
-        } else if (p.id == 24 || (name.contains('kesish') && (name.contains('kvadrat') || name.contains('m2')))) {
-          _prices['cut_m2'] = p.price;
-        } else if (p.id == 20 || name.contains('faska')) {
-          _prices['chamfer'] = p.price;
-        } else if (p.id == 21 || (name.contains('silliq') && name.contains('granit'))) {
-          _prices['polish_granite'] = p.price;
-        } else if (p.id == 23 || (name.contains('silliq') && name.contains('keramo'))) {
-          _prices['polish_ceramics'] = p.price;
-        } else if (p.id == 22 || name.contains('chizish')) {
-          _prices['groove'] = p.price;
-        }
-      }
-    } catch (_) {}
+      _applyServerPrices(await appApiClient.get('/settings/service-prices'));
+    } catch (_) {
+      // Oflayn: oxirgi yuklangan (yoki standart) narxlar ishlatiladi
+    }
+  }
+
+  /// Narxlarni doimiy saqlash (faqat admin). Xato bo'lsa istisno tashlanadi.
+  static Future<void> saveToServer(Map<String, double> values) async {
+    final res = await appApiClient.post('/settings/service-prices', body: {'prices': values});
+    values.forEach(setPrice);
+    _applyServerPrices(res);
   }
 }
 
@@ -728,45 +734,56 @@ class _StoneServicesDialogState extends State<StoneServicesDialog> {
     final repos = context.read<AppRepositories>();
     final cart = context.read<CartController>();
 
-    int targetProductId = def.defaultProductId;
     String serviceDisplayName = def.name;
     final stoneName = _selectedProduct?.name;
 
     if (def.key == 'cut') {
-      targetProductId = 24;
       serviceDisplayName = stoneName != null && stoneName.isNotEmpty
           ? 'Kesish xizmati ($stoneName)'
           : 'Razmer kesish (Kvadratda)';
     } else if (def.key == 'polish') {
       if (_polishStoneType == 'granite') {
-        targetProductId = 21;
         serviceDisplayName = 'Silliqlash (Granit)';
       } else {
-        targetProductId = 23;
         serviceDisplayName = 'Silliqlash (Keramogranit)';
       }
     } else {
       serviceDisplayName = def.name;
     }
 
-    Product? targetProduct;
+    // Xizmatlar serverdagi maxsus "Xizmat" mahsulotlari (SKU: SRV-...) sifatida sotiladi va
+    // ombor qoldig'idan ayirilmaydi. Avval 19–24 ID'li haqiqiy plitkalar ishlatilib, ularning qoldig'i kamayardi.
+    final polishSku = _polishStoneType == 'granite' ? 'SRV-POLISH-G' : 'SRV-POLISH-C';
+    final targetSku = switch (def.key) {
+      'cut' => 'SRV-CUT-M2',
+      'polish' => polishSku,
+      'chamfer' => 'SRV-CHAMFER',
+      _ => 'SRV-GROOVE',
+    };
+    final neededSkus = <String>{
+      targetSku,
+      if (def.key == 'cut' && _addPolishAfterCut) polishSku,
+      if (def.key == 'cut' && _addChamferAfterCut) 'SRV-CHAMFER',
+      if (def.key == 'cut' && _addGrooveAfterCut) 'SRV-GROOVE',
+    };
+    final serviceProducts = <String, Product>{};
     try {
-      final prods = await repos.products.list();
-      targetProduct = prods.where((p) =>
-          p.id == targetProductId ||
-          p.name.trim().toLowerCase() == serviceDisplayName.toLowerCase()).firstOrNull;
+      for (final p in await repos.products.list()) {
+        if (neededSkus.contains(p.sku) && p.isService) serviceProducts[p.sku] = p;
+      }
     } catch (_) {}
-
-    targetProduct ??= Product(
-      id: targetProductId,
-      name: serviceDisplayName,
-      category: 'Xizmat',
-      unit: def.unit,
-      price: price,
-      costPrice: 0,
-      stock: 999999,
-      minStock: 0,
-    );
+    final missing = neededSkus.where((sku) => !serviceProducts.containsKey(sku)).toList();
+    if (missing.isNotEmpty) {
+      if (mounted) {
+        showMessage(
+          context,
+          'Xizmat mahsuloti topilmadi (${missing.join(', ')}). Internetni tekshirib, qayta urinib ko‘ring.',
+          error: true,
+        );
+      }
+      return;
+    }
+    final targetProduct = serviceProducts[targetSku]!;
 
     // O'lcham va spetsifikatsiya matni
     String specText;
@@ -820,25 +837,10 @@ class _StoneServicesDialogState extends State<StoneServicesDialog> {
     // 2. Agar Kesish tanlangan bo'lsa va SILLIQLASH ham belgilangan bo'lsa:
     if (def.key == 'cut' && _addPolishAfterCut) {
       final pMeters = _addPolishMeters;
-      final polishName = _polishStoneType == 'granite' ? 'Silliqlash (Granit)' : 'Silliqlash (Keramogranit)';
       final polishPrice = _polishStoneType == 'granite'
           ? StoneServicesStore.getPrice('polish_granite')
           : StoneServicesStore.getPrice('polish_ceramics');
-      Product? polishProd;
-      try {
-        final prods = await repos.products.list();
-        polishProd = prods.where((p) => p.name.trim().toLowerCase() == polishName.toLowerCase()).firstOrNull;
-      } catch (_) {}
-      polishProd ??= Product(
-        id: _polishStoneType == 'granite' ? 21 : 23,
-        name: polishName,
-        category: 'Xizmat',
-        unit: 'metr',
-        price: polishPrice,
-        costPrice: 0,
-        stock: 999999,
-        minStock: 0,
-      );
+      final polishProd = serviceProducts[polishSku]!;
       cart.add(
         polishProd,
         quantity: pMeters,
@@ -859,21 +861,7 @@ class _StoneServicesDialogState extends State<StoneServicesDialog> {
     if (def.key == 'cut' && _addChamferAfterCut) {
       final cMeters = _addChamferMeters;
       final chamferPrice = StoneServicesStore.getPrice('chamfer');
-      Product? chamferProd;
-      try {
-        final prods = await repos.products.list();
-        chamferProd = prods.where((p) => p.name.trim().toLowerCase() == 'faska ochish').firstOrNull;
-      } catch (_) {}
-      chamferProd ??= Product(
-        id: 20,
-        name: 'Faska ochish',
-        category: 'Xizmat',
-        unit: 'metr',
-        price: chamferPrice,
-        costPrice: 0,
-        stock: 999999,
-        minStock: 0,
-      );
+      final chamferProd = serviceProducts['SRV-CHAMFER']!;
       cart.add(
         chamferProd,
         quantity: cMeters,
@@ -894,21 +882,7 @@ class _StoneServicesDialogState extends State<StoneServicesDialog> {
     if (def.key == 'cut' && _addGrooveAfterCut) {
       final gMeters = _addGrooveMeters;
       final groovePrice = StoneServicesStore.getPrice('groove');
-      Product? grooveProd;
-      try {
-        final prods = await repos.products.list();
-        grooveProd = prods.where((p) => p.name.trim().toLowerCase() == 'chizish').firstOrNull;
-      } catch (_) {}
-      grooveProd ??= Product(
-        id: 22,
-        name: 'Chizish',
-        category: 'Xizmat',
-        unit: 'metr',
-        price: groovePrice,
-        costPrice: 0,
-        stock: 999999,
-        minStock: 0,
-      );
+      final grooveProd = serviceProducts['SRV-GROOVE']!;
       cart.add(
         grooveProd,
         quantity: gMeters,
@@ -2627,6 +2601,20 @@ class _ServicesPriceConfigDialogState extends State<ServicesPriceConfigDialog> {
     _polishGraniteCtrl = TextEditingController(text: StoneServicesStore.getPrice('polish_granite').round().toString());
     _polishCeramicsCtrl = TextEditingController(text: StoneServicesStore.getPrice('polish_ceramics').round().toString());
     _grooveCtrl = TextEditingController(text: StoneServicesStore.getPrice('groove').round().toString());
+    _refreshFromServer();
+  }
+
+  Future<void> _refreshFromServer() async {
+    await StoneServicesStore.loadFromServer();
+    if (!mounted) return;
+    setState(() {
+      _cutMeterCtrl.text = StoneServicesStore.getPrice('cut_meter').round().toString();
+      _cutM2Ctrl.text = (StoneServicesStore.getAllPrices()['cut_m2'] ?? 25000).round().toString();
+      _chamferCtrl.text = StoneServicesStore.getPrice('chamfer').round().toString();
+      _polishGraniteCtrl.text = StoneServicesStore.getPrice('polish_granite').round().toString();
+      _polishCeramicsCtrl.text = StoneServicesStore.getPrice('polish_ceramics').round().toString();
+      _grooveCtrl.text = StoneServicesStore.getPrice('groove').round().toString();
+    });
   }
 
   @override
@@ -2647,9 +2635,6 @@ class _ServicesPriceConfigDialogState extends State<ServicesPriceConfigDialog> {
     });
 
     try {
-      final repos = context.read<AppRepositories>();
-      final prods = await repos.products.list();
-
       final cutMeterVal = parseInput(_cutMeterCtrl.text);
       final cutM2Val = parseInput(_cutM2Ctrl.text);
       final chamferVal = parseInput(_chamferCtrl.text);
@@ -2657,41 +2642,18 @@ class _ServicesPriceConfigDialogState extends State<ServicesPriceConfigDialog> {
       final polishCeramicsVal = parseInput(_polishCeramicsCtrl.text);
       final grooveVal = parseInput(_grooveCtrl.text);
 
-      if (cutMeterVal != null && cutMeterVal >= 0) {
-        StoneServicesStore.setPrice('cut_meter', cutMeterVal);
-        StoneServicesStore.setPrice('cut', cutMeterVal);
-      }
-      if (cutM2Val != null && cutM2Val >= 0) StoneServicesStore.setPrice('cut_m2', cutM2Val);
-      if (chamferVal != null && chamferVal >= 0) StoneServicesStore.setPrice('chamfer', chamferVal);
-      if (polishGraniteVal != null && polishGraniteVal >= 0) StoneServicesStore.setPrice('polish_granite', polishGraniteVal);
-      if (polishCeramicsVal != null && polishCeramicsVal >= 0) StoneServicesStore.setPrice('polish_ceramics', polishCeramicsVal);
-      if (grooveVal != null && grooveVal >= 0) StoneServicesStore.setPrice('groove', grooveVal);
+      final values = <String, double>{
+        if (cutMeterVal != null && cutMeterVal >= 0) 'cut_meter': cutMeterVal,
+        if (cutMeterVal != null && cutMeterVal >= 0) 'cut': cutMeterVal,
+        if (cutM2Val != null && cutM2Val >= 0) 'cut_m2': cutM2Val,
+        if (chamferVal != null && chamferVal >= 0) 'chamfer': chamferVal,
+        if (polishGraniteVal != null && polishGraniteVal >= 0) 'polish_granite': polishGraniteVal,
+        if (polishCeramicsVal != null && polishCeramicsVal >= 0) 'polish_ceramics': polishCeramicsVal,
+        if (grooveVal != null && grooveVal >= 0) 'groove': grooveVal,
+      };
 
-      // Bazadagi mahsulotlarni yangilash
-      for (final p in prods) {
-        final name = p.name.trim().toLowerCase();
-        double? newPrice;
-
-        if (p.id == 19 || (name.contains('kesish') && !name.contains('kvadrat'))) {
-          newPrice = cutMeterVal;
-        } else if (p.id == 24 || (name.contains('kesish') && name.contains('kvadrat'))) {
-          newPrice = cutM2Val;
-        } else if (p.id == 20 || name == 'faska ochish') {
-          newPrice = chamferVal;
-        } else if (p.id == 21 || (name.contains('silliq') && name.contains('granit'))) {
-          newPrice = polishGraniteVal;
-        } else if (p.id == 23 || (name.contains('silliq') && name.contains('keramo'))) {
-          newPrice = polishCeramicsVal;
-        } else if (p.id == 22 || name == 'chizish') {
-          newPrice = grooveVal;
-        }
-
-        if (newPrice != null && newPrice >= 0 && newPrice != p.price) {
-          try {
-            await repos.products.update(p.copyWith(price: newPrice));
-          } catch (_) {}
-        }
-      }
+      // Narxlar serverda doimiy saqlanadi; mahsulotlar (plitkalar) narxiga tegilmaydi
+      await StoneServicesStore.saveToServer(values);
 
       if (mounted) {
         Navigator.pop(context, true);

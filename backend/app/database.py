@@ -35,6 +35,37 @@ def get_db():
         db.close()
 
 
+# Xizmatlar POS'da shu mahsulotlar sifatida sotiladi (omborda hisobga olinmaydi)
+SERVICE_PRODUCTS = (
+    ("SRV-CUT-M2", "Razmer kesish (m²)", "m2", 25000),
+    ("SRV-CUT-M", "Kesish (metr)", "metr", 15000),
+    ("SRV-CHAMFER", "Faska ochish", "metr", 20000),
+    ("SRV-POLISH-G", "Silliqlash (Granit)", "metr", 30000),
+    ("SRV-POLISH-C", "Silliqlash (Keramogranit)", "metr", 20000),
+    ("SRV-GROOVE", "Chizish", "metr", 10000),
+)
+
+
+def ensure_service_products():
+    """Yetishmayotgan xizmat mahsulotlarini yaratadi (SKU bo'yicha). Mavjudlariga tegmaydi."""
+    try:
+        from decimal import Decimal
+        from sqlalchemy import select
+        from . import models as m
+        with SessionLocal() as s_db:
+            existing = set(s_db.scalars(
+                select(m.Product.sku).where(m.Product.sku.in_([sku for sku, *_ in SERVICE_PRODUCTS]))).all())
+            for sku, name, unit, price in SERVICE_PRODUCTS:
+                if sku in existing:
+                    continue
+                s_db.add(m.Product(name=name, sku=sku, qr_code=sku, category="Xizmat", unit=unit,
+                                   price=Decimal(price), cost_price=Decimal(0), min_stock=Decimal(0),
+                                   stock=Decimal(0), is_active=True))
+            s_db.commit()
+    except Exception as e:
+        print(f"Xizmat mahsulotlari xabari: {e}")
+
+
 def ensure_migrations():
     """Jadvallarga yangi ustunlarni xavfsiz qo'shish."""
     from . import models  # Modellar metadatasini yuklash
@@ -215,6 +246,7 @@ def ensure_migrations():
                 conn.execute(text("ALTER TABLE expenses ADD COLUMN type VARCHAR(16) DEFAULT 'expense'"))
             if "payment_method" not in exp_columns:
                 conn.execute(text("ALTER TABLE expenses ADD COLUMN payment_method VARCHAR(16) DEFAULT 'cash'"))
+    ensure_service_products()
     # Base64 rasmlarni faylga o'tkazish (agar fayl yo'q bo'lsa kesh faylini yaratish)
     try:
         from pathlib import Path

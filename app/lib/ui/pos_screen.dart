@@ -1946,7 +1946,7 @@ class _CartLineTile extends StatelessWidget {
     final cart = context.watch<CartController>();
     final l = line;
     final p = l.product;
-    final short = l.baseQty > p.stock;
+    final short = !p.isService && l.baseQty > p.stock;
     final sub = l.inPachka
         ? '${money(l.unitPrice)} / ${_u(p.unit)}  ·  ${qty(l.baseQty)} ${_u(p.unit)} (${qty(l.quantity)} pachka)'
         : '${money(l.unitPrice)} / ${_u(p.unit)}${l.inDona ? '  ·  ${qty(l.baseQty)} ${_u(p.unit)}' : ''}';

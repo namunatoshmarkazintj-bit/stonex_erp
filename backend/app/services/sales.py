@@ -16,6 +16,15 @@ from ..units import dona_to_base, q2, q3
 from .stock import add_movement, get_stock
 
 
+def is_service_product(product: m.Product | None) -> bool:
+    """Xizmat (kesish, faska, silliqlash...) — omborda hisobga olinmaydi."""
+    return product is not None and (product.category or "").strip().lower() == "xizmat"
+
+
+def _is_service_id(db: Session, product_id: int) -> bool:
+    return is_service_product(db.get(m.Product, product_id))
+
+
 def to_base_qty(product: m.Product, quantity: Decimal, unit: str) -> Decimal:
     if unit == "dona":
         try:
@@ -86,7 +95,9 @@ def create_sale(db: Session, cashier: m.User, data: SaleIn) -> m.Sale:
         if qty <= 0:
             raise HTTPException(400, f"{product.name}: miqdor 0 dan katta bo'lishi kerak")
         product_res = getattr(product, "reserved_qty", Decimal(0)) or Decimal(0)
-        if is_order:
+        if is_service_product(product):
+            pass
+        elif is_order:
             available = get_stock(db, product.id) - product_res
             if qty > available:
                 raise HTTPException(
@@ -207,7 +218,7 @@ def create_sale(db: Session, cashier: m.User, data: SaleIn) -> m.Sale:
         db.add(m.SaleItem(sale_id=sale.id, product_id=product.id, product_name=item_name,
                           quantity=qty, unit_price=pr, unit_cost=product.cost_price,
                           line_total=q2(qty * pr)))
-        if not is_order:
+        if not is_order and not is_service_product(product):
             add_movement(db, product_id=product.id, qty_delta=-qty, kind=m.MV_SALE,
                          ref_type="sale", ref_id=sale.id, user_id=cashier.id)
     if paid > 0:
@@ -231,6 +242,8 @@ def create_sale(db: Session, cashier: m.User, data: SaleIn) -> m.Sale:
 
         # Kam qolgan tovarlar bo'yicha ogohlantirish
         for product, *rest in lines:
+            if is_service_product(product):
+                continue
             curr_stock = get_stock(db, product.id)
             if curr_stock <= Decimal("20"):
                 db.add(m.Notification(
@@ -282,6 +295,8 @@ def fulfill_order(db: Session, user: m.User, sale_id: int, fulfill_data: SaleFul
         raise HTTPException(400, "Bekor qilingan buyurtmani topshirib bo'lmaydi")
 
     for it in sale.items:
+        if _is_service_id(db, it.product_id):
+            continue
         available = get_stock(db, it.product_id)
         if it.quantity > available:
             raise HTTPException(400, f"{it.product_name}: omborda yetarli emas (mavjud: {available})")
@@ -290,6 +305,8 @@ def fulfill_order(db: Session, user: m.User, sale_id: int, fulfill_data: SaleFul
         p = db.get(m.Product, it.product_id, with_for_update=True)
         if p and getattr(p, "reserved_qty", None):
             p.reserved_qty = max(Decimal(0), p.reserved_qty - it.quantity)
+        if is_service_product(p):
+            continue
         add_movement(db, product_id=it.product_id, qty_delta=-it.quantity, kind=m.MV_SALE,
                      ref_type="sale", ref_id=sale.id, user_id=user.id)
 
@@ -340,7 +357,7 @@ def cancel_order(db: Session, user: m.User, sale_id: int) -> m.Sale:
                 p.reserved_qty = max(Decimal(0), p.reserved_qty - it.quantity)
     else:
         for it in sale.items:
-            if it.quantity > Decimal(0):
+            if it.quantity > Decimal(0) and not _is_service_id(db, it.product_id):
                 add_movement(
                     db,
                     product_id=it.product_id,
@@ -422,17 +439,18 @@ def process_return(db: Session, user: m.User, sale_id: int, return_items: list, 
         line_refund = qty * s_item.unit_price
         total_refund += line_refund
 
-        # Omborga qaytarish (MV_RETURN = 'return')
-        add_movement(
-            db,
-            product_id=s_item.product_id,
-            qty_delta=qty,
-            kind=m.MV_RETURN,
-            ref_type="sale",
-            ref_id=sale.id,
-            note=f"Chek #{sale.id} dan qaytarildi (Vozvrat): {qty} ta. {reason or ''}".strip(),
-            user_id=user.id,
-        )
+        # Omborga qaytarish (MV_RETURN = 'return'); xizmat omborga qaytmaydi
+        if not _is_service_id(db, s_item.product_id):
+            add_movement(
+                db,
+                product_id=s_item.product_id,
+                qty_delta=qty,
+                kind=m.MV_RETURN,
+                ref_type="sale",
+                ref_id=sale.id,
+                note=f"Chek #{sale.id} dan qaytarildi (Vozvrat): {qty} ta. {reason or ''}".strip(),
+                user_id=user.id,
+            )
 
         s_item.quantity -= qty
         s_item.line_total = s_item.quantity * s_item.unit_price

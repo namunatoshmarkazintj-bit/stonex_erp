@@ -5,7 +5,8 @@ from sqlalchemy.orm import Session
 from sqlalchemy import select
 
 from ..database import get_db
-from ..deps import get_current_user
+from ..deps import get_current_user, require_roles
+from .. import roles
 from .. import models as m
 
 router = APIRouter(prefix="/settings", tags=["settings"])
@@ -31,6 +32,58 @@ class CompanyInfoIn(BaseModel):
         "+998 (50) 588-66-99",
         "+998 (50) 700-06-06",
     ]
+
+
+SERVICE_PRICES_KEY = "stone_service_prices"
+# Xizmatlar narxini belgilash oynasidagi narxlar (so'm)
+SERVICE_PRICE_FIELDS = ("cut", "cut_meter", "cut_m2", "chamfer", "polish_granite", "polish_ceramics", "groove")
+
+
+class ServicePricesIn(BaseModel):
+    prices: dict[str, float]
+
+
+def _load_service_prices(db: Session) -> dict[str, float]:
+    setting = db.scalar(select(m.AppSetting).where(m.AppSetting.key == SERVICE_PRICES_KEY))
+    if not setting or not setting.value:
+        return {}
+    try:
+        data = json.loads(setting.value)
+        return {k: float(v) for k, v in data.items() if k in SERVICE_PRICE_FIELDS}
+    except Exception:
+        return {}
+
+
+@router.get("/service-prices")
+def get_service_prices(db: Session = Depends(get_db), _: m.User = Depends(get_current_user)):
+    """Kesish, faska, silliqlash va chizish narxlari (bo'sh bo'lsa ilova standart narxlarni ishlatadi)."""
+    return {"prices": _load_service_prices(db)}
+
+
+@router.post("/service-prices")
+def update_service_prices(
+    data: ServicePricesIn,
+    db: Session = Depends(get_db),
+    _: m.User = Depends(require_roles(roles.ADMIN)),
+):
+    """Xizmat narxlarini doimiy saqlash (faqat admin)."""
+    from fastapi import HTTPException
+
+    current = _load_service_prices(db)
+    for key, value in data.prices.items():
+        if key not in SERVICE_PRICE_FIELDS:
+            continue
+        if value is None or value < 0 or value > 1_000_000_000:
+            raise HTTPException(400, f"Noto'g'ri narx: {key}")
+        current[key] = round(float(value), 2)
+    val = json.dumps(current, ensure_ascii=False)
+    setting = db.scalar(select(m.AppSetting).where(m.AppSetting.key == SERVICE_PRICES_KEY))
+    if not setting:
+        db.add(m.AppSetting(key=SERVICE_PRICES_KEY, value=val))
+    else:
+        setting.value = val
+    db.commit()
+    return {"status": "ok", "prices": current}
 
 
 @router.get("/company")
