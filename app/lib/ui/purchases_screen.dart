@@ -199,6 +199,9 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
     bool inPachka = false;
     bool busy = false;
     String? errorText;
+    // Bitta xaridda kiritilayotgan bir nechta mahsulot
+    final lines = <_PurchaseLine>[];
+    var savedAny = false;
 
     double calcBaseQty(double qVal) {
       if (inPachka && selected.hasPachka) {
@@ -221,6 +224,32 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
       }
     }
 
+    /// Formadagi mahsulotni ro'yxatga qo'shadi; xato bo'lsa matnini qaytaradi
+    String? addCurrentTo(List<_PurchaseLine> target) {
+      final qVal = parseInput(qtyCtrl.text);
+      final cVal = parseInput(costCtrl.text);
+      if (qVal == null || qVal <= 0) return 'Miqdorni to‘g‘ri kiriting';
+      if (cVal == null || cVal < 0) return 'Xarid narxini to‘g‘ri kiriting';
+      final unitLabel = (inPachka && selected.hasPachka)
+          ? 'pachka'
+          : ((inDona && selected.hasDona) ? 'dona' : selected.unit);
+      target.add(_PurchaseLine(
+        product: selected,
+        enteredQty: qVal,
+        enteredUnit: unitLabel,
+        baseQty: calcBaseQty(qVal),
+        unitCost: cVal,
+      ));
+      return null;
+    }
+
+    void resetEditor() {
+      qtyCtrl.clear();
+      totalCtrl.clear();
+      inDona = false;
+      inPachka = false;
+    }
+
     void syncCostFromTotal() {
       final qVal = parseInput(qtyCtrl.text) ?? 0;
       final tVal = parseInput(totalCtrl.text) ?? 0;
@@ -240,7 +269,10 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
           final q = parseInput(qtyCtrl.text) ?? 0;
           final c = parseInput(costCtrl.text) ?? 0;
           final bQty = calcBaseQty(q);
-          final totalEst = parseInput(totalCtrl.text) ?? (bQty * c);
+          final currentEst = parseInput(totalCtrl.text) ?? (bQty * c);
+          final linesTotal = lines.fold<double>(0, (sum, l) => sum + l.total);
+          final totalEst = linesTotal + currentEst;
+          final pendingCount = lines.length + (q > 0 ? 1 : 0);
 
           return AlertDialog(
             backgroundColor: context.dialogBg,
@@ -279,6 +311,54 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                         child: Text(errorText!, style: const TextStyle(color: Colors.red, fontSize: 13)),
                       ),
 
+                    // Shu xaridga qo'shilgan mahsulotlar
+                    if (lines.isNotEmpty) ...[
+                      Text(
+                        'Qo‘shilgan mahsulotlar (${lines.length} ta)',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: context.subtextColor),
+                      ),
+                      const SizedBox(height: 6),
+                      for (var i = 0; i < lines.length; i++)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 6),
+                          padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+                          decoration: BoxDecoration(
+                            color: AppColors.greenSoft.withValues(alpha: context.isDark ? 0.12 : 0.6),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.green.withValues(alpha: 0.3)),
+                          ),
+                          child: Row(
+                            children: [
+                              Text('${i + 1}.', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${lines[i].product.name}${lines[i].product.sortLabel.isNotEmpty ? ' · ${lines[i].product.sortLabel}' : ''}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: context.inkColor),
+                                    ),
+                                    Text(
+                                      '${qty(lines[i].enteredQty)} ${lines[i].enteredUnit} × ${money(lines[i].unitCost)} = ${money(lines[i].total)}',
+                                      style: TextStyle(fontSize: 11.5, color: context.subtextColor),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Olib tashlash',
+                                icon: const Icon(Icons.close_rounded, size: 18, color: Colors.redAccent),
+                                onPressed: busy ? null : () => setS(() => lines.removeAt(i)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      const SizedBox(height: 6),
+                    ],
+
                     // Mahsulot tanlash (Qidiruv oynali zamonaviy tanlov)
                     InkWell(
                       onTap: () async {
@@ -291,8 +371,18 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                           ),
                         );
                         if (chosen != null) {
+                          // Yangi mahsulot kirimi bilan yaratilgan: ro'yxat bo'sh bo'lsa oynani yopamiz
                           if (!prevIds.contains(chosen.id) && chosen.stock > 0) {
-                            if (ctx.mounted) Navigator.pop(ctx, true);
+                            savedAny = true;
+                            if (lines.isEmpty) {
+                              if (ctx.mounted) Navigator.pop(ctx, true);
+                              return;
+                            }
+                            setS(() {
+                              currentProducts = [...currentProducts, chosen];
+                              errorText = null;
+                            });
+                            if (ctx.mounted) showMessage(ctx, '«${chosen.name}» kirimi bilan saqlandi');
                             return;
                           }
                           setS(() {
@@ -369,9 +459,24 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: OutlinedButton.icon(
+                    Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                      // Formadagi mahsulotni ro'yxatga qo'shib, keyingisini kiritish
+                      FilledButton.tonalIcon(
+                        onPressed: busy
+                            ? null
+                            : () => setS(() {
+                                  final err = addCurrentTo(lines);
+                                  errorText = err;
+                                  if (err == null) resetEditor();
+                                }),
+                        icon: const Icon(Icons.playlist_add_rounded, size: 18),
+                        label: const Text('Mahsulot qo‘shish', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                      ),
+                      OutlinedButton.icon(
                         onPressed: () async {
                           final prevIds = currentProducts.map((e) => e.id).toSet();
                           final saved = await showDialog<bool>(
@@ -390,7 +495,13 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                                 orElse: () => fresh.last,
                               );
                               if (createdProd.stock > 0) {
-                                if (ctx.mounted) Navigator.pop(ctx, true);
+                                savedAny = true;
+                                if (lines.isEmpty) {
+                                  if (ctx.mounted) Navigator.pop(ctx, true);
+                                  return;
+                                }
+                                setS(() => currentProducts = fresh);
+                                if (ctx.mounted) showMessage(ctx, '«${createdProd.name}» kirimi bilan saqlandi');
                                 return;
                               }
                               setS(() {
@@ -411,6 +522,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                         icon: const Icon(Icons.add_box_outlined, size: 16),
                         label: const Text('Yangi mahsulot qo‘shish', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                       ),
+                      ],
                     ),
                     const SizedBox(height: 10),
 
@@ -793,15 +905,14 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                 onPressed: busy
                     ? null
                     : () async {
-                        final qVal = parseInput(qtyCtrl.text);
-                        final cVal = parseInput(costCtrl.text);
-                        if (qVal == null || qVal <= 0) {
-                          setS(() => errorText = 'Miqdorni to‘g‘ri kiriting');
-                          return;
-                        }
-                        if (cVal == null || cVal < 0) {
-                          setS(() => errorText = 'Xarid narxini to‘g‘ri kiriting');
-                          return;
+                        // Ro'yxatdagilar + formada to'ldirilgan mahsulot
+                        final toSave = [...lines];
+                        if (qtyCtrl.text.trim().isNotEmpty || toSave.isEmpty) {
+                          final err = addCurrentTo(toSave);
+                          if (err != null) {
+                            setS(() => errorText = err);
+                            return;
+                          }
                         }
 
                         setS(() {
@@ -809,9 +920,6 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                           errorText = null;
                         });
 
-                        final baseQty = (inPachka && selected.hasPachka)
-                            ? qVal * (selected.effectiveBoxM2 ?? 1.0)
-                            : ((inDona && selected.hasDona) ? qVal * selected.donaM2! : qVal);
                         final fullNoteParts = <String>[];
                         if (supplierCtrl.text.trim().isNotEmpty) {
                           fullNoteParts.add('Yetkazib beruvchi: ${supplierCtrl.text.trim()}');
@@ -833,25 +941,39 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                         }
                         final combinedNote = fullNoteParts.isNotEmpty ? fullNoteParts.join(' • ') : 'Xarid kirimi';
 
+                        var savedCount = 0;
                         try {
-                          await _stockRepo.purchase(
-                            productId: selected.id,
-                            quantity: baseQty,
-                            unitCost: cVal,
-                            note: combinedNote,
-                          );
+                          for (final l in toSave) {
+                            await _stockRepo.purchase(
+                              productId: l.product.id,
+                              quantity: l.baseQty,
+                              unitCost: l.unitCost,
+                              note: combinedNote,
+                            );
+                            savedCount++;
+                            savedAny = true;
+                          }
                           if (ctx.mounted) Navigator.pop(ctx, true);
                         } catch (e) {
+                          // Saqlanganlar ro'yxatdan olinadi: qayta bosilganda ikki marta kirim bo'lmaydi
                           setS(() {
                             busy = false;
-                            errorText = e.toString();
+                            lines
+                              ..clear()
+                              ..addAll(toSave.skip(savedCount));
+                            resetEditor();
+                            final failed = toSave[savedCount].product.name;
+                            errorText = savedCount > 0
+                                ? '$savedCount ta mahsulot saqlandi. «$failed» saqlanmadi: $e'
+                                : '«$failed» saqlanmadi: $e';
                           });
                         }
                       },
                 style: FilledButton.styleFrom(backgroundColor: AppColors.neonLime, foregroundColor: AppColors.ink),
                 child: busy
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('Kirim qilish', style: TextStyle(fontWeight: FontWeight.w800)),
+                    : Text(pendingCount > 1 ? 'Kirim qilish ($pendingCount ta)' : 'Kirim qilish',
+                        style: const TextStyle(fontWeight: FontWeight.w800)),
               ),
             ],
           );
@@ -861,6 +983,8 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
 
     if (ok == true && mounted) {
       showMessage(context, 'Xarid muvaffaqiyatli kirim qilindi');
+      _loadData();
+    } else if (savedAny && mounted) {
       _loadData();
     }
   }
@@ -1894,4 +2018,23 @@ class _PurchaseProductPickerDialogState extends State<_PurchaseProductPickerDial
       ),
     );
   }
+}
+
+/// Xarid oynasidagi bitta mahsulot qatori
+class _PurchaseLine {
+  _PurchaseLine({
+    required this.product,
+    required this.enteredQty,
+    required this.enteredUnit,
+    required this.baseQty,
+    required this.unitCost,
+  });
+
+  final Product product;
+  final double enteredQty; // foydalanuvchi kiritgan miqdor (dona/pachka/asosiy birlik)
+  final String enteredUnit;
+  final double baseQty; // omborga yoziladigan asosiy birlikdagi miqdor
+  final double unitCost; // asosiy birlik tannarxi
+
+  double get total => baseQty * unitCost;
 }
