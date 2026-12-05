@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
@@ -221,6 +221,34 @@ class PurchaseIn(BaseModel):
     unit: Literal["base", "dona"] = "base"
     unit_cost: Decimal = Field(ge=0)  # bazaviy birlik uchun xarid narxi
     note: str | None = None
+    supplier: str | None = Field(default=None, max_length=128)
+    payment_method: Literal["cash", "debt", "bank", "card"] | None = None
+    paid_amount: Decimal | None = Field(default=None, ge=0)  # bo'sh: qarzda 0, boshqasida to'liq
+    due_date: date | None = None
+
+
+class PurchasePayIn(BaseModel):
+    amount: Decimal | None = Field(default=None, gt=0)  # bo'sh bo'lsa qolgan qarz to'liq
+    method: Literal["cash", "bank", "card"] = "cash"
+
+
+class PurchaseUpdateIn(BaseModel):
+    """Faqat yuborilgan maydonlar o'zgaradi."""
+    quantity: Decimal | None = Field(default=None, gt=0)  # bazaviy birlikda
+    unit_cost: Decimal | None = Field(default=None, ge=0)
+    supplier: str | None = Field(default=None, max_length=128)
+    payment_method: Literal["cash", "debt", "bank", "card"] | None = None
+    paid_amount: Decimal | None = Field(default=None, ge=0)
+    due_date: date | None = None
+    note: str | None = Field(default=None, max_length=255)
+
+
+class PurchasePaymentOut(BaseModel):
+    id: int
+    amount: Decimal
+    method: str
+    created_by_name: str | None = None
+    created_at: datetime
 
 
 class AdjustIn(BaseModel):
@@ -240,6 +268,15 @@ class MovementOut(ORM):
     note: str | None = None
     created_by_name: str | None = None
     created_at: datetime
+    # Xarid uchun
+    unit_cost: Decimal | None = None
+    total_cost: Decimal | None = None
+    supplier: str | None = None
+    payment_method: str | None = None
+    paid_amount: Decimal | None = None
+    debt: Decimal | None = None
+    due_date: date | None = None
+    payments: list[PurchasePaymentOut] = []
 
 
 # ---------- customers ----------

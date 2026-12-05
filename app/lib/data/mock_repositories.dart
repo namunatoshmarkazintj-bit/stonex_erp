@@ -2028,6 +2028,10 @@ class MockStockRepository implements StockRepository {
     required double quantity,
     required double unitCost,
     String? note,
+    String? supplier,
+    String? paymentMethod,
+    double? paidAmount,
+    DateTime? dueDate,
   }) async {
     final i = _s.indexOf(productId);
     if (i < 0) throw ApiException('Mahsulot topilmadi', 404);
@@ -2106,22 +2110,51 @@ class MockStockRepository implements StockRepository {
   }
 
   @override
-  Future<void> payPurchaseDebt(int id) async {
+  Future<void> payPurchaseDebt(int id, {double? amount, String method = 'cash'}) async {
     final i = _s.movements.indexWhere((m) => m.id == id);
     if (i < 0) return;
     final m = _s.movements[i];
-    final now = DateTime.now();
-    final d = '${now.day.toString().padLeft(2, '0')}.${now.month.toString().padLeft(2, '0')}.${now.year}';
-    _s.movements[i] = StockMovementRecord(
-      id: m.id,
-      productId: m.productId,
-      productName: m.productName,
-      qtyDelta: m.qtyDelta,
-      kind: m.kind,
-      note: '${m.note ?? ''} [To‘landi: $d]',
-      createdByName: m.createdByName,
-      unitCost: m.unitCost,
-      createdAt: m.createdAt,
+    final total = m.totalCost ?? m.qtyDelta.abs() * (m.unitCost ?? 0);
+    final paid = m.paidAmount ?? 0;
+    final debt = (total - paid).clamp(0, double.infinity).toDouble();
+    final pay = amount ?? debt;
+    _s.movements[i] = m.copyWith(
+      paymentMethod: m.paymentMethod ?? 'debt',
+      totalCost: total,
+      paidAmount: paid + pay,
+      debt: (debt - pay).clamp(0, double.infinity).toDouble(),
+      payments: [
+        ...m.payments,
+        PurchasePaymentRecord(id: m.payments.length + 1, amount: pay, method: method, createdAt: DateTime.now()),
+      ],
+    );
+  }
+
+  @override
+  Future<void> updatePurchase(
+    int id, {
+    required double quantity,
+    required double unitCost,
+    String? supplier,
+    required String paymentMethod,
+    double? paidAmount,
+    DateTime? dueDate,
+    String? note,
+  }) async {
+    final i = _s.movements.indexWhere((m) => m.id == id);
+    if (i < 0) return;
+    final total = quantity * unitCost;
+    final paid = paymentMethod == 'debt' ? (paidAmount ?? 0) : total;
+    _s.movements[i] = _s.movements[i].copyWith(
+      qtyDelta: quantity,
+      unitCost: unitCost,
+      totalCost: total,
+      supplier: supplier,
+      paymentMethod: paymentMethod,
+      paidAmount: paid,
+      debt: (total - paid).clamp(0, double.infinity).toDouble(),
+      dueDate: dueDate,
+      note: note,
     );
   }
 

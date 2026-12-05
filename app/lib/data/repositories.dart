@@ -170,6 +170,10 @@ abstract class StockRepository {
     required double quantity,
     required double unitCost,
     String? note,
+    String? supplier,
+    String? paymentMethod, // cash / debt / bank / card
+    double? paidAmount,
+    DateTime? dueDate,
   });
   Future<void> adjust({
     required int productId,
@@ -177,8 +181,19 @@ abstract class StockRepository {
     required String note,
   });
   Future<void> deleteMovement(int id);
-  /// Qarzga olingan xaridni to‘langan deb belgilash
-  Future<void> payPurchaseDebt(int id);
+  /// Xarid qarzini to‘lash (qisman ham); amount bo‘sh bo‘lsa qolgan qarz to‘liq
+  Future<void> payPurchaseDebt(int id, {double? amount, String method = 'cash'});
+  /// Xaridni tahrirlash (miqdor bazaviy birlikda)
+  Future<void> updatePurchase(
+    int id, {
+    required double quantity,
+    required double unitCost,
+    String? supplier,
+    required String paymentMethod,
+    double? paidAmount,
+    DateTime? dueDate,
+    String? note,
+  });
   Future<void> cleanPurchases();
 }
 

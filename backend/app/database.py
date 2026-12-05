@@ -196,6 +196,18 @@ def ensure_migrations():
                 conn.execute(text("ALTER TABLE production_tasks ADD COLUMN cut_pieces INTEGER NULL"))
             if "cut_spec" not in pt_columns:
                 conn.execute(text("ALTER TABLE production_tasks ADD COLUMN cut_spec VARCHAR(255) NULL"))
+    if "stock_movements" in table_names:
+        sm_columns = [c["name"] for c in inspector.get_columns("stock_movements")]
+        with engine.begin() as conn:
+            for col, ddl in (
+                ("unit_cost", "DECIMAL(14, 2) NULL"),
+                ("supplier", "VARCHAR(128) NULL"),
+                ("payment_method", "VARCHAR(16) NULL"),
+                ("paid_amount", "DECIMAL(14, 2) NULL"),
+                ("due_date", "DATE NULL"),
+            ):
+                if col not in sm_columns:
+                    conn.execute(text(f"ALTER TABLE stock_movements ADD COLUMN {col} {ddl}"))
     if "expenses" in table_names:
         exp_columns = [c["name"] for c in inspector.get_columns("expenses")]
         with engine.begin() as conn:

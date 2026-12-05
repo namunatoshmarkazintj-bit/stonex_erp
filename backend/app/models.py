@@ -3,10 +3,10 @@
 Ombor qoldig'i alohida ustunda saqlanmaydi: u StockMovement yig'indisidan hisoblanadi.
 Savdo, xarid, ishlab chiqarish, tuzatish — hammasi bitta harakatlar tizimi orqali o'tadi.
 """
-from datetime import datetime, timezone, timedelta
+from datetime import date, datetime, timezone, timedelta
 from decimal import Decimal
 
-from sqlalchemy import Boolean, Integer, DateTime, ForeignKey, Index, Numeric, String, Text
+from sqlalchemy import Boolean, Integer, Date, DateTime, ForeignKey, Index, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -118,8 +118,30 @@ class StockMovement(Base):
     note: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    # Faqat xarid (purchase) uchun: to'lov ma'lumotlari
+    unit_cost: Mapped[Decimal | None] = mapped_column(MONEY, nullable=True)  # bazaviy birlik xarid narxi
+    supplier: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    payment_method: Mapped[str | None] = mapped_column(String(16), nullable=True)  # cash/debt/bank/card
+    paid_amount: Mapped[Decimal | None] = mapped_column(MONEY, nullable=True)
+    due_date: Mapped[date | None] = mapped_column(Date, nullable=True)  # qarz qaytarish muddati
 
     product: Mapped["Product"] = relationship()
+    user: Mapped["User | None"] = relationship()
+    payments: Mapped[list["PurchasePayment"]] = relationship(
+        passive_deletes=True, order_by="PurchasePayment.id")
+
+
+class PurchasePayment(Base):
+    """Xarid qarzi bo'yicha to'lov (qisman to'lash mumkin)."""
+    __tablename__ = "purchase_payments"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    movement_id: Mapped[int] = mapped_column(
+        ForeignKey("stock_movements.id", ondelete="CASCADE"), index=True)
+    amount: Mapped[Decimal] = mapped_column(MONEY)
+    method: Mapped[str] = mapped_column(String(16), default="cash")
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
     user: Mapped["User | None"] = relationship()
 
 

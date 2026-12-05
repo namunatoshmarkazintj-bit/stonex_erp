@@ -1414,6 +1414,31 @@ class SaleResult {
   int get hashCode => id.hashCode;
 }
 
+/// Xarid qarzi bo'yicha bitta to'lov
+class PurchasePaymentRecord {
+  final int id;
+  final double amount;
+  final String method; // cash / bank / card
+  final String? createdByName;
+  final DateTime createdAt;
+
+  const PurchasePaymentRecord({
+    required this.id,
+    required this.amount,
+    required this.method,
+    this.createdByName,
+    required this.createdAt,
+  });
+
+  factory PurchasePaymentRecord.fromJson(Map<String, dynamic> j) => PurchasePaymentRecord(
+        id: (j['id'] as num?)?.toInt() ?? 0,
+        amount: parseNum(j['amount']),
+        method: (j['method'] ?? 'cash').toString(),
+        createdByName: j['created_by_name'] as String?,
+        createdAt: parseDate(j['created_at']) ?? DateTime.now(),
+      );
+}
+
 class StockMovementRecord {
   final int id;
   final int productId;
@@ -1424,6 +1449,14 @@ class StockMovementRecord {
   final String? createdByName;
   final double? unitCost;
   final DateTime createdAt;
+  // Xarid to'lovi
+  final double? totalCost;
+  final String? supplier;
+  final String? paymentMethod; // cash / debt / bank / card
+  final double? paidAmount;
+  final double? debt;
+  final DateTime? dueDate;
+  final List<PurchasePaymentRecord> payments;
 
   const StockMovementRecord({
     required this.id,
@@ -1435,7 +1468,48 @@ class StockMovementRecord {
     this.createdByName,
     this.unitCost,
     required this.createdAt,
+    this.totalCost,
+    this.supplier,
+    this.paymentMethod,
+    this.paidAmount,
+    this.debt,
+    this.dueDate,
+    this.payments = const [],
   });
+
+  bool get isDebtPurchase => paymentMethod == 'debt';
+  bool get hasOpenDebt => (debt ?? 0) > 0.009;
+
+  StockMovementRecord copyWith({
+    double? qtyDelta,
+    String? note,
+    double? unitCost,
+    double? totalCost,
+    String? supplier,
+    String? paymentMethod,
+    double? paidAmount,
+    double? debt,
+    DateTime? dueDate,
+    List<PurchasePaymentRecord>? payments,
+  }) =>
+      StockMovementRecord(
+        id: id,
+        productId: productId,
+        productName: productName,
+        qtyDelta: qtyDelta ?? this.qtyDelta,
+        kind: kind,
+        note: note ?? this.note,
+        createdByName: createdByName,
+        unitCost: unitCost ?? this.unitCost,
+        createdAt: createdAt,
+        totalCost: totalCost ?? this.totalCost,
+        supplier: supplier ?? this.supplier,
+        paymentMethod: paymentMethod ?? this.paymentMethod,
+        paidAmount: paidAmount ?? this.paidAmount,
+        debt: debt ?? this.debt,
+        dueDate: dueDate ?? this.dueDate,
+        payments: payments ?? this.payments,
+      );
 
   factory StockMovementRecord.fromJson(Map<String, dynamic> j) =>
       StockMovementRecord(
@@ -1448,6 +1522,16 @@ class StockMovementRecord {
         createdByName: j['created_by_name'] as String?,
         unitCost: j['unit_cost'] != null ? parseNum(j['unit_cost']) : null,
         createdAt: parseDate(j['created_at']) ?? DateTime.now(),
+        totalCost: j['total_cost'] != null ? parseNum(j['total_cost']) : null,
+        supplier: j['supplier'] as String?,
+        paymentMethod: j['payment_method'] as String?,
+        paidAmount: j['paid_amount'] != null ? parseNum(j['paid_amount']) : null,
+        debt: j['debt'] != null ? parseNum(j['debt']) : null,
+        dueDate: parseDate(j['due_date']),
+        payments: [
+          for (final p in (j['payments'] as List? ?? const []))
+            PurchasePaymentRecord.fromJson(Map<String, dynamic>.from(p as Map)),
+        ],
       );
 
   @override

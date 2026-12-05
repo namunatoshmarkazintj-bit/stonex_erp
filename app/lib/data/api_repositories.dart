@@ -751,14 +751,25 @@ class ApiStockRepository implements StockRepository {
     required double quantity,
     required double unitCost,
     String? note,
+    String? supplier,
+    String? paymentMethod,
+    double? paidAmount,
+    DateTime? dueDate,
   }) async {
     await _api.post('/stock/purchase', body: {
       'product_id': productId,
       'quantity': quantity,
       'unit_cost': unitCost,
       if (note != null && note.isNotEmpty) 'note': note,
+      if (supplier != null && supplier.trim().isNotEmpty) 'supplier': supplier.trim(),
+      if (paymentMethod != null) 'payment_method': paymentMethod,
+      if (paidAmount != null) 'paid_amount': paidAmount,
+      if (dueDate != null) 'due_date': _isoDate(dueDate),
     });
   }
+
+  static String _isoDate(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   @override
   Future<void> adjust({
@@ -779,8 +790,33 @@ class ApiStockRepository implements StockRepository {
   }
 
   @override
-  Future<void> payPurchaseDebt(int id) async {
-    await _api.post('/stock/movements/$id/pay', body: {});
+  Future<void> payPurchaseDebt(int id, {double? amount, String method = 'cash'}) async {
+    await _api.post('/stock/movements/$id/pay', body: {
+      if (amount != null) 'amount': amount,
+      'method': method,
+    });
+  }
+
+  @override
+  Future<void> updatePurchase(
+    int id, {
+    required double quantity,
+    required double unitCost,
+    String? supplier,
+    required String paymentMethod,
+    double? paidAmount,
+    DateTime? dueDate,
+    String? note,
+  }) async {
+    await _api.put('/stock/movements/$id', body: {
+      'quantity': quantity,
+      'unit_cost': unitCost,
+      'supplier': supplier,
+      'payment_method': paymentMethod,
+      if (paidAmount != null) 'paid_amount': paidAmount,
+      'due_date': dueDate != null ? _isoDate(dueDate) : null,
+      'note': note,
+    });
   }
 
   @override

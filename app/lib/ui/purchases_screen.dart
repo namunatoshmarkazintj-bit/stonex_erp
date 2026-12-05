@@ -23,17 +23,43 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
   String _dateFilter = 'Barchasi';
   DateTimeRange? _customRange; // kalendardan tanlangan ixtiyoriy sana oralig'i
 
-  static const _paidMark = '[To‘landi:';
   static const _paidFilter = 'To‘langanlar';
+  static const _debtRed = Color(0xFFDC2626);
+  static const _paidGreen = Color(0xFF10B981);
 
-  /// Qarzga (nasiyaga) olingan xarid — to'langan bo'lsa ham
-  static bool _isDebtPurchase(String? note) =>
-      note != null && (note.contains('Qarz') || note.contains('Nasiya'));
+  /// Qarzga olingan va to'liq to'langan xarid
+  static bool _isPaidDebt(StockMovementRecord m) => m.isDebtPurchase && !m.hasOpenDebt;
 
-  static bool _isPaidDebt(String? note) => _isDebtPurchase(note) && note!.contains(_paidMark);
+  /// Hali to'lanmagan (yoki qisman to'langan) qarz
+  static bool _isOpenDebt(StockMovementRecord m) => m.hasOpenDebt;
 
-  /// Hali to'lanmagan qarz
-  static bool _isOpenDebt(String? note) => _isDebtPurchase(note) && !note!.contains(_paidMark);
+  static String _methodLabel(String? method) => switch (method) {
+        'debt' => 'Qarz (Nasiya)',
+        'bank' => 'Bank o‘tkazmasi',
+        'card' => 'Karta',
+        _ => 'Naqd pul',
+      };
+
+  static IconData _methodIcon(String? method) => switch (method) {
+        'debt' => Icons.handshake_rounded,
+        'bank' => Icons.account_balance_rounded,
+        'card' => Icons.credit_card_rounded,
+        _ => Icons.payments_rounded,
+      };
+
+  /// Kiritish maydoni uchun son: butun bo'lsa kasrsiz
+  static String _numText(double v) =>
+      (v - v.roundToDouble()).abs() < 0.005 ? v.round().toString() : v.toStringAsFixed(2);
+
+  /// Eski xarid izohidan yetkazib beruvchi va to'lov qismlarini olib tashlash
+  static String _cleanLegacyNote(String? note) {
+    if (note == null) return '';
+    final parts = note
+        .split(' • ')
+        .where((p) => p.isNotEmpty && !p.startsWith('Yetkazib beruvchi:') && !p.startsWith('To‘lov:'))
+        .join(' • ');
+    return parts.split(' [To‘landi:').first.trim();
+  }
 
   StockRepository get _stockRepo => context.read<AppRepositories>().stock;
   ProductRepository get _productRepo => context.read<AppRepositories>().products;
@@ -459,13 +485,13 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Wrap(
-                      alignment: WrapAlignment.end,
-                      spacing: 8,
-                      runSpacing: 8,
+                    // Ikki tugma teng kenglikda, yonma-yon
+                    Row(
                       children: [
                       // Formadagi mahsulotni ro'yxatga qo'shib, keyingisini kiritish
-                      FilledButton.tonalIcon(
+                      Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
                         onPressed: busy
                             ? null
                             : () => setS(() {
@@ -474,9 +500,16 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                                   if (err == null) resetEditor();
                                 }),
                         icon: const Icon(Icons.playlist_add_rounded, size: 18),
-                        label: const Text('Mahsulot qo‘shish', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                        label: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('Mahsulot qo‘shish', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                        ),
                       ),
-                      OutlinedButton.icon(
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
                         onPressed: () async {
                           final prevIds = currentProducts.map((e) => e.id).toSet();
                           final saved = await showDialog<bool>(
@@ -520,7 +553,11 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                           }
                         },
                         icon: const Icon(Icons.add_box_outlined, size: 16),
-                        label: const Text('Yangi mahsulot qo‘shish', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                        label: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('Yangi mahsulot qo‘shish', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                        ),
+                      ),
                       ),
                       ],
                     ),
@@ -920,26 +957,8 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                           errorText = null;
                         });
 
-                        final fullNoteParts = <String>[];
-                        if (supplierCtrl.text.trim().isNotEmpty) {
-                          fullNoteParts.add('Yetkazib beruvchi: ${supplierCtrl.text.trim()}');
-                        }
-                        if (paymentMethod != 'cash') {
-                          if (paymentMethod == 'debt') {
-                            final dueStr = debtDueDate != null ? formatDate(debtDueDate!) : 'muddatsiz';
-                            fullNoteParts.add('To‘lov: Nasiya/Qarz [Qaytarish: $dueStr]');
-                          } else if (paymentMethod == 'bank') {
-                            fullNoteParts.add('To‘lov: Bank o‘tkazmasi');
-                          } else if (paymentMethod == 'card') {
-                            fullNoteParts.add('To‘lov: Korporativ karta');
-                          } else {
-                            fullNoteParts.add('To‘lov: $paymentMethod');
-                          }
-                        }
-                        if (noteCtrl.text.trim().isNotEmpty) {
-                          fullNoteParts.add(noteCtrl.text.trim());
-                        }
-                        final combinedNote = fullNoteParts.isNotEmpty ? fullNoteParts.join(' • ') : 'Xarid kirimi';
+                        final freeNote = noteCtrl.text.trim();
+                        final supplier = supplierCtrl.text.trim();
 
                         var savedCount = 0;
                         try {
@@ -948,7 +967,10 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                               productId: l.product.id,
                               quantity: l.baseQty,
                               unitCost: l.unitCost,
-                              note: combinedNote,
+                              note: freeNote.isEmpty ? null : freeNote,
+                              supplier: supplier.isEmpty ? null : supplier,
+                              paymentMethod: paymentMethod,
+                              dueDate: paymentMethod == 'debt' ? debtDueDate : null,
                             );
                             savedCount++;
                             savedAny = true;
@@ -1110,32 +1132,376 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
     });
   }
 
-  Future<void> _confirmPayDebt(StockMovementRecord m, String productName, double amount) async {
+  Widget _sumRow(String label, double value, {Color? color}) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          children: [
+            Expanded(child: Text(label, style: TextStyle(fontSize: 13, color: context.subtextColor))),
+            Text(money(value), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: color)),
+          ],
+        ),
+      );
+
+  /// Qarzni to'lash: summa (qisman bo'lishi mumkin) va to'lov turi
+  Future<void> _openPayDialog(StockMovementRecord m, String productName) async {
+    final total = m.totalCost ?? 0;
+    final paid = m.paidAmount ?? 0;
+    final debt = m.debt ?? 0;
+    final amountCtrl = TextEditingController(text: _numText(debt));
+    String method = 'cash';
+    String? errorText;
+    bool busy = false;
+
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Qarzni to‘lash'),
-        content: Text(
-          '$productName xaridi uchun ${amount > 0 ? '${money(amount)} ' : ''}qarz to‘langan deb belgilansinmi?',
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Bekor')),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF10B981)),
-            child: const Text('To‘landi'),
-          ),
-        ],
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) {
+          final amount = parseInput(amountCtrl.text) ?? 0;
+          final left = debt - amount;
+          return AlertDialog(
+            backgroundColor: context.dialogBg,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+            title: const Row(
+              children: [
+                Icon(Icons.payments_rounded, color: _paidGreen),
+                SizedBox(width: 10),
+                Text('Qarzni to‘lash', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+              ],
+            ),
+            content: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 400),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(productName, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
+                    const SizedBox(height: 8),
+                    _sumRow('Xarid summasi', total),
+                    _sumRow('To‘langan', paid, color: _paidGreen),
+                    _sumRow('Qarz', debt, color: _debtRed),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: amountCtrl,
+                      autofocus: true,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: const InputDecoration(labelText: 'To‘lov summasi', suffixText: 'so‘m'),
+                      onChanged: (_) => setS(() => errorText = null),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        ActionChip(
+                          label: const Text('Hammasi', style: TextStyle(fontSize: 12)),
+                          onPressed: () => setS(() => amountCtrl.text = _numText(debt)),
+                        ),
+                        ActionChip(
+                          label: const Text('Yarmi', style: TextStyle(fontSize: 12)),
+                          onPressed: () => setS(() => amountCtrl.text = _numText(debt / 2)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text('To‘lov turi:',
+                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: context.subtextColor)),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final opt in const ['cash', 'bank', 'card'])
+                          ChoiceChip(
+                            avatar: Icon(_methodIcon(opt), size: 16),
+                            label: Text(_methodLabel(opt), style: const TextStyle(fontSize: 12)),
+                            selected: method == opt,
+                            onSelected: (_) => setS(() => method = opt),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    if (amount > 0)
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: (left > 0.009 ? _debtRed : _paidGreen).withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          left > 0.009 ? 'To‘lovdan keyin qolgan qarz: ${money(left)}' : 'Qarz to‘liq yopiladi',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13,
+                            color: left > 0.009 ? _debtRed : _paidGreen,
+                          ),
+                        ),
+                      ),
+                    if (errorText != null) ...[
+                      const SizedBox(height: 10),
+                      Text(errorText!, style: const TextStyle(color: Colors.red, fontSize: 12.5)),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: busy ? null : () => Navigator.pop(ctx, false),
+                child: const Text('Bekor qilish'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: _paidGreen, foregroundColor: Colors.white),
+                onPressed: busy
+                    ? null
+                    : () async {
+                        final value = parseInput(amountCtrl.text);
+                        if (value == null || value <= 0) {
+                          setS(() => errorText = 'To‘lov summasini kiriting');
+                          return;
+                        }
+                        if (value > debt + 0.01) {
+                          setS(() => errorText = 'To‘lov qarzdan (${money(debt)}) katta bo‘lmasligi kerak');
+                          return;
+                        }
+                        setS(() => busy = true);
+                        try {
+                          await _stockRepo.payPurchaseDebt(m.id, amount: value > debt ? debt : value, method: method);
+                          if (ctx.mounted) Navigator.pop(ctx, true);
+                        } catch (e) {
+                          setS(() {
+                            busy = false;
+                            errorText = e.toString();
+                          });
+                        }
+                      },
+                child: busy
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Text('To‘lash', style: TextStyle(fontWeight: FontWeight.w800)),
+              ),
+            ],
+          );
+        },
       ),
     );
-    if (ok != true || !mounted) return;
-    try {
-      await _stockRepo.payPurchaseDebt(m.id);
-      if (!mounted) return;
-      showMessage(context, 'Qarz to‘langan deb belgilandi');
+    if (ok == true && mounted) {
+      showMessage(context, 'To‘lov saqlandi');
       _loadData();
-    } catch (e) {
-      if (mounted) showMessage(context, 'To‘lashda xatolik: $e', error: true);
+    }
+  }
+
+  /// Xaridni tahrirlash: miqdor, narx, yetkazib beruvchi, to'lov, muddat va izoh
+  Future<void> _openEditDialog(StockMovementRecord m, Product? prod) async {
+    final unit = prod?.unit ?? 'birlik';
+    final pName = m.productName ?? prod?.name ?? 'Mahsulot #${m.productId}';
+    final qtyCtrl = TextEditingController(text: _numText(m.qtyDelta.abs()));
+    final costCtrl = TextEditingController(text: _numText(m.unitCost ?? prod?.costPrice ?? 0));
+    final supplierCtrl = TextEditingController(text: m.supplier ?? '');
+    final paidCtrl = TextEditingController(text: _numText(m.paidAmount ?? 0));
+    final noteCtrl = TextEditingController(text: _cleanLegacyNote(m.note));
+    String method = m.paymentMethod ?? 'cash';
+    DateTime? dueDate = m.dueDate;
+    String? errorText;
+    bool busy = false;
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) {
+          final q = parseInput(qtyCtrl.text) ?? 0;
+          final c = parseInput(costCtrl.text) ?? 0;
+          final total = q * c;
+          final paid = parseInput(paidCtrl.text) ?? 0;
+          final left = total - paid;
+          return AlertDialog(
+            backgroundColor: context.dialogBg,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+            title: const Row(
+              children: [
+                Icon(Icons.edit_rounded, color: AppColors.neonLime),
+                SizedBox(width: 10),
+                Text('Xaridni tahrirlash', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+              ],
+            ),
+            content: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.greenSoft.withValues(alpha: context.isDark ? 0.12 : 0.6),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.inventory_2_rounded, color: AppColors.green, size: 18),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(pName, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: qtyCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            decoration: InputDecoration(labelText: 'Miqdor ($unit)'),
+                            onChanged: (_) => setS(() {}),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: costCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            decoration: InputDecoration(labelText: '1 $unit tannarxi', suffixText: 'so‘m'),
+                            onChanged: (_) => setS(() {}),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    _sumRow('Jami xarid summasi', total),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: supplierCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Yetkazib beruvchi (Ta‘minotchi)',
+                        prefixIcon: Icon(Icons.business_rounded, size: 20),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text('To‘lov turi:',
+                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: context.subtextColor)),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final opt in const ['cash', 'debt', 'bank', 'card'])
+                          ChoiceChip(
+                            avatar: Icon(_methodIcon(opt), size: 16, color: opt == 'debt' ? _debtRed : null),
+                            label: Text(_methodLabel(opt), style: const TextStyle(fontSize: 12)),
+                            selected: method == opt,
+                            onSelected: (_) => setS(() => method = opt),
+                          ),
+                      ],
+                    ),
+                    if (method == 'debt') ...[
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: paidCtrl,
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              decoration: const InputDecoration(labelText: 'To‘langan summa', suffixText: 'so‘m'),
+                              onChanged: (_) => setS(() {}),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                              onPressed: () async {
+                                final now = DateTime.now();
+                                final picked = await showDatePicker(
+                                  context: ctx,
+                                  initialDate: dueDate ?? now.add(const Duration(days: 30)),
+                                  firstDate: DateTime(2020),
+                                  lastDate: DateTime(now.year + 5),
+                                );
+                                if (picked != null) setS(() => dueDate = picked);
+                              },
+                              icon: const Icon(Icons.event_rounded, size: 18),
+                              label: Text(
+                                dueDate != null ? formatDate(dueDate!) : 'Qaytarish muddati',
+                                style: const TextStyle(fontSize: 12.5),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      _sumRow('Qolgan qarz', left > 0 ? left : 0, color: left > 0.009 ? _debtRed : _paidGreen),
+                    ],
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: noteCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Hujjat raqami / Izoh',
+                        prefixIcon: Icon(Icons.note_alt_rounded, size: 20),
+                      ),
+                    ),
+                    if (errorText != null) ...[
+                      const SizedBox(height: 10),
+                      Text(errorText!, style: const TextStyle(color: Colors.red, fontSize: 12.5)),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: busy ? null : () => Navigator.pop(ctx, false),
+                child: const Text('Bekor qilish'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: AppColors.neonLime, foregroundColor: AppColors.ink),
+                onPressed: busy
+                    ? null
+                    : () async {
+                        if (q <= 0) {
+                          setS(() => errorText = 'Miqdorni to‘g‘ri kiriting');
+                          return;
+                        }
+                        if (parseInput(costCtrl.text) == null || c < 0) {
+                          setS(() => errorText = 'Tannarxni to‘g‘ri kiriting');
+                          return;
+                        }
+                        if (method == 'debt' && (paid < 0 || paid > total + 0.01)) {
+                          setS(() => errorText = 'To‘langan summa xarid summasidan katta bo‘lmasligi kerak');
+                          return;
+                        }
+                        setS(() => busy = true);
+                        try {
+                          await _stockRepo.updatePurchase(
+                            m.id,
+                            quantity: q,
+                            unitCost: c,
+                            supplier: supplierCtrl.text.trim().isEmpty ? null : supplierCtrl.text.trim(),
+                            paymentMethod: method,
+                            paidAmount: method == 'debt' ? (paid > total ? total : paid) : null,
+                            dueDate: method == 'debt' ? dueDate : null,
+                            note: noteCtrl.text.trim().isEmpty ? null : noteCtrl.text.trim(),
+                          );
+                          if (ctx.mounted) Navigator.pop(ctx, true);
+                        } catch (e) {
+                          setS(() {
+                            busy = false;
+                            errorText = e.toString();
+                          });
+                        }
+                      },
+                child: busy
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Text('Saqlash', style: TextStyle(fontWeight: FontWeight.w800)),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (ok == true && mounted) {
+      showMessage(context, 'Xarid yangilandi');
+      _loadData();
     }
   }
 
@@ -1176,8 +1542,8 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
 
           final filtered = purchases.where((p) {
             if (!_matchesDate(p.createdAt)) return false;
-            if (_dateFilter == 'Nasiyalar' && !_isOpenDebt(p.note)) return false;
-            if (_dateFilter == _paidFilter && !_isPaidDebt(p.note)) return false;
+            if (_dateFilter == 'Nasiyalar' && !_isOpenDebt(p)) return false;
+            if (_dateFilter == _paidFilter && !_isPaidDebt(p)) return false;
             if (query.isNotEmpty) {
               final prod = prodMap[p.productId];
               final pName = p.productName ?? prod?.name ?? '';
@@ -1185,6 +1551,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
               final user = p.createdByName ?? '';
               if (!pName.toLowerCase().contains(query) &&
                   !note.toLowerCase().contains(query) &&
+                  !(p.supplier ?? '').toLowerCase().contains(query) &&
                   !user.toLowerCase().contains(query)) {
                 return false;
               }
@@ -1199,10 +1566,10 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
           for (final p in filtered) {
             final prod = prodMap[p.productId];
             final cost = p.unitCost ?? prod?.costPrice ?? 0;
-            final lineTotal = p.qtyDelta.abs() * cost;
+            final lineTotal = p.totalCost ?? p.qtyDelta.abs() * cost;
             totalSpent += lineTotal;
-            if (_isOpenDebt(p.note)) {
-              totalDebt += lineTotal;
+            if (_isOpenDebt(p)) {
+              totalDebt += p.debt ?? lineTotal;
               debtCount++;
             }
           }
@@ -1488,12 +1855,18 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
     final pName = m.productName ?? prod?.name ?? 'Mahsulot #${m.productId}';
     final unit = prod?.unit ?? 'birlik';
     final cost = m.unitCost ?? prod?.costPrice ?? 0;
-    final totalCost = m.qtyDelta.abs() * cost;
-    final openDebt = _isOpenDebt(m.note);
-    final paidDebt = _isPaidDebt(m.note);
-    const debtColor = Color(0xFFD97706);
-    const paidColor = Color(0xFF10B981);
-    final noteColor = openDebt ? debtColor : (paidDebt ? paidColor : null);
+    final totalCost = m.totalCost ?? m.qtyDelta.abs() * cost;
+    final openDebt = _isOpenDebt(m);
+    final paidDebt = _isPaidDebt(m);
+    final paid = m.paidAmount ?? (m.isDebtPurchase ? 0.0 : totalCost);
+    final debtLeft = m.debt ?? 0;
+    final payColor = openDebt ? _debtRed : _paidGreen;
+    final payLabel = openDebt
+        ? (paid > 0 ? 'Qarz · qisman to‘langan' : 'Qarz')
+        : (paidDebt ? 'Qarz to‘langan' : _methodLabel(m.paymentMethod));
+    final note = m.note ?? '';
+    final showSupplier = (m.supplier ?? '').isNotEmpty && !note.contains(m.supplier!);
+    final overdue = openDebt && m.dueDate != null && m.dueDate!.isBefore(DateTime.now());
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -1543,6 +1916,14 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                         ),
                         const SizedBox(width: 4),
                         IconButton(
+                          icon: Icon(Icons.edit_outlined, size: 18, color: context.subtextColor),
+                          tooltip: 'Tahrirlash',
+                          splashRadius: 18,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                          onPressed: () => _openEditDialog(m, prod),
+                        ),
+                        IconButton(
                           icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Colors.redAccent),
                           tooltip: 'O‘chirish',
                           splashRadius: 18,
@@ -1571,47 +1952,95 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                     ],
                   ],
                 ),
-                if (m.note != null && m.note!.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                // To'lov turi va to'langan summa: qarz qizil, qolganlari yashil
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: payColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: payColor.withValues(alpha: 0.45)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(paidDebt ? Icons.check_circle_rounded : _methodIcon(m.paymentMethod),
+                              size: 14, color: payColor),
+                          const SizedBox(width: 5),
+                          Text(payLabel, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: payColor)),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      'To‘langan: ${money(paid)}',
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: _paidGreen),
+                    ),
+                    if (openDebt)
+                      Text(
+                        'Qarz: ${money(debtLeft)}',
+                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: _debtRed),
+                      ),
+                    if (openDebt && m.dueDate != null)
+                      Text(
+                        '${overdue ? 'Muddati o‘tgan' : 'Muddat'}: ${formatDate(m.dueDate!)}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: overdue ? FontWeight.w800 : FontWeight.w600,
+                          color: overdue ? _debtRed : context.subtextColor,
+                        ),
+                      ),
+                  ],
+                ),
+                if (showSupplier) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.business_rounded, size: 13, color: context.subtextColor),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          'Yetkazib beruvchi: ${m.supplier}',
+                          style: TextStyle(fontSize: 12, color: context.subtextColor, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                if (note.isNotEmpty) ...[
                   const SizedBox(height: 6),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: noteColor != null
-                          ? noteColor.withValues(alpha: 0.15)
-                          : Colors.black.withValues(alpha: 0.12),
+                      color: Colors.black.withValues(alpha: 0.06),
                       borderRadius: BorderRadius.circular(8),
-                      border: noteColor != null
-                          ? Border.all(color: noteColor.withValues(alpha: 0.4))
-                          : null,
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (noteColor != null) ...[
-                          Icon(paidDebt ? Icons.check_circle_rounded : Icons.event_available_rounded,
-                              size: 14, color: noteColor),
-                          const SizedBox(width: 5),
-                        ],
-                        Flexible(
-                          child: Text(
-                            m.note!,
-                            style: TextStyle(
-                              color: noteColor ?? context.subtextColor,
-                              fontSize: 12,
-                              fontWeight: noteColor != null ? FontWeight.w700 : FontWeight.normal,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                    child: Text(note, style: TextStyle(color: context.subtextColor, fontSize: 12)),
                   ),
+                ],
+                if (m.payments.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  for (final pay in m.payments)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        '✓ ${formatDateTime(pay.createdAt)} · ${money(pay.amount)} (${_methodLabel(pay.method)})'
+                        '${pay.createdByName != null ? ' — ${pay.createdByName}' : ''}',
+                        style: const TextStyle(fontSize: 11.5, color: _paidGreen, fontWeight: FontWeight.w600),
+                      ),
+                    ),
                 ],
                 if (openDebt) ...[
                   const SizedBox(height: 8),
                   FilledButton.icon(
-                    onPressed: () => _confirmPayDebt(m, pName, totalCost),
+                    onPressed: () => _openPayDialog(m, pName),
                     style: FilledButton.styleFrom(
-                      backgroundColor: paidColor,
+                      backgroundColor: _paidGreen,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                       minimumSize: const Size(0, 34),
@@ -1619,7 +2048,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                     ),
                     icon: const Icon(Icons.payments_rounded, size: 16),
                     label: Text(
-                      totalCost > 0 ? 'To‘lash · ${money(totalCost)}' : 'To‘lash',
+                      'To‘lash · qarz ${money(debtLeft)}',
                       style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
                     ),
                   ),
