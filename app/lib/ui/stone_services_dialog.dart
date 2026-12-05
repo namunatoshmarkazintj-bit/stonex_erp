@@ -3446,6 +3446,12 @@ class _ProductPickerDialogState extends State<_ProductPickerDialog> {
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                       ),
+                                      Text(
+                                        'SKU: ${p.sku.isNotEmpty ? p.sku : 'Yo‘q'}',
+                                        style: TextStyle(fontSize: 11, color: context.mutedColor),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                       const SizedBox(height: 2),
                                       Row(
                                         children: [
