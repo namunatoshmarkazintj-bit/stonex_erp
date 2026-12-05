@@ -213,9 +213,10 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
       }
     }
 
-    Product selected = currentProducts.first;
+    // Mahsulot foydalanuvchi o'zi tanlamaguncha tanlanmaydi
+    Product? selected;
     final qtyCtrl = TextEditingController();
-    final costCtrl = TextEditingController(text: selected.costPrice > 0 ? selected.costPrice.round().toString() : '');
+    final costCtrl = TextEditingController();
     final totalCtrl = TextEditingController();
     final supplierCtrl = TextEditingController();
     final noteCtrl = TextEditingController();
@@ -230,11 +231,13 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
     var savedAny = false;
 
     double calcBaseQty(double qVal) {
-      if (inPachka && selected.hasPachka) {
-        return qVal * (selected.effectiveBoxM2 ?? 1.0);
+      final sel = selected;
+      if (sel == null) return qVal;
+      if (inPachka && sel.hasPachka) {
+        return qVal * (sel.effectiveBoxM2 ?? 1.0);
       }
-      if (inDona && selected.hasDona) {
-        return qVal * (selected.effectiveDonaM2 ?? selected.donaM2 ?? 1.0);
+      if (inDona && sel.hasDona) {
+        return qVal * (sel.effectiveDonaM2 ?? sel.donaM2 ?? 1.0);
       }
       return qVal;
     }
@@ -252,15 +255,17 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
 
     /// Formadagi mahsulotni ro'yxatga qo'shadi; xato bo'lsa matnini qaytaradi
     String? addCurrentTo(List<_PurchaseLine> target) {
+      final sel = selected;
+      if (sel == null) return 'Avval mahsulotni tanlang («Qidirish» tugmasi)';
       final qVal = parseInput(qtyCtrl.text);
       final cVal = parseInput(costCtrl.text);
       if (qVal == null || qVal <= 0) return 'Miqdorni to‘g‘ri kiriting';
       if (cVal == null || cVal < 0) return 'Xarid narxini to‘g‘ri kiriting';
-      final unitLabel = (inPachka && selected.hasPachka)
+      final unitLabel = (inPachka && sel.hasPachka)
           ? 'pachka'
-          : ((inDona && selected.hasDona) ? 'dona' : selected.unit);
+          : ((inDona && sel.hasDona) ? 'dona' : sel.unit);
       target.add(_PurchaseLine(
-        product: selected,
+        product: sel,
         enteredQty: qVal,
         enteredUnit: unitLabel,
         baseQty: calcBaseQty(qVal),
@@ -270,7 +275,9 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
     }
 
     void resetEditor() {
+      selected = null;
       qtyCtrl.clear();
+      costCtrl.clear();
       totalCtrl.clear();
       inDona = false;
       inPachka = false;
@@ -292,6 +299,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) {
+          final sel = selected;
           final q = parseInput(qtyCtrl.text) ?? 0;
           final c = parseInput(costCtrl.text) ?? 0;
           final bQty = calcBaseQty(q);
@@ -393,7 +401,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                           context: context,
                           builder: (c) => _PurchaseProductPickerDialog(
                             products: currentProducts,
-                            current: selected,
+                            current: sel,
                           ),
                         );
                         if (chosen != null) {
@@ -457,8 +465,14 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    '${selected.name}${selected.sortLabel.isNotEmpty ? ' · ${selected.sortLabel}' : ''} (Hozir: ${selected.stock.toStringAsFixed(1)} ${selected.unit})',
-                                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: context.inkColor),
+                                    sel == null
+                                        ? 'Mahsulot tanlanmagan — «Qidirish» ni bosing'
+                                        : '${sel.name}${sel.sortLabel.isNotEmpty ? ' · ${sel.sortLabel}' : ''} (Hozir: ${sel.stock.toStringAsFixed(1)} ${sel.unit})',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: sel == null ? context.mutedColor : context.inkColor,
+                                    ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -572,16 +586,16 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                             controller: qtyCtrl,
                             keyboardType: const TextInputType.numberWithOptions(decimal: true),
                             decoration: InputDecoration(
-                              labelText: 'Miqdor (${inPachka ? 'pachka' : (inDona ? 'dona' : selected.unit)})',
+                              labelText: 'Miqdor (${inPachka ? 'pachka' : (inDona ? 'dona' : (sel?.unit ?? 'birlik'))})',
                               hintText: 'Masalan: 50',
                             ),
                             onChanged: (_) => setS(() => syncTotalFromCost()),
                           ),
                         ),
-                        if (selected.hasPachka) ...[
+                        if (sel != null && sel.hasPachka) ...[
                           const SizedBox(width: 8),
                           FilterChip(
-                            label: Text('pachka (${qty(selected.effectiveBoxM2 ?? 1)} m²)', style: const TextStyle(fontSize: 12)),
+                            label: Text('pachka (${qty(sel.effectiveBoxM2 ?? 1)} m²)', style: const TextStyle(fontSize: 12)),
                             selected: inPachka,
                             onSelected: (v) => setS(() {
                               inPachka = v;
@@ -589,7 +603,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                               syncTotalFromCost();
                             }),
                           ),
-                        ] else if (selected.hasDona) ...[
+                        ] else if (sel != null && sel.hasDona) ...[
                           const SizedBox(width: 8),
                           FilterChip(
                             label: const Text('dona', style: TextStyle(fontSize: 12)),
@@ -613,8 +627,8 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                             controller: costCtrl,
                             keyboardType: const TextInputType.numberWithOptions(decimal: true),
                             decoration: InputDecoration(
-                              labelText: '1 ${selected.unit} tannarxi',
-                              hintText: '1 ${selected.unit} narxi',
+                              labelText: '1 ${sel?.unit ?? 'birlik'} tannarxi',
+                              hintText: '1 ${sel?.unit ?? 'birlik'} narxi',
                               suffixText: 'so‘m',
                             ),
                             onChanged: (_) => setS(() => syncTotalFromCost()),
@@ -2109,7 +2123,7 @@ class _PurchaseProductPickerDialog extends StatefulWidget {
   });
 
   final List<Product> products;
-  final Product current;
+  final Product? current;
 
   @override
   State<_PurchaseProductPickerDialog> createState() => _PurchaseProductPickerDialogState();
@@ -2319,7 +2333,7 @@ class _PurchaseProductPickerDialogState extends State<_PurchaseProductPickerDial
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       itemBuilder: (ctx, idx) {
                         final p = filtered[idx];
-                        final isSel = p.id == widget.current.id;
+                        final isSel = p.id == widget.current?.id;
 
                         return InkWell(
                           onTap: () => Navigator.pop(context, p),

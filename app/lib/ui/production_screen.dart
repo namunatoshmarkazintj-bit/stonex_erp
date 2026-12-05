@@ -1996,7 +1996,9 @@ class _TaskCreateDialogState extends State<TaskCreateDialog> {
     final targetCutItem = cutItem;
     final matching = targetCutItem == null
         ? null
-        : products.where((p) => p.id == targetCutItem.productId || p.name.toLowerCase() == targetCutItem.productName.toLowerCase()).firstOrNull;
+        // Avval ID bo'yicha (bir xil nomli 1-sort / 2-sort adashmasin), topilmasa nom bo'yicha
+        : (products.where((p) => p.id == targetCutItem.productId).firstOrNull ??
+            products.where((p) => p.name.toLowerCase() == targetCutItem.productName.toLowerCase()).firstOrNull);
     final details = targetCutItem == null ? (cutSpec: null, pieces: null, cleanStoneName: null) : _parseCuttingItemDetails(targetCutItem.productName);
 
     setState(() {

@@ -349,20 +349,8 @@ class _StoneServicesDialogState extends State<StoneServicesDialog> {
         // Faqat haqiqiy tosh/kafel mahsulotlarini filtrlaymiz (Akfix, kley, disk va h.k.lar MUTLAQO kiritilmaydi)
         final stones = prods.where((p) => p.isCuttableStone).toList();
         setState(() {
+          // Tosh avtomatik tanlanmaydi: foydalanuvchi o'zi tanlaydi
           _availableProducts = stones;
-          if (_selectedProduct == null && stones.isNotEmpty) {
-            final cart = context.read<CartController>();
-            final cartStoneLine = cart.lines
-                .where((l) => l.product.isCuttableStone)
-                .firstOrNull;
-            final preferredStone = cartStoneLine?.product ??
-                stones.where((p) => p.isTileOrCeramic && (p.tileLength ?? 0) >= 100).firstOrNull ??
-                stones.where((p) => p.isTileOrCeramic).firstOrNull ??
-                stones.firstOrNull;
-            if (preferredStone != null) {
-              _applyProduct(preferredStone, initial: true, fallbackM2: cartStoneLine?.quantity, force: true);
-            }
-          }
         });
       }
     } catch (_) {}
@@ -3242,9 +3230,11 @@ class _ProductPickerDialogState extends State<_ProductPickerDialog> {
       if (c.isNotEmpty) presentCats.add(c);
     }
     const preferredOrder = ['Kafel', 'Kerama granit', 'Marmar', 'Xomashyo', 'Tayyor mahsulot'];
+    // Asosiy tosh toifalari mahsulot bo'lmasa ham doim ko'rinadi
+    const alwaysShown = ['Kafel', 'Kerama granit', 'Marmar'];
     final categories = <String>[
       'Barchasi',
-      ...preferredOrder.where((c) => presentCats.contains(c)),
+      ...preferredOrder.where((c) => alwaysShown.contains(c) || presentCats.contains(c)),
       ...presentCats.where((c) => !preferredOrder.contains(c)),
     ];
     if (!categories.contains(_categoryFilter)) {
