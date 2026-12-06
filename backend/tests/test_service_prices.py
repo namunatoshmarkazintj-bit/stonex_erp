@@ -48,6 +48,12 @@ class ServicePricesTest(unittest.TestCase):
                         json={"prices": {"chamfer": 1}})
         self.assertEqual(r.status_code, 403)
 
+    def test_only_admin_can_edit_company_info(self):
+        body = {"name": "Test", "address": "Manzil", "business_type": "Tosh", "phones": ["+998 90 000-00-00"]}
+        self.assertEqual(self.c.post("/settings/company", headers=self.auth("svckassir"), json=body).status_code, 403)
+        self.assertEqual(self.c.post("/settings/company", headers=self.auth("svcadmin"), json=body).status_code, 200)
+        self.assertEqual(self.c.get("/settings/company").json()["name"], "Test")
+
     def test_negative_price_rejected(self):
         r = self.c.post("/settings/service-prices", headers=self.auth("svcadmin"),
                         json={"prices": {"chamfer": -1}})

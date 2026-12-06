@@ -3047,6 +3047,8 @@ class _SettingsBottomSheet extends StatelessWidget {
                         ),
                       ),
                     ],
+                    // Korxona ma'lumotlarini faqat admin (va tizim muhandisi) o'zgartiradi
+                    if (user.role == Role.admin || user.role == Role.master) ...[
                     const SizedBox(height: 10),
                     SizedBox(
                       width: double.infinity,
@@ -3068,6 +3070,7 @@ class _SettingsBottomSheet extends StatelessWidget {
                         },
                       ),
                     ),
+                    ],
                   ],
                 ),
               );

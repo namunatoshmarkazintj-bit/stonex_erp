@@ -102,9 +102,9 @@ def get_company_info(db: Session = Depends(get_db)):
 def update_company_info(
     data: CompanyInfoIn,
     db: Session = Depends(get_db),
-    user: m.User = Depends(get_current_user),
+    user: m.User = Depends(require_roles(roles.ADMIN)),
 ):
-    """Korxona rekvizitlari va telefon raqamlarini yangilash."""
+    """Korxona rekvizitlari va telefon raqamlarini yangilash (faqat admin)."""
     setting = db.scalar(select(m.AppSetting).where(m.AppSetting.key == "company_info"))
     payload = {
         "name": data.name.strip(),
