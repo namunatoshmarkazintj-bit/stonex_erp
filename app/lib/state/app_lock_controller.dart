@@ -100,22 +100,33 @@ class AppLockController extends ChangeNotifier with WidgetsBindingObserver {
     if (_currentUser == null) return false;
     final savedPin = LocalSecurityStore.getPin(_currentUser!.id);
     if (savedPin == enteredPin.trim()) {
-      final isWithin = WorkStateStore.isWithin30Minutes(_currentUser!.id);
-      _lastUnlockWithin30Min = isWithin;
-      if (!isWithin) {
-        // 30 daqiqadan oshgan bo'lsa, ochiq modal dialoglarni yopamiz
-        try {
-          rootNavigatorKey.currentState?.popUntil((route) => route.isFirst);
-        } catch (_) {}
-        // vaqtinchalik to'ldirilayotgan holat tozalanadi
-        WorkStateStore.clearTemporaryWorkState(_currentUser!.id);
-      }
-      _isLocked = false;
-      _unlockCount++;
-      notifyListeners();
+      _completeUnlock();
       return true;
     }
     return false;
+  }
+
+  /// Telefonda barmoq izi yoki yuz orqali tasdiqlangandan keyin qulfni ochish
+  bool unlockWithBiometrics() {
+    if (_currentUser == null) return false;
+    _completeUnlock();
+    return true;
+  }
+
+  void _completeUnlock() {
+    final isWithin = WorkStateStore.isWithin30Minutes(_currentUser!.id);
+    _lastUnlockWithin30Min = isWithin;
+    if (!isWithin) {
+      // 30 daqiqadan oshgan bo'lsa, ochiq modal dialoglarni yopamiz
+      try {
+        rootNavigatorKey.currentState?.popUntil((route) => route.isFirst);
+      } catch (_) {}
+      // vaqtinchalik to'ldirilayotgan holat tozalanadi
+      WorkStateStore.clearTemporaryWorkState(_currentUser!.id);
+    }
+    _isLocked = false;
+    _unlockCount++;
+    notifyListeners();
   }
 
   /// Ilovani zudlik bilan qulflash (foydalanuvchi qulflash tugmasini bosganda)

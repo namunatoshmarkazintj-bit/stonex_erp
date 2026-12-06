@@ -40,7 +40,7 @@ SERVICE_PRODUCTS = (
     ("SRV-CUT-M2", "Razmer kesish (m²)", "m2", 25000),
     ("SRV-CUT-M", "Kesish (metr)", "metr", 15000),
     ("SRV-CHAMFER", "Faska ochish", "metr", 20000),
-    ("SRV-POLISH-G", "Silliqlash (Granit)", "metr", 30000),
+    ("SRV-POLISH-G", "Silliqlash (Marmar)", "metr", 30000),
     ("SRV-POLISH-C", "Silliqlash (Keramogranit)", "metr", 20000),
     ("SRV-GROOVE", "Chizish", "metr", 10000),
 )
@@ -55,6 +55,10 @@ def ensure_service_products():
         with SessionLocal() as s_db:
             existing = set(s_db.scalars(
                 select(m.Product.sku).where(m.Product.sku.in_([sku for sku, *_ in SERVICE_PRODUCTS]))).all())
+            # Avval "Silliqlash (Granit)" deb yaratilgan xizmat nomini yangilash
+            old_polish = s_db.scalar(select(m.Product).where(m.Product.sku == "SRV-POLISH-G"))
+            if old_polish is not None and old_polish.name == "Silliqlash (Granit)":
+                old_polish.name = "Silliqlash (Marmar)"
             for sku, name, unit, price in SERVICE_PRODUCTS:
                 if sku in existing:
                     continue

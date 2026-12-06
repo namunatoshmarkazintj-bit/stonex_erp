@@ -731,7 +731,7 @@ class _StoneServicesDialogState extends State<StoneServicesDialog> {
           : 'Razmer kesish (Kvadratda)';
     } else if (def.key == 'polish') {
       if (_polishStoneType == 'granite') {
-        serviceDisplayName = 'Silliqlash (Granit)';
+        serviceDisplayName = 'Silliqlash (Marmar)';
       } else {
         serviceDisplayName = 'Silliqlash (Keramogranit)';
       }
@@ -994,7 +994,7 @@ class _StoneServicesDialogState extends State<StoneServicesDialog> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Eni va bo‘yiga qarab kesish, granit va keramagranit silliqlash',
+                          'Eni va bo‘yiga qarab kesish, marmar va keramagranit silliqlash',
                           style: TextStyle(
                             fontSize: 12,
                             color: context.mutedColor,
@@ -1200,7 +1200,7 @@ class _StoneServicesDialogState extends State<StoneServicesDialog> {
                                 ChoiceChip(
                                   avatar: const Icon(Icons.terrain_rounded, size: 18),
                                   label: Text(
-                                    'Granit (${money(StoneServicesStore.getPrice('polish_granite'))} / m)',
+                                    'Marmar (${money(StoneServicesStore.getPrice('polish_granite'))} / m)',
                                     style: TextStyle(
                                       fontSize: 12.5,
                                       fontWeight: _polishStoneType == 'granite' ? FontWeight.w800 : FontWeight.w600,
@@ -2355,7 +2355,7 @@ class _StoneServicesDialogState extends State<StoneServicesDialog> {
                         Text('Turi: ', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: context.mutedColor)),
                         const SizedBox(width: 4),
                         ChoiceChip(
-                          label: const Text('Granit', style: TextStyle(fontSize: 11)),
+                          label: const Text('Marmar', style: TextStyle(fontSize: 11)),
                           selected: _polishStoneType == 'granite',
                           visualDensity: VisualDensity.compact,
                           onSelected: (s) => setState(() => _polishStoneType = 'granite'),
@@ -3043,8 +3043,8 @@ class _ServicesPriceConfigDialogState extends State<ServicesPriceConfigDialog> {
                       context: context,
                     ),
                     _buildServiceCard(
-                      title: 'Silliqlash — Granit',
-                      subtitle: 'Tabiiy granit toshini jilolash va pardozlash',
+                      title: 'Silliqlash — Marmar',
+                      subtitle: 'Tabiiy marmar toshini jilolash va pardozlash',
                       unit: '1 metr',
                       icon: Icons.terrain_rounded,
                       accentColor: const Color(0xFF10B981),

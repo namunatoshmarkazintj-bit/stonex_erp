@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:local_auth/local_auth.dart';
 import 'package:provider/provider.dart';
 
 import '../core/theme.dart';
@@ -23,6 +25,49 @@ class _PinLockScreenState extends State<PinLockScreen> with SingleTickerProvider
   String? _errorMessage;
   late AnimationController _shakeCtrl;
   late final FocusNode _focusNode;
+  final _localAuth = LocalAuthentication();
+  bool _biometricAvailable = false;
+  bool _biometricBusy = false;
+
+  /// Barmoq izi / yuz bilan ochish faqat telefonda (Android, iOS)
+  static bool get _isPhone =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
+
+  Future<void> _initBiometrics() async {
+    if (!_isPhone) return;
+    try {
+      final supported = await _localAuth.isDeviceSupported();
+      final canCheck = await _localAuth.canCheckBiometrics;
+      final enrolled = canCheck ? await _localAuth.getAvailableBiometrics() : const <BiometricType>[];
+      if (!mounted) return;
+      setState(() => _biometricAvailable = supported && canCheck && enrolled.isNotEmpty);
+      if (_biometricAvailable) await _unlockWithBiometrics();
+    } catch (_) {
+      // Qurilmada biometrika yo'q yoki o'chirilgan: PIN kod ishlatiladi
+    }
+  }
+
+  Future<void> _unlockWithBiometrics() async {
+    if (_biometricBusy) return;
+    setState(() => _biometricBusy = true);
+    try {
+      final ok = await _localAuth.authenticate(
+        localizedReason: 'Ilovani ochish uchun barmoq izi yoki yuzingizni tasdiqlang',
+        biometricOnly: true,
+        persistAcrossBackgrounding: true,
+      );
+      if (ok && mounted) {
+        context.read<AppLockController>().unlockWithBiometrics();
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _errorMessage = 'Barmoq izi / yuz tasdiqlanmadi. PIN kodni kiriting');
+      }
+    } finally {
+      if (mounted) setState(() => _biometricBusy = false);
+    }
+  }
 
   @override
   void initState() {
@@ -35,6 +80,7 @@ class _PinLockScreenState extends State<PinLockScreen> with SingleTickerProvider
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _focusNode.requestFocus();
+        _initBiometrics();
       }
     });
   }
@@ -308,6 +354,21 @@ class _PinLockScreenState extends State<PinLockScreen> with SingleTickerProvider
 
                   // Klaviatura (1-9, C, 0, ⌫)
                   _buildKeypad(),
+                  if (_biometricAvailable) ...[
+                    const SizedBox(height: 14),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.neonLime,
+                        side: BorderSide(color: AppColors.neonLime.withValues(alpha: 0.5)),
+                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      onPressed: _biometricBusy ? null : _unlockWithBiometrics,
+                      icon: const Icon(Icons.fingerprint_rounded, size: 22),
+                      label: const Text('Barmoq izi / yuz bilan ochish',
+                          style: TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                  ],
                   const SizedBox(height: 16),
 
                   // Unutdim va Chiqish
