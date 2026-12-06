@@ -54,12 +54,17 @@ class OfflineSyncEngine extends ChangeNotifier {
         debugPrint('[OfflineSyncEngine] ${list.length} ta mahsulot keshlandi.');
       }
 
-      // 2. Mijozlarni olish va keshga saqlash
-      final custs = await api.get('/customers') as List?;
-      if (custs != null) {
-        final list = custs.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-        OfflineCacheStore.saveCustomers(list);
-        debugPrint('[OfflineSyncEngine] ${list.length} ta mijoz keshlandi.');
+      // 2. Mijozlarni olish va keshga saqlash (rolda ruxsat bo'lmasa o'tkazib yuboriladi)
+      try {
+        final custs = await api.get('/customers') as List?;
+        if (custs != null) {
+          final list = custs.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+          OfflineCacheStore.saveCustomers(list);
+          debugPrint('[OfflineSyncEngine] ${list.length} ta mijoz keshlandi.');
+        }
+      } on ApiException catch (e) {
+        if (e.status == null) rethrow; // tarmoq xatosi
+        debugPrint('[OfflineSyncEngine] Mijozlar keshlanmadi: $e');
       }
 
       // 3. Valyuta kursini keshga saqlash
@@ -77,7 +82,8 @@ class OfflineSyncEngine extends ChangeNotifier {
       notifyListeners();
     } catch (e) {
       debugPrint('[OfflineSyncEngine] Preload xabari (oflayn bo\'lishi mumkin): $e');
-      _isOnline = false;
+      // Server javob bergan bo'lsa (403, 500...) internet bor: faqat ulanib bo'lmasa oflayn
+      _isOnline = e is ApiException && e.status != null;
       notifyListeners();
     }
   }
