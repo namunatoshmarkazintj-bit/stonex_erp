@@ -58,8 +58,13 @@ class ServiceSalesTest(unittest.TestCase):
         self.assertEqual(float(self.by_sku("SRV-CUT-M2")["stock"]), 0)
         self.assertEqual(float(next(p for p in self.products() if p["id"] == tile["id"])["stock"]), 8)
 
-        cancel = self.c.post(f"/sales/{sale['id']}/cancel", headers=self.h)
+        no_reason = self.c.post(f"/sales/{sale['id']}/cancel", headers=self.h)
+        self.assertEqual(no_reason.status_code, 400)
+        blank = self.c.post(f"/sales/{sale['id']}/cancel", headers=self.h, json={"reason": "  "})
+        self.assertEqual(blank.status_code, 400)
+        cancel = self.c.post(f"/sales/{sale['id']}/cancel", headers=self.h, json={"reason": "Xato kiritilgan"})
         self.assertIn(cancel.status_code, (200, 201), cancel.text)
+        self.assertIn("Xato kiritilgan", cancel.json().get("note") or "")
         self.assertEqual(float(self.by_sku("SRV-CUT-M2")["stock"]), 0)
         self.assertEqual(float(next(p for p in self.products() if p["id"] == tile["id"])["stock"]), 10)
 

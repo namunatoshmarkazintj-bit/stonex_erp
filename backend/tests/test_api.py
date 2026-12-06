@@ -344,7 +344,7 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(ok_sale.status_code, 201)
 
         # 5. Buyurtmani bekor qilish zaxirani qaytaradi
-        cancel_res = self.c.post(f"/sales/{ord_id}/cancel", headers=self.h)
+        cancel_res = self.c.post(f"/sales/{ord_id}/cancel", headers=self.h, json={"reason": "Mijoz voz kechdi"})
         self.assertEqual(cancel_res.status_code, 200)
 
         # Endi o'sha 15 m2 yana bo'shadi va sotilishi mumkin

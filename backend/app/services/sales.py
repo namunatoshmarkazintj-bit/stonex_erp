@@ -342,19 +342,24 @@ def fulfill_order(db: Session, user: m.User, sale_id: int, fulfill_data: SaleFul
     return sale
 
 
-def cancel_order(db: Session, user: m.User, sale_id: int) -> m.Sale:
+def cancel_order(db: Session, user: m.User, sale_id: int, reason: str | None = None) -> m.Sale:
     """Buyurtma yoki savdoni (chekni) bekor qilish: tovarlar omborga qaytariladi."""
     sale = db.get(m.Sale, sale_id, with_for_update=True)
     if sale is None:
         raise HTTPException(404, "Savdo topilmadi")
     if sale.status == "cancelled":
         raise HTTPException(400, "Ushbu savdo allaqachon bekor qilingan")
+    reason = (reason or "").strip()
+    reason_txt = f" — sabab: {reason}" if reason else ""
+    actor = user.full_name or user.username
+    today_str = m.get_server_now().strftime('%d.%m.%Y')
 
     if sale.status == "order":
         for it in sale.items:
             p = db.get(m.Product, it.product_id, with_for_update=True)
             if p and getattr(p, "reserved_qty", None):
                 p.reserved_qty = max(Decimal(0), p.reserved_qty - it.quantity)
+        sale.note = f"{sale.note or ''} [Buyurtma bekor qilindi: {actor} ({today_str}){reason_txt}]".strip()
     else:
         for it in sale.items:
             if it.quantity > Decimal(0) and not _is_service_id(db, it.product_id):
@@ -365,18 +370,16 @@ def cancel_order(db: Session, user: m.User, sale_id: int) -> m.Sale:
                     kind=m.MV_RETURN,
                     ref_type="sale",
                     ref_id=sale.id,
-                    note=f"Chek #{sale.id} bekor qilindi",
+                    note=f"Chek #{sale.id} bekor qilindi{reason_txt}"[:255],
                     user_id=user.id,
                 )
         sale.total = Decimal(0)
         sale.paid = Decimal(0)
-        today_str = m.get_server_now().strftime('%d.%m.%Y')
-        actor = user.full_name or user.username
-        cancel_note = f"[Bekor qilindi: {actor} ({today_str})]"
+        cancel_note = f"[Bekor qilindi: {actor} ({today_str}){reason_txt}]"
         sale.note = f"{sale.note or ''} {cancel_note}".strip()
         db.add(m.Notification(
             title="Savdo bekor qilindi",
-            message=f"{actor} tomonidan Chek #{sale.id} bekor qilindi.",
+            message=f"{actor} tomonidan Chek #{sale.id} bekor qilindi{reason_txt}.",
             kind="warning",
         ))
 
@@ -384,6 +387,72 @@ def cancel_order(db: Session, user: m.User, sale_id: int) -> m.Sale:
     db.commit()
     db.refresh(sale)
     return sale
+
+def restore_cancelled(db: Session, user: m.User, sale_id: int) -> m.Sale:
+    """Xato bekor qilingan chek yoki buyurtmani tiklash (bekor qilishning teskarisi).
+
+    Chek: summa qatorlardan, to'langan summa to'lovlardan tiklanadi va tovarlar ombordan qayta ayiriladi.
+    Buyurtma: "order" holatiga qaytadi va tovarlar qayta zaxiraga olinadi.
+    """
+    import re
+
+    sale = db.get(m.Sale, sale_id, with_for_update=True)
+    if sale is None:
+        raise HTTPException(404, "Savdo topilmadi")
+    if sale.status != "cancelled":
+        raise HTTPException(400, "Faqat bekor qilingan chekni tiklash mumkin")
+
+    note = sale.note or ""
+    was_order = "[Buyurtma bekor qilindi" in note or "[Bekor qilindi:" not in note
+    actor = user.full_name or user.username
+    today_str = m.get_server_now().strftime('%d.%m.%Y')
+
+    # Qoldiqni tekshirish (xizmatlar omborda hisobga olinmaydi)
+    need: dict[int, Decimal] = {}
+    for it in sale.items:
+        if it.quantity > 0 and not _is_service_id(db, it.product_id):
+            need[it.product_id] = need.get(it.product_id, Decimal(0)) + it.quantity
+    short = []
+    for pid, qty in sorted(need.items()):
+        p = db.get(m.Product, pid, with_for_update=True)
+        if p is None:
+            continue
+        available = get_stock(db, pid) - (getattr(p, "reserved_qty", None) or Decimal(0))
+        if qty > available:
+            short.append(f"{p.name} (kerak {qty}, mavjud {available} {p.unit})")
+    if short:
+        raise HTTPException(400, "Omborda yetarli emas, tiklab bo'lmaydi: " + ", ".join(short[:5]))
+
+    if was_order:
+        for pid, qty in need.items():
+            p = db.get(m.Product, pid)
+            p.reserved_qty = (getattr(p, "reserved_qty", None) or Decimal(0)) + qty
+        sale.status = "order"
+    else:
+        for it in sale.items:
+            if it.product_id in need and it.quantity > 0:
+                add_movement(db, product_id=it.product_id, qty_delta=-it.quantity, kind=m.MV_SALE,
+                             ref_type="sale", ref_id=sale.id, user_id=user.id,
+                             note=f"Chek #{sale.id} tiklandi")
+        items_total = sum((it.line_total or Decimal(0) for it in sale.items), Decimal(0))
+        paid_total = sum((pm.amount or Decimal(0) for pm in sale.payments), Decimal(0))
+        # Xizmat haqi alohida saqlanmaydi: to'lovlar qatorlardan ko'p bo'lsa, summa to'lovlar bo'yicha olinadi
+        sale.total = q2(max(items_total, paid_total))
+        sale.paid = q2(paid_total)
+        sale.status = "completed"
+
+    cleaned = re.sub(r"\s*\[(Buyurtma bekor qilindi|Bekor qilindi):[^\]]*\]", "", note).strip()
+    restore_tag = f"[Tiklandi: {actor} ({today_str})]"
+    sale.note = (f"{cleaned} {restore_tag}".strip())[-255:]
+    db.add(m.Notification(
+        title="Chek tiklandi",
+        message=f"{actor} Chek #{sale.id} ni qayta tikladi (bekor qilish bekor qilindi).",
+        kind="warning",
+    ))
+    db.commit()
+    db.refresh(sale)
+    return sale
+
 
 def process_return(db: Session, user: m.User, sale_id: int, return_items: list, reason: str | None = None, force: bool = False) -> m.Sale:
     """Chek bo'yicha mahsulotni qaytarib olish (Vozvrat).

@@ -54,7 +54,10 @@ abstract class SalesRepository {
     double? payAmount,
     String? payMethod,
   });
-  Future<SaleResult> cancelOrder(int saleId);
+  /// Chek yoki buyurtmani bekor qilish; sabab (izoh) majburiy
+  Future<SaleResult> cancelOrder(int saleId, {required String reason});
+  /// Xato bekor qilingan chek/buyurtmani tiklash (faqat admin)
+  Future<SaleResult> restoreSale(int saleId);
   Future<SaleResult> returnSale(
     int saleId, {
     required List<({int productId, double quantity})> items,

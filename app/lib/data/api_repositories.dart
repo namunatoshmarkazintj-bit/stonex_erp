@@ -379,8 +379,14 @@ class ApiSalesRepository implements SalesRepository {
   }
 
   @override
-  Future<SaleResult> cancelOrder(int saleId) async {
-    final j = await _api.post('/sales/$saleId/cancel') as Map<String, dynamic>;
+  Future<SaleResult> cancelOrder(int saleId, {required String reason}) async {
+    final j = await _api.post('/sales/$saleId/cancel', body: {'reason': reason}) as Map<String, dynamic>;
+    return SaleResult.fromJson(j);
+  }
+
+  @override
+  Future<SaleResult> restoreSale(int saleId) async {
+    final j = await _api.post('/sales/$saleId/restore', body: {}) as Map<String, dynamic>;
     return SaleResult.fromJson(j);
   }
 

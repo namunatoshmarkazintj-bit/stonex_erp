@@ -9,6 +9,7 @@ import '../state/auth_controller.dart';
 import 'common.dart';
 import 'receipt_dialog.dart';
 import 'return_product_dialog.dart';
+import 'cancel_reason_dialog.dart';
 
 class SalesHistoryScreen extends StatefulWidget {
   const SalesHistoryScreen({super.key});
@@ -132,6 +133,25 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
   }
 
   Future<void> _cancelSaleDialog(SaleResult sale) async {
+    final reason = await askCancelReason(
+      context,
+      title: 'Chek #${sale.id} ni bekor qilish',
+      message: 'Chek #${sale.id} (${money(sale.total)}) savdosini bekor qilmoqchimisiz?\n'
+          'Barcha tovarlar omborga qaytariladi va savdo bekor qilingan holatga o‘tadi.',
+    );
+    if (reason == null || !mounted) return;
+    try {
+      await _repo.cancelOrder(sale.id, reason: reason);
+      if (mounted) {
+        showMessage(context, 'Chek #${sale.id} bekor qilindi');
+        _loadSales();
+      }
+    } catch (e) {
+      if (mounted) showMessage(context, e.toString(), error: true);
+    }
+  }
+
+  Future<void> _restoreSaleDialog(SaleResult sale) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -139,35 +159,32 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
           children: [
-            const Icon(Icons.cancel_outlined, color: AppColors.danger, size: 22),
+            const Icon(Icons.restore_rounded, color: AppColors.green, size: 22),
             const SizedBox(width: 8),
-            Text('Chek #${sale.id} ni bekor qilish',
-                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+            Text('Chek #${sale.id} ni tiklash', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
           ],
         ),
         content: Text(
-          'Chek #${sale.id} (${money(sale.total)}) savdosini bekor qilmoqchimisiz?\n\n'
-          'Barcha tovarlar omborga qaytariladi va savdo bekor qilingan holatga o‘tadi.',
+          'Bekor qilingan Chek #${sale.id} qayta tiklansinmi?\n\n'
+          'Summa va to‘lovlar qaytariladi, tovarlar ombordan yana chiqim qilinadi. '
+          'Omborda yetarli tovar bo‘lmasa, tiklab bo‘lmaydi.',
           style: TextStyle(color: context.subtextColor, height: 1.4),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Yo‘q')),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.danger,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Ha, bekor qilish', style: TextStyle(fontWeight: FontWeight.w800)),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.green, foregroundColor: Colors.white),
+            child: const Text('Ha, tiklash', style: TextStyle(fontWeight: FontWeight.w800)),
           ),
         ],
       ),
     );
     if (ok != true || !mounted) return;
     try {
-      await _repo.cancelOrder(sale.id);
+      await _repo.restoreSale(sale.id);
       if (mounted) {
-        showMessage(context, 'Chek #${sale.id} bekor qilindi');
+        showMessage(context, 'Chek #${sale.id} tiklandi');
         _loadSales();
       }
     } catch (e) {
@@ -902,6 +919,18 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                     ),
                     icon: const Icon(Icons.cancel_outlined, size: 16),
                     label: const Text('Bekor qilish', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                  ),
+                if (sale.status == 'cancelled' &&
+                    const {Role.admin, Role.master}.contains(context.read<AuthController?>()?.user?.role))
+                  FilledButton.icon(
+                    onPressed: () => _restoreSaleDialog(sale),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.green,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    ),
+                    icon: const Icon(Icons.restore_rounded, size: 16),
+                    label: const Text('Tiklash', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
                   ),
                 if (sale.status != 'cancelled' && sale.status != 'returned' && sale.total > 0)
                   OutlinedButton.icon(

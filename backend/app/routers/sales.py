@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
@@ -231,9 +232,24 @@ def fulfill(sale_id: int, data: SaleFulfillIn | None = None, db: Session = Depen
     return to_out(svc.fulfill_order(db, user, sale_id, data))
 
 
+class SaleCancelIn(BaseModel):
+    reason: str = Field(default="", max_length=200)
+
+
 @router.post("/{sale_id}/cancel", response_model=SaleOut)
-def cancel(sale_id: int, db: Session = Depends(get_db), user: m.User = Depends(require_roles(roles.ADMIN, roles.CASHIER))):
-    return to_out(svc.cancel_order(db, user, sale_id))
+def cancel(sale_id: int, data: SaleCancelIn | None = Body(default=None), db: Session = Depends(get_db),
+           user: m.User = Depends(require_roles(roles.ADMIN, roles.CASHIER))):
+    """Chek yoki buyurtmani bekor qilish. Sabab (izoh) majburiy."""
+    reason = (data.reason if data else "").strip()
+    if len(reason) < 3:
+        raise HTTPException(400, "Bekor qilish sababini yozing (kamida 3 ta belgi)")
+    return to_out(svc.cancel_order(db, user, sale_id, reason=reason))
+
+
+@router.post("/{sale_id}/restore", response_model=SaleOut)
+def restore(sale_id: int, db: Session = Depends(get_db), user: m.User = Depends(require_roles(roles.ADMIN))):
+    """Xato bekor qilingan chek yoki buyurtmani tiklash (faqat admin)."""
+    return to_out(svc.restore_cancelled(db, user, sale_id))
 
 
 @router.post("/cleanup-zero-cancelled")

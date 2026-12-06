@@ -285,7 +285,9 @@ class _StoneServicesDialogState extends State<StoneServicesDialog> {
   // Qayta ishlanayotgan tosh yoki kafel mahsuloti
   Product? _selectedProduct;
   List<Product> _availableProducts = [];
-  bool _includeStoneInCart = true;
+  bool _includeStoneInCart = false;
+  // Material savatdagi toshdan (o'zimizdan): savatdagi "Kesish" tugmasi orqali kirilganda
+  bool _materialFromCart = false;
 
   // Kesish va o'lchamlar uchun controllerlar
   // Kesiladigan mahsulot o'lchamlari (Kenglik sm va jami Uzunlik metr) - avtomatik yozilmaydi, foydalanuvchi/usta o'zi kiritadi
@@ -408,9 +410,13 @@ class _StoneServicesDialogState extends State<StoneServicesDialog> {
       if (cartLine != null && cartLine.quantity > 0) {
         cartQty ??= cartLine.quantity;
       }
-      _includeStoneInCart = cartLine == null;
+      // Savatdagi tosh orqali kirilgan bo'lsa material avtomatik o'zimizdan (tosh qayta qo'shilmaydi).
+      // Tosh alohida tanlansa hech narsa avtomatik emas: ombordan qo'shishni foydalanuvchi o'zi belgilaydi.
+      _materialFromCart = initial && widget.product != null && cartLine != null;
+      _includeStoneInCart = false;
     } catch (_) {
-      _includeStoneInCart = true;
+      _materialFromCart = false;
+      _includeStoneInCart = false;
     }
 
     if (cartQty != null && cartQty > 0) {
@@ -2143,6 +2149,29 @@ class _StoneServicesDialogState extends State<StoneServicesDialog> {
               ],
             ),
             const SizedBox(height: 8),
+            if (_materialFromCart)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: isDark ? AppColors.neonLime.withValues(alpha: 0.12) : const Color(0xFFF0FDF4),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: isDark ? AppColors.neonLime : const Color(0xFF16A34A)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.inventory_2_rounded,
+                        size: 18, color: isDark ? AppColors.neonLime : const Color(0xFF16A34A)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Material: o‘zimizdan — savatdagi tosh. Faqat xizmat narxi qo‘shiladi',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: context.inkColor),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
             // Tosh narxini ham savatga qo'shish tanlovi
             InkWell(
               onTap: () => setState(() => _includeStoneInCart = !_includeStoneInCart),
@@ -2175,7 +2204,7 @@ class _StoneServicesDialogState extends State<StoneServicesDialog> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Toshning o‘zini ham savatga qo‘shish (ombordan chiqim qilinadi)',
+                            'Material o‘zimizdan: toshni ombordan savatga qo‘shish',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
@@ -2185,7 +2214,7 @@ class _StoneServicesDialogState extends State<StoneServicesDialog> {
                           Text(
                             _includeStoneInCart
                                 ? 'Tosh miqdori: ${qty(_stoneQtyNeeded)} ${p.unit} · Qiymati: ${money(_calculatedStonePrice)}'
-                                : 'Faqat xizmat narxi olinadi (tosh allaqachon savatga kiritilgan)',
+                                : 'Mijoz materiali — faqat xizmat narxi olinadi',
                             style: TextStyle(
                               fontSize: 11,
                               color: context.mutedColor,

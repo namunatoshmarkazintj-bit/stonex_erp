@@ -1027,7 +1027,11 @@ class MockSalesRepository implements SalesRepository {
   }
 
   @override
-  Future<SaleResult> cancelOrder(int saleId) async {
+  Future<SaleResult> restoreSale(int saleId) async =>
+      throw ApiException('Tiklash faqat server bilan ishlaydi', 400);
+
+  @override
+  Future<SaleResult> cancelOrder(int saleId, {required String reason}) async {
     final entry = _s.sales.firstWhere(
       (e) => e.result.id == saleId,
       orElse: () => throw ApiException('Buyurtma topilmadi', 404),

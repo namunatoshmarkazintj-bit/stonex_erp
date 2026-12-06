@@ -9,6 +9,7 @@ import '../domain/models.dart';
 import '../state/auth_controller.dart';
 import 'deliveries_screen.dart';
 import 'receipt_dialog.dart';
+import 'cancel_reason_dialog.dart';
 
 class OrdersScreen extends StatefulWidget {
   const OrdersScreen({super.key, this.onNewOrder});
@@ -45,8 +46,15 @@ class _OrdersScreenState extends State<OrdersScreen> {
     try {
       final repos = context.read<AppRepositories>();
       final allSales = await repos.sales.listSales(limit: 200);
-      // Buyurtmalar: status == 'order' yoki 'cancelled' yoki (status == 'completed' va izohi mavjud/avval buyurtma bo'lgan)
-      final orders = allSales.where((s) => s.isOrder || s.status == 'cancelled' || s.note != null).toList();
+      // Faqat buyurtma qilingan savdolar: kutilayotgan, topshirilgan (fulfilledAt bor) yoki bekor qilingan buyurtma.
+      // Izohning bo'lishi buyurtma belgisi emas (oddiy savdolarda ham izoh bo'ladi).
+      bool isCancelledOrder(SaleResult s) {
+        if (s.status != 'cancelled') return false;
+        final note = s.note ?? '';
+        // Oddiy chek bekor qilinganda izohga "[Bekor qilindi:" yoziladi; buyurtmada "[Buyurtma bekor qilindi"
+        return note.contains('[Buyurtma bekor qilindi') || !note.contains('[Bekor qilindi:');
+      }
+      final orders = allSales.where((s) => s.isOrder || s.fulfilledAt != null || isCancelledOrder(s)).toList();
       if (mounted) {
         setState(() {
           _orders = orders;
@@ -117,35 +125,17 @@ class _OrdersScreenState extends State<OrdersScreen> {
   }
 
   Future<void> _cancelOrder(SaleResult order) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: context.cardColor,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
-          children: [
-            Icon(Icons.warning_amber_rounded, color: Color(0xFFEF4444), size: 24),
-            SizedBox(width: 10),
-            Text('Buyurtmani bekor qilish', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-          ],
-        ),
-        content: Text('Haqiqatan ham #${order.id} sonli buyurtmani bekor qilmoqchimisiz?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Yo‘q')),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
-            child: const Text('Bekor qilish'),
-          ),
-        ],
-      ),
+    final reason = await askCancelReason(
+      context,
+      title: 'Buyurtmani bekor qilish',
+      message: 'Haqiqatan ham #${order.id} sonli buyurtmani bekor qilmoqchimisiz?',
+      confirmLabel: 'Bekor qilish',
     );
-
-    if (confirm != true || !mounted) return;
+    if (reason == null || !mounted) return;
 
     try {
       final repos = context.read<AppRepositories>();
-      await repos.sales.cancelOrder(order.id);
+      await repos.sales.cancelOrder(order.id, reason: reason);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
