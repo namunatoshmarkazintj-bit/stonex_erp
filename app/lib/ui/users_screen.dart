@@ -4016,13 +4016,12 @@ class _UserDialogState extends State<UserDialog> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: _userCtrl,
-                  enabled: !_isEditing,
+                  // Loginni tahrirlashda ham o'zgartirish mumkin (server bandligini tekshiradi)
                   decoration: InputDecoration(
                     labelText: 'Login (foydalanuvchi nomi)',
                     hintText: 'masalan: bobur_uz',
                     prefixIcon: const Icon(Icons.alternate_email_rounded),
-                    helperText:
-                        _isEditing ? 'Loginni o‘zgartirib bo‘lmaydi' : null,
+                    helperText: _isEditing ? 'Loginni o‘zgartirish mumkin (boshqa xodimda band bo‘lmasin)' : null,
                   ),
                 ),
                 const SizedBox(height: 12),

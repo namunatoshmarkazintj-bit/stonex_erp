@@ -28,3 +28,6 @@ backend/uploads/customers/
 apk/
 *.apk
 
+
+# Maxfiy hujjatlar (parollar) repozitoriyga yuklanmaydi
+CREDENTIALS_AND_HANDOVER.md

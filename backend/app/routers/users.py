@@ -78,8 +78,15 @@ def update_user(user_id: int, data: UserUpdate, db: Session = Depends(get_db),
         raise HTTPException(400, "O'zingizni o'chira yoki rolingizni pasaytira olmaysiz")
     if data.full_name is not None:
         u.full_name = data.full_name
-    if data.username is not None and data.username.strip():
-        u.username = data.username.strip()
+    if data.username is not None and data.username.strip() and data.username.strip() != u.username:
+        new_username = data.username.strip()
+        if len(new_username) < 3:
+            raise HTTPException(400, "Login kamida 3 ta belgidan iborat bo'lishi kerak")
+        if new_username.lower() == "master" and u.role != roles.MASTER:
+            raise HTTPException(400, "Bu login tizim uchun band qilingan")
+        if db.scalar(select(User).where(User.username == new_username, User.id != u.id)):
+            raise HTTPException(409, "Bu login boshqa xodimda band")
+        u.username = new_username
     if data.role is not None:
         if data.role == roles.FOREMAN and u.role != roles.FOREMAN:
             existing = db.scalar(select(User).where(User.role == roles.FOREMAN, User.is_active == True, User.id != u.id))
