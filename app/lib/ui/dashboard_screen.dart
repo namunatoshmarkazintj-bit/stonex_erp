@@ -2350,9 +2350,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
             'Omborda butunlay tugagan! Zudlik bilan xarid yoki ishlab chiqarish kerak.';
         recommended = (daily * 30).clamp(20.0, 300.0).roundToDouble();
       } else if (stock < 15 || daysLeft <= 5) {
-        urgency = 'critical';
+        // Tugash arafasida: "Kam" guruhida (birinchi navbatda), "Tugagan" faqat qoldig'i 0
+        urgency = 'warning';
         reason =
-            'Zaxira ~$daysLeft kunga yetadi (Kunlik sotuv: ~${daily.toStringAsFixed(1)} ${p.unit}).';
+            'Tez orada tugaydi! Zaxira ~$daysLeft kunga yetadi (Kunlik sotuv: ~${daily.toStringAsFixed(1)} ${p.unit}).';
         recommended = ((daily * 30) - stock).clamp(10.0, 250.0).roundToDouble();
       } else if (stock < 35 || daysLeft <= 14) {
         urgency = 'warning';
@@ -2584,7 +2585,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                             size: 12, color: AppColors.danger),
                                         SizedBox(width: 3),
                                         Flexible(
-                                          child: Text('Kritik',
+                                          child: Text('Tugagan',
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
@@ -2754,7 +2755,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               ),
                               const SizedBox(width: 6),
                               ChoiceChip(
-                                label: Text('Kritik (${critical.length})',
+                                label: Text('Tugagan (${critical.length})',
                                     style: const TextStyle(fontSize: 11)),
                                 selected: filter == 'critical',
                                 onSelected: (_) =>
@@ -2804,16 +2805,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 final item = filteredItems[i];
                                 final isCrit = item.urgency == 'critical';
                                 final isWarn = item.urgency == 'warning';
-                                final isOut = item.currentStock <= 0;
 
                                 Color statusColor = AppColors.green;
                                 String statusText =
                                     'Yetarli (~${item.daysRemaining}k)';
                                 if (isCrit) {
                                   statusColor = AppColors.danger;
-                                  statusText = isOut
-                                      ? 'Tugagan'
-                                      : 'Kritik (~${item.daysRemaining}k)';
+                                  statusText = 'Tugagan';
                                 } else if (isWarn) {
                                   statusColor = const Color(0xFFD97706);
                                   statusText = 'Kam (~${item.daysRemaining}k)';
