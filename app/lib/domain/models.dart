@@ -1253,6 +1253,31 @@ class SaleResult {
     return null;
   }
 
+  /// Chegirma (aksiya) summasi raqamda — izohdagi "[Chegirma: 43 200 so'm]" dan
+  double get discountAmount {
+    final t = discountText;
+    if (t == null) return 0;
+    return double.tryParse(t.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+  }
+
+  static final RegExp _serviceFeeRe =
+      RegExp(r'\[Xizmat\s*\(([^)]*)\):\s*\+?([^\]]+)\]', caseSensitive: false);
+
+  /// Sotuvga qo'shilgan xizmat haqi nomi, masalan "Xizmat (Kesish)"
+  String? get serviceFeeLabel {
+    final m = note == null ? null : _serviceFeeRe.firstMatch(note!);
+    if (m == null) return null;
+    final name = m.group(1)?.trim() ?? '';
+    return name.isEmpty ? 'Xizmat' : 'Xizmat ($name)';
+  }
+
+  /// Sotuvga qo'shilgan xizmat haqi summasi raqamda
+  double get serviceFeeAmount {
+    final m = note == null ? null : _serviceFeeRe.firstMatch(note!);
+    if (m == null) return 0;
+    return double.tryParse(m.group(2)!.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+  }
+
   String? get cleanNote {
     if (note == null) return null;
     var cleaned = note!

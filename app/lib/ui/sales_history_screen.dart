@@ -887,6 +887,41 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                         ],
                       ),
                     ),
+                  // Xizmat haqi va aksiya (chegirma)
+                  if (sale.serviceFeeAmount > 0 || sale.discountAmount > 0) ...[
+                    const Divider(height: 14),
+                    if (sale.serviceFeeAmount > 0)
+                      _summaryLine(
+                        context,
+                        icon: Icons.handyman_rounded,
+                        label: sale.serviceFeeLabel ?? 'Xizmat',
+                        value: '+${money(sale.serviceFeeAmount)}',
+                        color: const Color(0xFF0284C7),
+                      ),
+                    if (sale.discountAmount > 0) ...[
+                      () {
+                        final itemsSum = sale.items.fold<double>(0, (a, it) => a + it.lineTotal);
+                        final before = itemsSum + sale.discountAmount;
+                        final pct = before > 0 ? sale.discountAmount / before * 100 : 0;
+                        return Column(children: [
+                          _summaryLine(
+                            context,
+                            icon: Icons.receipt_long_rounded,
+                            label: 'Chegirmasiz narxda',
+                            value: money(before),
+                            color: context.subtextColor,
+                          ),
+                          _summaryLine(
+                            context,
+                            icon: Icons.local_offer_rounded,
+                            label: 'Aksiya (chegirma) · ${pct.toStringAsFixed(pct < 10 ? 1 : 0)}%',
+                            value: '−${money(sale.discountAmount)}',
+                            color: AppColors.danger,
+                          ),
+                        ]);
+                      }(),
+                    ],
+                  ],
                 ],
               ),
             ),
@@ -962,4 +997,24 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     ),
   );
 }
+}
+
+
+/// Chek kartasidagi xizmat haqi / aksiya qatori
+Widget _summaryLine(BuildContext context,
+    {required IconData icon, required String label, required String value, required Color color}) {
+  return Padding(
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(
+      children: [
+        Icon(icon, size: 15, color: color),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(label,
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: color)),
+        ),
+        Text(value, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: color)),
+      ],
+    ),
+  );
 }
