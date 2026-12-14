@@ -3098,53 +3098,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   borderRadius: BorderRadius.circular(14)),
                             ),
                           ),
-                          const SizedBox(height: 8),
-                          OutlinedButton.icon(
-                            onPressed: () {
-                              Navigator.pop(ctx);
-                              _openQuickProduction();
-                            },
-                            icon: const Icon(
-                                Icons.precision_manufacturing_rounded,
-                                size: 16),
-                            label: const Text('Sexga topshiriq ochish',
-                                style: TextStyle(fontWeight: FontWeight.w700)),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: ctx.inkColor,
-                              side: BorderSide(color: ctx.borderColor),
-                              padding: const EdgeInsets.symmetric(vertical: 11),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14)),
-                            ),
-                          ),
                         ],
                       )
                     else
                       Row(
                         children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () {
-                                Navigator.pop(ctx);
-                                _openQuickProduction();
-                              },
-                              icon: const Icon(
-                                  Icons.precision_manufacturing_rounded,
-                                  size: 16),
-                              label: const Text('Sexga topshiriq ochish',
-                                  style:
-                                      TextStyle(fontWeight: FontWeight.w700)),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: ctx.inkColor,
-                                side: BorderSide(color: ctx.borderColor),
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 12),
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14)),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
                           Expanded(
                             child: FilledButton.icon(
                               onPressed: () {
