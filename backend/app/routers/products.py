@@ -16,8 +16,57 @@ from ..database import get_db
 from ..deps import get_current_user, require_roles
 from ..schemas import ProductIn, ProductOut, ProductUpdate
 from ..services.stock import add_movement, get_stock, stock_map
+from ..services.price_log import log_changes, snapshot
 
 router = APIRouter(prefix="/products", tags=["products"])
+
+
+_PRICE_FIELD_LABELS = {
+    "price": "Sotuv narxi",
+    "cost_price": "Tannarx",
+    "price_sort1": "1-sort narxi",
+    "price_sort1_5": "1.5-sort narxi",
+    "price_sort2": "2-sort narxi",
+}
+_PRICE_SOURCE_LABELS = {
+    "edit": "Mahsulot tahrirlandi",
+    "purchase": "Xarid (o'rtacha tannarx)",
+    "purchase_edit": "Xarid tahrirlandi",
+}
+
+
+def _price_log_out(r: "m.ProductPriceLog") -> dict:
+    return {
+        "id": r.id,
+        "product_id": r.product_id,
+        "product_name": r.product_name,
+        "field": r.field,
+        "field_label": _PRICE_FIELD_LABELS.get(r.field, r.field),
+        "old_value": float(r.old_value) if r.old_value is not None else None,
+        "new_value": float(r.new_value) if r.new_value is not None else None,
+        "source": r.source,
+        "source_label": _PRICE_SOURCE_LABELS.get(r.source, r.source),
+        "user_name": r.user_name,
+        "created_at": r.created_at.isoformat() if r.created_at else None,
+    }
+
+
+@router.get("/price-history")
+def price_history_all(limit: int = 300, db: Session = Depends(get_db),
+                      _: m.User = Depends(require_roles(roles.ADMIN))):
+    """Barcha mahsulotlar narxi o'zgarishlari (oxirgilari birinchi)."""
+    rows = db.scalars(select(m.ProductPriceLog).order_by(m.ProductPriceLog.id.desc())
+                      .limit(max(1, min(limit, 2000)))).all()
+    return [_price_log_out(r) for r in rows]
+
+
+@router.get("/{product_id}/price-history")
+def price_history(product_id: int, limit: int = 200, db: Session = Depends(get_db),
+                  _: m.User = Depends(require_roles(roles.ADMIN))):
+    """Bitta mahsulot narxi va tannarxi o'zgarishlari tarixi."""
+    rows = db.scalars(select(m.ProductPriceLog).where(m.ProductPriceLog.product_id == product_id)
+                      .order_by(m.ProductPriceLog.id.desc()).limit(max(1, min(limit, 1000)))).all()
+    return [_price_log_out(r) for r in rows]
 
 UPLOAD_DIR = Path(__file__).resolve().parent.parent.parent / "uploads" / "products"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
@@ -182,12 +231,14 @@ def create_product(data: ProductIn, db: Session = Depends(get_db),
 
 @router.patch("/{product_id}", response_model=ProductOut)
 def update_product(product_id: int, data: ProductUpdate, db: Session = Depends(get_db),
-                   _: m.User = Depends(require_roles(roles.ADMIN))):
+                   user: m.User = Depends(require_roles(roles.ADMIN))):
     p = db.get(m.Product, product_id)
     if p is None:
         raise HTTPException(404, "Mahsulot topilmadi")
+    before = snapshot(p)
     for field, value in data.model_dump(exclude_unset=True).items():
         setattr(p, field, value or None if field in ("sku", "qr_code") else value)
+    log_changes(db, p, before, user, "edit")
     try:
         db.commit()
     except IntegrityError:

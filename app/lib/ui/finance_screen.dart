@@ -594,7 +594,8 @@ class _FinanceScreenState extends State<FinanceScreen> {
           _KpiData(
             title: 'Jami Savdo & Tushum',
             value: money(s.revenue),
-            subtitle: 'Kassaga tushgan: ${money(s.cashCollected)}',
+            subtitle: 'Kassaga tushgan: ${money(s.cashCollected)}'
+                '${s.refunds > 0 ? ' · Mijozlarga qaytarilgan: ${money(s.refunds)}' : ''}',
             icon: Icons.trending_up_rounded,
             color: const Color(0xFF10B981),
           ),

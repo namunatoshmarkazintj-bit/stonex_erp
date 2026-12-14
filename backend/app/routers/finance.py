@@ -51,11 +51,14 @@ def summary(
             c.append(col <= datetime.combine(date_to, time.max))
         return c
 
-    revenue = _sum(db, m.Sale.total, *rng(m.Sale.created_at))
-    cogs = _sum(db, m.Sale.total_cost, *rng(m.Sale.created_at))
-    cash = _sum(db, m.Payment.amount, *rng(m.Payment.created_at))
+    not_cancelled = m.Sale.status != "cancelled"
+    revenue = _sum(db, m.Sale.total, not_cancelled, *rng(m.Sale.created_at))
+    cogs = _sum(db, m.Sale.total_cost, not_cancelled, *rng(m.Sale.created_at))
+    # Kassaga tushgan pul = to'lovlar - mijozlarga qaytarilgan pul
+    refunds = _sum(db, m.Expense.amount, m.Expense.type == "refund", *rng(m.Expense.created_at))
+    cash = _sum(db, m.Payment.amount, *rng(m.Payment.created_at)) - refunds
     expenses = _sum(db, m.Expense.amount, m.Expense.type == "expense", *rng(m.Expense.created_at))
-    receivables = _sum(db, m.Sale.total - m.Sale.paid)  # umumiy, davrga bog'liq emas
+    receivables = _sum(db, m.Sale.total - m.Sale.paid, not_cancelled)  # umumiy, davrga bog'liq emas
     gross = revenue - cogs
 
     # Ombordagi tovarlar qiymati (sotuv narxida va tannarxda)
@@ -82,6 +85,7 @@ def summary(
         receivables=receivables,
         stock_value=q2(stock_value),
         stock_cost_value=q2(stock_cost_value),
+        refunds=refunds,
     )
 
 
@@ -129,7 +133,10 @@ def list_transactions(
         stmt_exp = stmt_exp.where(m.Expense.created_at >= datetime.combine(date_from, time.min))
     if date_to:
         stmt_exp = stmt_exp.where(m.Expense.created_at <= datetime.combine(date_to, time.max))
-    if real_type:
+    if real_type == "expense":
+        # Mijozga qaytarilgan pul ham kassadan chiqim sifatida ko'rinadi
+        stmt_exp = stmt_exp.where(m.Expense.type.in_(("expense", "refund")))
+    elif real_type:
         stmt_exp = stmt_exp.where(m.Expense.type == real_type)
     if real_cat:
         stmt_exp = stmt_exp.where(m.Expense.category == real_cat)
@@ -140,7 +147,7 @@ def list_transactions(
         items.append(
             FinanceTransactionOut(
                 id=e.id,
-                type=e.type or "expense",
+                type="expense" if e.type == "refund" else (e.type or "expense"),
                 category=e.category,
                 amount=e.amount,
                 payment_method=e.payment_method or "cash",
@@ -265,7 +272,8 @@ def monthly_comparison(
     def calc_period(s_date: date, e_date: date, m_name: str, yr: int) -> MonthStats:
         cond_sales = [
             m.Sale.created_at >= datetime.combine(s_date, time.min),
-            m.Sale.created_at <= datetime.combine(e_date, time.max)
+            m.Sale.created_at <= datetime.combine(e_date, time.max),
+            m.Sale.status != "cancelled",
         ]
         cond_exp = [
             m.Expense.created_at >= datetime.combine(s_date, time.min),
@@ -320,7 +328,7 @@ def revenue_breakdown(
     _: m.User = Depends(_admin_or_cashier),
 ):
     """Nimadan ko'p pul tushdi (Kategoriyalar, mahsulotlar, xizmatlar va to'lov turlari bo'yicha)."""
-    conds = []
+    conds = [m.Sale.status != "cancelled"]  # bekor qilingan cheklar tushum emas
     if date_from:
         conds.append(m.Sale.created_at >= datetime.combine(date_from, time.min))
     if date_to:

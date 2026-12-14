@@ -1554,7 +1554,8 @@ class FinanceSummary {
       netProfit,
       receivables,
       stockValue,
-      stockCostValue;
+      stockCostValue,
+      refunds;
 
   const FinanceSummary({
     required this.revenue,
@@ -1566,6 +1567,7 @@ class FinanceSummary {
     required this.receivables,
     this.stockValue = 0,
     this.stockCostValue = 0,
+    this.refunds = 0,
   });
 
   factory FinanceSummary.fromJson(Map<String, dynamic> j) => FinanceSummary(
@@ -1576,6 +1578,7 @@ class FinanceSummary {
         expenses: parseNum(j['expenses']),
         netProfit: parseNum(j['net_profit']),
         receivables: parseNum(j['receivables']),
+        refunds: parseNum(j['refunds']),
         stockValue: parseNum(j['stock_value']),
         stockCostValue: parseNum(j['stock_cost_value']),
       );

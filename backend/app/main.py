@@ -56,6 +56,17 @@ async def lifespan(_: FastAPI):
         # Master/admin parollari faqat muhitdagi xeshdan olinadi (kodda parol yo'q)
         from .account_secrets import sync_privileged_accounts
         sync_privileged_accounts()
+
+        # Oldin bekor qilingan / qaytarilgan cheklarning qaytarilgan puli moliyada bir marta yoziladi
+        try:
+            from .database import SessionLocal
+            from .services.refunds import backfill_refunds
+            with SessionLocal() as _db:
+                n = backfill_refunds(_db)
+                if n:
+                    print(f"Qaytarilgan pul yozuvlari qo'shildi: {n} ta chek")
+        except Exception as e:
+            print(f"Qaytarilgan pul yozuvlari xabari: {e}")
     except Exception as e:
         print(f"Boshlang'ich seed xabari: {e}")
     yield

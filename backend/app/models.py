@@ -225,6 +225,21 @@ class Expense(Base):
     creator: Mapped["User"] = relationship(foreign_keys=[created_by], lazy="select")
 
 
+class ProductPriceLog(Base):
+    """Mahsulot narxi / tannarxi o'zgarishlari tarixi (kim, qachon, qanchadan qanchaga)."""
+    __tablename__ = "product_price_logs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"), index=True)
+    product_name: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    field: Mapped[str] = mapped_column(String(32))  # price | cost_price | price_sort1 | ...
+    old_value: Mapped[Decimal | None] = mapped_column(MONEY, nullable=True)
+    new_value: Mapped[Decimal | None] = mapped_column(MONEY, nullable=True)
+    source: Mapped[str] = mapped_column(String(32), default="edit")  # edit | purchase | purchase_edit
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    user_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
 class ProductionTask(Base):
     __tablename__ = "production_tasks"
     id: Mapped[int] = mapped_column(primary_key=True)

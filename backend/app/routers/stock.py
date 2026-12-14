@@ -13,6 +13,7 @@ from ..schemas import (AdjustIn, MovementOut, PurchaseIn, PurchasePaymentOut, Pu
                        PurchaseUpdateIn)
 from ..services.sales import to_base_qty
 from ..services.stock import add_movement, get_stock
+from ..services.price_log import log_changes, snapshot
 from ..units import q2, q3
 
 router = APIRouter(prefix="/stock", tags=["stock"])
@@ -141,7 +142,9 @@ def purchase(data: PurchaseIn, db: Session = Depends(get_db), admin: m.User = De
             paid = Decimal(0) if data.payment_method == "debt" else total
         if paid > total:
             raise HTTPException(400, "To'langan summa xarid summasidan katta bo'lmasligi kerak")
+    _before = snapshot(p)
     p.cost_price = q2((old_stock * p.cost_price + qty * data.unit_cost) / new_stock)
+    log_changes(db, p, _before, admin, "purchase")
     mv = add_movement(db, product_id=p.id, qty_delta=qty, kind=m.MV_PURCHASE, note=data.note,
                       user_id=admin.id)
     mv.unit_cost = unit_cost
@@ -315,7 +318,9 @@ def update_purchase(
         if new_stock > 0:
             value = cur * (p.cost_price or Decimal(0)) - old_qty * old_cost + new_qty * new_cost
             if value >= 0:
+                _before = snapshot(p)
                 p.cost_price = q2(value / new_stock)
+                log_changes(db, p, _before, admin, "purchase_edit")
         p.stock = new_stock
         mv.qty_delta = new_qty
         mv.unit_cost = new_cost

@@ -1,0 +1,118 @@
+"""Mijozga qaytarilgan pul moliyada va mahsulot narxi tarixi."""
+import os
+import tempfile
+import unittest
+from decimal import Decimal
+
+os.environ.setdefault("DATABASE_URL", "sqlite:///" + os.path.join(tempfile.mkdtemp(), "refunds.db"))
+os.environ.setdefault("ADMIN_PASSWORD", "admin-test-123")
+
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import select  # noqa: E402
+
+from app import models as m  # noqa: E402
+from app.database import Base, SessionLocal, engine  # noqa: E402
+from app.main import app  # noqa: E402
+from app.security import hash_password  # noqa: E402
+from app.services.refunds import backfill_refunds  # noqa: E402
+
+
+class RefundsAndPriceLogTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if engine.dialect.name != "sqlite":
+            raise unittest.SkipTest("Faqat vaqtinchalik SQLite bazada ishga tushiriladi")
+        Base.metadata.create_all(engine)
+        with SessionLocal() as db:
+            db.add(m.User(username="refadmin", full_name="Ref Admin", role="admin",
+                          password_hash=hash_password("p"), is_active=True))
+            db.commit()
+        cls.c = TestClient(app)
+        r = cls.c.post("/auth/login", json={"username": "refadmin", "password": "p"})
+        cls.h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+    def make(self, name, stock=20, price=100, cost=50):
+        r = self.c.post("/products", headers=self.h, json={
+            "name": name, "unit": "m2", "price": price, "cost_price": cost, "initial_stock": stock})
+        self.assertEqual(r.status_code, 201, r.text)
+        return r.json()["id"]
+
+    def sell(self, pid, qty, paid):
+        r = self.c.post("/sales", headers=self.h, json={
+            "items": [{"product_id": pid, "quantity": qty, "unit": "base"}], "paid_amount": paid,
+            "customer_name": "Test mijoz", "customer_phone": "+998900000000"})
+        self.assertEqual(r.status_code, 201, r.text)
+        return r.json()["id"]
+
+    def refunds(self, sid):
+        with SessionLocal() as db:
+            return [(e.amount, e.note) for e in db.scalars(select(m.Expense).where(
+                m.Expense.type == "refund", m.Expense.note.like(f"%:{sid}]%"))).all()]
+
+    def test_cancel_records_refund_and_zeroes_cost(self):
+        pid = self.make("Ref bekor plitka")
+        before = self.c.get("/finance/summary", headers=self.h).json()
+        sid = self.sell(pid, 3, 300)
+        r = self.c.post(f"/sales/{sid}/cancel", headers=self.h, json={"reason": "xato chek"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual([float(a) for a, _ in self.refunds(sid)], [300.0])
+        with SessionLocal() as db:
+            self.assertEqual(db.get(m.Sale, sid).total_cost, Decimal(0))
+        after = self.c.get("/finance/summary", headers=self.h).json()
+        # bekor qilingan chek kassani ham, tushumni ham, tannarxni ham o'zgartirmaydi
+        self.assertAlmostEqual(float(after["cash_collected"]), float(before["cash_collected"]), places=2)
+        self.assertAlmostEqual(float(after["revenue"]), float(before["revenue"]), places=2)
+        self.assertAlmostEqual(float(after["cogs"]), float(before["cogs"]), places=2)
+        self.assertAlmostEqual(float(after["refunds"]) - float(before["refunds"]), 300, places=2)
+        tx = self.c.get("/finance/transactions?type=expense", headers=self.h).json()
+        self.assertTrue(any(t["category"] == "Mijozga qaytarilgan pul" and f"#{sid}" in (t["note"] or "")
+                            for t in tx))
+
+        # Tiklanganda qaytarilgan pul yozuvi o'chadi va tannarx qaytadi
+        r = self.c.post(f"/sales/{sid}/restore", headers=self.h)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.refunds(sid), [])
+        with SessionLocal() as db:
+            self.assertEqual(db.get(m.Sale, sid).total_cost, Decimal("150.00"))
+
+    def test_return_records_cash_refund_only(self):
+        pid = self.make("Ref qaytarish plitka")
+        sid = self.sell(pid, 4, 300)  # 400 so'mlik, 100 qarz
+        r = self.c.post(f"/sales/{sid}/return", headers=self.h, json={
+            "items": [{"product_id": pid, "quantity": 2}], "reason": "ortib qoldi"})
+        self.assertEqual(r.status_code, 200, r.text)
+        # 200 qaytdi: 100 qarzdan ayrildi, 100 naqd qaytarildi
+        self.assertEqual([float(a) for a, _ in self.refunds(sid)], [100.0])
+
+    def test_backfill_old_returns_once(self):
+        pid = self.make("Ref eski plitka")
+        sid = self.sell(pid, 2, 200)
+        with SessionLocal() as db:  # eski kod: qaytarishda to'lov o'zgarmagan, yozuv yo'q
+            s = db.get(m.Sale, sid)
+            s.status, s.total, s.paid = "returned", Decimal(0), Decimal(0)
+            s.note = (s.note or "") + " [Qaytarildi: 200 so'm (01.12.2026)]"
+            db.commit()
+            self.assertGreaterEqual(backfill_refunds(db), 1)
+            self.assertEqual(backfill_refunds(db), 0)
+        self.assertEqual([float(a) for a, _ in self.refunds(sid)], [200.0])
+
+    def test_price_history(self):
+        pid = self.make("Ref narx plitka", price=90172.5, cost=81756.4)
+        r = self.c.patch(f"/products/{pid}", headers=self.h, json={"price": 95000})
+        self.assertEqual(r.status_code, 200, r.text)
+        r = self.c.post("/stock/purchase", headers=self.h, json={
+            "product_id": pid, "quantity": 20, "unit_cost": 70000})
+        self.assertEqual(r.status_code, 201, r.text)
+        hist = self.c.get(f"/products/{pid}/price-history", headers=self.h).json()
+        fields = [(h["field"], h["source"]) for h in hist]
+        self.assertIn(("price", "edit"), fields)
+        self.assertIn(("cost_price", "purchase"), fields)
+        edit = next(h for h in hist if h["field"] == "price")
+        self.assertEqual((edit["old_value"], edit["new_value"]), (90172.5, 95000.0))
+        self.assertEqual(edit["user_name"], "Ref Admin")
+        all_rows = self.c.get("/products/price-history", headers=self.h).json()
+        self.assertTrue(any(h["product_id"] == pid for h in all_rows))
+
+
+if __name__ == "__main__":
+    unittest.main()
