@@ -222,7 +222,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
-                            flex: 4,
+                            flex: 1,
                             child: _buildRecentOrdersCard(
                               f,
                               displaySales,
@@ -231,7 +231,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ),
                           const SizedBox(width: 16),
                           Expanded(
-                            flex: 3,
+                            flex: 1,
                             child: _buildRestockAiCard(
                               products,
                               sales,
@@ -240,7 +240,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ),
                           const SizedBox(width: 16),
                           Expanded(
-                            flex: 3,
+                            flex: 1,
                             child: _buildTasksQueueCard(
                               tasks,
                               height: 390,
@@ -1755,6 +1755,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildTagsAndStockTableCard(List<Product> products, {double? height}) {
+    products = products.where((p) => !_isServiceProduct(p)).toList();
     final lowStock =
         products.where((p) => p.stock > 0 && p.stock <= p.minStock).toList();
     final outOfStock = products.where((p) => p.stock <= 0).toList();
@@ -2323,8 +2324,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
   // 3. Pastki o'rta: AI Zaxira Tavsiyasi (AI Restock Recommendation)
   // ---------------------------------------------------------------------------
 
+  /// Xizmatlar (kesish, faska, silliqlash...) omborda saqlanmaydi: qoldiq tahlilida hisobga olinmaydi
+  static bool _isServiceProduct(Product p) =>
+      p.isService || p.sku.trim().toUpperCase().startsWith('SRV-');
+
   List<AiRestockItem> _calculateAiRecommendations(
       List<Product> products, List<SaleResult> sales) {
+    products = products.where((p) => !_isServiceProduct(p)).toList();
     final salesVolume = <int, double>{};
     for (final s in sales) {
       for (final it in s.items) {
@@ -3327,7 +3333,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     const SizedBox(width: 4),
                     Text(
                       critical.isNotEmpty
-                          ? '${critical.length} ta kritik'
+                          ? '${critical.length} ta tugagan'
                           : (warning.isNotEmpty
                               ? '${warning.length} ta kam'
                               : 'Optimal'),
@@ -3448,154 +3454,76 @@ class _DashboardScreenState extends State<DashboardScreen> {
               final itemsListView = urgentList.isNotEmpty
                   ? ListView.separated(
                       padding: EdgeInsets.zero,
-                      itemCount: urgentList.take(2).length,
+                      itemCount: height == null
+                          ? urgentList.take(8).length
+                          : urgentList.length,
                       shrinkWrap: height == null,
-                      physics: const NeverScrollableScrollPhysics(),
-                      separatorBuilder: (_, __) => const SizedBox(height: 7),
+                      physics: height == null
+                          ? const NeverScrollableScrollPhysics()
+                          : const ClampingScrollPhysics(),
+                      separatorBuilder: (_, __) => Divider(
+                          height: 1, color: context.borderColor.withValues(alpha: 0.6)),
                       itemBuilder: (_, i) {
                         final it = urgentList[i];
                         final isCrit = it.urgency == 'critical';
                         final isOut = it.currentStock <= 0;
+                        final color = isOut
+                            ? AppColors.danger
+                            : (isCrit ? AppColors.danger : const Color(0xFFD97706));
+                        final status = isOut
+                            ? 'Tugagan'
+                            : (it.daysRemaining <= 5
+                                ? '~${it.daysRemaining} kun'
+                                : '${qty(it.currentStock)} ${it.product.unit}');
 
-                        return Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 7),
-                          decoration: BoxDecoration(
-                            color: context.isDark
-                                ? const Color(0xFF1A222C)
-                                : const Color(0xFFF9FAFB),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: isCrit
-                                  ? AppColors.danger.withValues(alpha: 0.3)
-                                  : context.borderColor,
-                            ),
-                          ),
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
                           child: Row(
                             children: [
-                              ProductThumbnail(
-                                imageUrl: it.product.imageUrl,
-                                name: it.product.name,
-                                size: 34,
-                                borderRadius: 10,
+                              Container(
+                                width: 7,
+                                height: 7,
+                                decoration: BoxDecoration(
+                                    color: color, shape: BoxShape.circle),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      it.product.name,
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 12,
-                                        color: context.inkColor,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Wrap(
-                                      spacing: 4,
-                                      runSpacing: 2,
-                                      crossAxisAlignment:
-                                          WrapCrossAlignment.center,
-                                      children: [
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 5, vertical: 1.5),
-                                          decoration: BoxDecoration(
-                                            color: isOut
-                                                ? AppColors.danger
-                                                    .withValues(alpha: 0.15)
-                                                : (isCrit
-                                                    ? const Color(0xFFF59E0B)
-                                                        .withValues(alpha: 0.15)
-                                                    : context.borderColor
-                                                        .withValues(
-                                                            alpha: 0.3)),
-                                            borderRadius:
-                                                BorderRadius.circular(6),
-                                          ),
-                                          child: Text(
-                                            isOut
-                                                ? '🔥 Tugagan'
-                                                : (it.daysRemaining <= 5
-                                                    ? '⏳ ~${it.daysRemaining} kun'
-                                                    : 'Qoldiq: ${qty(it.currentStock)}'),
-                                            style: TextStyle(
-                                              fontSize: 9.5,
-                                              fontWeight: FontWeight.w700,
-                                              color: isOut
-                                                  ? AppColors.danger
-                                                  : (isCrit
-                                                      ? const Color(0xFFD97706)
-                                                      : context.mutedColor),
-                                            ),
-                                          ),
-                                        ),
-                                        Text(
-                                          '~${it.dailyBurn.toStringAsFixed(1)} ${it.product.unit}/k',
-                                          style: TextStyle(
-                                              fontSize: 9.5,
-                                              color: context.mutedColor),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ],
-                                    ),
-                                  ],
+                                child: Text(
+                                  it.product.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12,
+                                    color: context.inkColor,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 6),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 6, vertical: 2.5),
-                                    decoration: BoxDecoration(
-                                      color: isCrit
-                                          ? AppColors.danger
-                                              .withValues(alpha: 0.12)
-                                          : (context.isDark
-                                              ? AppColors.neonLime
-                                                  .withValues(alpha: 0.18)
-                                              : AppColors.greenSoft),
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(
-                                        color: isCrit
-                                            ? AppColors.danger
-                                                .withValues(alpha: 0.4)
-                                            : (context.isDark
-                                                ? AppColors.neonLime
-                                                    .withValues(alpha: 0.5)
-                                                : AppColors.green
-                                                    .withValues(alpha: 0.3)),
-                                      ),
-                                    ),
-                                    child: Text(
-                                      '+${qty(it.recommendedQty)} ${it.product.unit}',
-                                      style: TextStyle(
-                                        fontSize: 10.5,
-                                        fontWeight: FontWeight.w900,
-                                        color: isCrit
-                                            ? AppColors.danger
-                                            : (context.isDark
-                                                ? AppColors.neonLime
-                                                : const Color(0xFF065F46)),
-                                      ),
-                                    ),
+                              Text(
+                                status,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: color,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              SizedBox(
+                                width: 64,
+                                child: Text(
+                                  '+${qty(it.recommendedQty)} ${it.product.unit}',
+                                  textAlign: TextAlign.right,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w900,
+                                    color: context.isDark
+                                        ? AppColors.neonLime
+                                        : const Color(0xFF065F46),
                                   ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    'Tavsiya',
-                                    style: TextStyle(
-                                        fontSize: 8.5,
-                                        color: context.mutedColor),
-                                  ),
-                                ],
+                                ),
                               ),
                             ],
                           ),
