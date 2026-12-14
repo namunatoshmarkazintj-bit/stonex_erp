@@ -1253,6 +1253,24 @@ class SaleResult {
     return null;
   }
 
+  static final RegExp _cancelRe = RegExp(
+      r'\[(?:Buyurtma bekor qilindi|Bekor qilindi):\s*(.*?)\s*\((\d{2}\.\d{2}\.\d{4})\)\s*(?:[—-]\s*sabab:\s*([^\]]*))?\]');
+
+  /// Chekni kim bekor qilgani (izohdan)
+  String? get cancelledBy => note == null ? null : _cancelRe.firstMatch(note!)?.group(1)?.trim();
+
+  /// Bekor qilingan sana (dd.mm.yyyy)
+  String? get cancelledOn => note == null ? null : _cancelRe.firstMatch(note!)?.group(2);
+
+  /// Bekor qilish sababi
+  String? get cancelReason {
+    final r = note == null ? null : _cancelRe.firstMatch(note!)?.group(3)?.trim();
+    return (r == null || r.isEmpty) ? null : r;
+  }
+
+  /// Bekor qilinishidan oldingi chek summasi (qatorlar yig'indisi)
+  double get itemsTotal => items.fold<double>(0, (a, it) => a + it.lineTotal);
+
   /// Chegirma (aksiya) summasi raqamda — izohdagi "[Chegirma: 43 200 so'm]" dan
   double get discountAmount {
     final t = discountText;

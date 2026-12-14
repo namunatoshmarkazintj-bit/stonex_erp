@@ -100,13 +100,17 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
   }
 
   bool _matchesStatus(SaleResult s) {
+    final cancelled = s.status == 'cancelled';
     switch (_statusFilter) {
+      case 'Bekor qilinganlar':
+        return cancelled;
       case 'To‘langan':
-        return s.debt <= 0.005;
+        return !cancelled && s.debt <= 0.005;
       case 'Nasiyali':
-        return s.debt > 0.005;
+        return !cancelled && s.debt > 0.005;
       default:
-        return true;
+        // Bekor qilingan cheklar alohida bo'limda turadi
+        return !cancelled;
     }
   }
 
@@ -550,7 +554,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                               scrollDirection: Axis.horizontal,
                               child: Row(
                                 children: [
-                                  for (final s in ['Barchasi', 'To‘langan', 'Nasiyali'])
+                                  for (final s in ['Barchasi', 'To‘langan', 'Nasiyali', 'Bekor qilinganlar'])
                                     Padding(
                                       padding: const EdgeInsets.only(right: 6),
                                       child: ChoiceChip(
@@ -691,14 +695,16 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
           leading: Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: hasDebt
+              color: (hasDebt || sale.status == 'cancelled')
                   ? const Color(0xFFEF4444).withOpacity(0.15)
                   : const Color(0xFF10B981).withOpacity(0.15),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(
-              hasDebt ? Icons.pending_actions_rounded : Icons.check_circle_rounded,
-              color: hasDebt ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+              sale.status == 'cancelled'
+                  ? Icons.cancel_rounded
+                  : (hasDebt ? Icons.pending_actions_rounded : Icons.check_circle_rounded),
+              color: (hasDebt || sale.status == 'cancelled') ? const Color(0xFFEF4444) : const Color(0xFF10B981),
               size: 24,
             ),
           ),
@@ -712,7 +718,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: hasDebt
+                  color: (hasDebt || sale.status == 'cancelled')
                       ? const Color(0xFFEF4444).withOpacity(0.15)
                       : const Color(0xFF10B981).withOpacity(0.15),
                   borderRadius: BorderRadius.circular(6),
@@ -732,10 +738,20 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
               ),
             ],
           ),
-          trailing: Text(
-            money(sale.total),
-            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5),
-          ),
+          trailing: sale.status == 'cancelled'
+              ? Text(
+                  money(sale.itemsTotal),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 14.5,
+                    color: Color(0xFFEF4444),
+                    decoration: TextDecoration.lineThrough,
+                  ),
+                )
+              : Text(
+                  money(sale.total),
+                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5),
+                ),
           subtitle: Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Column(
@@ -795,10 +811,11 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                         ),
                       ],
                     ),
-                    Text(
-                      'To‘landi: ${money(sale.paid)}',
-                      style: const TextStyle(fontSize: 11, color: Color(0xFF10B981), fontWeight: FontWeight.w700),
-                    ),
+                    if (sale.status != 'cancelled')
+                      Text(
+                        'To‘landi: ${money(sale.paid)}',
+                        style: const TextStyle(fontSize: 11, color: Color(0xFF10B981), fontWeight: FontWeight.w700),
+                      ),
                     if (hasDebt)
                       Text(
                         'Qarz: ${money(sale.debt)}',
@@ -806,6 +823,33 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                       ),
                   ],
                 ),
+                if (sale.status == 'cancelled') ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEF4444).withOpacity(0.08),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFEF4444).withOpacity(0.3)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Bekor qildi: ${sale.cancelledBy ?? 'noma’lum'}'
+                          '${sale.cancelledOn != null ? ' · ${sale.cancelledOn}' : ''}',
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFFB91C1C)),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Sabab: ${sale.cancelReason ?? 'ko‘rsatilmagan'}',
+                          style: const TextStyle(fontSize: 12, color: Color(0xFFB91C1C)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
