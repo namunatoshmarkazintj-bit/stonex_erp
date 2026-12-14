@@ -8,7 +8,7 @@ import '../data/repositories.dart';
 import '../domain/models.dart';
 import 'common.dart';
 import 'production_screen.dart';
-import 'stock_screen.dart';
+import 'purchases_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key, this.onNavigate, this.onNavigateLabel, this.searchCtrl});
@@ -2396,16 +2396,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _openQuickPurchase() async {
+    // Xaridlar bo'limidagi to'liq xarid oynasi ("Yangi mahsulot" tugmasisiz)
     final repos = context.read<AppRepositories>();
-    final ok = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => StockPurchaseDialog(
-        stockRepo: repos.stock,
-        productRepo: repos.products,
-      ),
+    final products = await repos.products.list();
+    if (!mounted) return;
+    final ok = await showNewPurchaseDialog(
+      context,
+      productRepo: repos.products,
+      stockRepo: repos.stock,
+      products: products.where((p) => !_isServiceProduct(p)).toList(),
+      allowNewProduct: false,
     );
-    if (ok == true && mounted) {
+    if (ok && mounted) {
       _reload();
     }
   }

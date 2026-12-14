@@ -194,835 +194,9 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
   }
 
   Future<void> _openNewPurchaseDialog(List<Product> products) async {
-    var currentProducts = List<Product>.from(products);
-    if (currentProducts.isEmpty) {
-      final created = await showDialog<bool>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => ProductDialog(repo: _productRepo, isPurchaseMode: true),
-      );
-      if (created != true || !mounted) return;
-      currentProducts = await _productRepo.list();
-      if (currentProducts.isEmpty || !mounted) return;
-      if (currentProducts.any((p) => p.stock > 0)) {
-        _loadData();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Yangi mahsulot xarid sifatida saqlandi')),
-        );
-        return;
-      }
-    }
-
-    // Mahsulot foydalanuvchi o'zi tanlamaguncha tanlanmaydi
-    Product? selected;
-    final qtyCtrl = TextEditingController();
-    final costCtrl = TextEditingController();
-    final totalCtrl = TextEditingController();
-    final supplierCtrl = TextEditingController();
-    final noteCtrl = TextEditingController();
-    String paymentMethod = 'cash';
-    DateTime? debtDueDate = DateTime.now().add(const Duration(days: 30));
-    bool inDona = false;
-    bool inPachka = false;
-    bool busy = false;
-    String? errorText;
-    // Bitta xaridda kiritilayotgan bir nechta mahsulot
-    final lines = <_PurchaseLine>[];
-    var savedAny = false;
-
-    double calcBaseQty(double qVal) {
-      final sel = selected;
-      if (sel == null) return qVal;
-      if (inPachka && sel.hasPachka) {
-        return qVal * (sel.effectiveBoxM2 ?? 1.0);
-      }
-      if (inDona && sel.hasDona) {
-        return qVal * (sel.effectiveDonaM2 ?? sel.donaM2 ?? 1.0);
-      }
-      return qVal;
-    }
-
-    void syncTotalFromCost() {
-      final qVal = parseInput(qtyCtrl.text) ?? 0;
-      final cVal = parseInput(costCtrl.text) ?? 0;
-      final bQty = calcBaseQty(qVal);
-      if (bQty > 0 && cVal > 0) {
-        totalCtrl.text = (bQty * cVal).round().toString();
-      } else {
-        totalCtrl.clear();
-      }
-    }
-
-    /// Formadagi mahsulotni ro'yxatga qo'shadi; xato bo'lsa matnini qaytaradi
-    String? addCurrentTo(List<_PurchaseLine> target) {
-      final sel = selected;
-      if (sel == null) return 'Avval mahsulotni tanlang («Qidirish» tugmasi)';
-      final qVal = parseInput(qtyCtrl.text);
-      final cVal = parseInput(costCtrl.text);
-      if (qVal == null || qVal <= 0) return 'Miqdorni to‘g‘ri kiriting';
-      if (cVal == null || cVal < 0) return 'Xarid narxini to‘g‘ri kiriting';
-      final unitLabel = (inPachka && sel.hasPachka)
-          ? 'pachka'
-          : ((inDona && sel.hasDona) ? 'dona' : sel.unit);
-      target.add(_PurchaseLine(
-        product: sel,
-        enteredQty: qVal,
-        enteredUnit: unitLabel,
-        baseQty: calcBaseQty(qVal),
-        unitCost: cVal,
-      ));
-      return null;
-    }
-
-    void resetEditor() {
-      selected = null;
-      qtyCtrl.clear();
-      costCtrl.clear();
-      totalCtrl.clear();
-      inDona = false;
-      inPachka = false;
-    }
-
-    void syncCostFromTotal() {
-      final qVal = parseInput(qtyCtrl.text) ?? 0;
-      final tVal = parseInput(totalCtrl.text) ?? 0;
-      final bQty = calcBaseQty(qVal);
-      if (bQty > 0 && tVal >= 0) {
-        final unitCost = tVal / bQty;
-        costCtrl.text = (unitCost - unitCost.roundToDouble()).abs() < 0.01
-            ? unitCost.round().toString()
-            : unitCost.toStringAsFixed(2);
-      }
-    }
-
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) {
-          final sel = selected;
-          final q = parseInput(qtyCtrl.text) ?? 0;
-          final c = parseInput(costCtrl.text) ?? 0;
-          final bQty = calcBaseQty(q);
-          final currentEst = parseInput(totalCtrl.text) ?? (bQty * c);
-          final linesTotal = lines.fold<double>(0, (sum, l) => sum + l.total);
-          final totalEst = linesTotal + currentEst;
-          final pendingCount = lines.length + (q > 0 ? 1 : 0);
-
-          return AlertDialog(
-            backgroundColor: context.dialogBg,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-            title: Row(
-              children: [
-                const Icon(Icons.add_shopping_cart_rounded, color: AppColors.neonLime, size: 24),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Yangi Xarid Kirimi',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: MediaQuery.sizeOf(context).width < 450 ? 16 : 18,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            content: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (errorText != null)
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        margin: const EdgeInsets.only(bottom: 12),
-                        decoration: BoxDecoration(
-                          color: Colors.red.withOpacity(0.15),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: Colors.red.withOpacity(0.3)),
-                        ),
-                        child: Text(errorText!, style: const TextStyle(color: Colors.red, fontSize: 13)),
-                      ),
-
-                    // Shu xaridga qo'shilgan mahsulotlar
-                    if (lines.isNotEmpty) ...[
-                      Text(
-                        'Qo‘shilgan mahsulotlar (${lines.length} ta)',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: context.subtextColor),
-                      ),
-                      const SizedBox(height: 6),
-                      for (var i = 0; i < lines.length; i++)
-                        Container(
-                          margin: const EdgeInsets.only(bottom: 6),
-                          padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
-                          decoration: BoxDecoration(
-                            color: AppColors.greenSoft.withValues(alpha: context.isDark ? 0.12 : 0.6),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: AppColors.green.withValues(alpha: 0.3)),
-                          ),
-                          child: Row(
-                            children: [
-                              Text('${i + 1}.', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      '${lines[i].product.name}${lines[i].product.sortLabel.isNotEmpty ? ' · ${lines[i].product.sortLabel}' : ''}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: context.inkColor),
-                                    ),
-                                    Text(
-                                      '${qty(lines[i].enteredQty)} ${lines[i].enteredUnit} × ${money(lines[i].unitCost)} = ${money(lines[i].total)}',
-                                      style: TextStyle(fontSize: 11.5, color: context.subtextColor),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: 'Olib tashlash',
-                                icon: const Icon(Icons.close_rounded, size: 18, color: Colors.redAccent),
-                                onPressed: busy ? null : () => setS(() => lines.removeAt(i)),
-                              ),
-                            ],
-                          ),
-                        ),
-                      const SizedBox(height: 6),
-                    ],
-
-                    // Mahsulot tanlash (Qidiruv oynali zamonaviy tanlov)
-                    InkWell(
-                      onTap: () async {
-                        final prevIds = currentProducts.map((e) => e.id).toSet();
-                        final chosen = await showDialog<Product>(
-                          context: context,
-                          builder: (c) => _PurchaseProductPickerDialog(
-                            products: currentProducts,
-                            current: sel,
-                          ),
-                        );
-                        if (chosen != null) {
-                          // Yangi mahsulot kirimi bilan yaratilgan: ro'yxat bo'sh bo'lsa oynani yopamiz
-                          if (!prevIds.contains(chosen.id) && chosen.stock > 0) {
-                            savedAny = true;
-                            if (lines.isEmpty) {
-                              if (ctx.mounted) Navigator.pop(ctx, true);
-                              return;
-                            }
-                            setS(() {
-                              currentProducts = [...currentProducts, chosen];
-                              errorText = null;
-                            });
-                            if (ctx.mounted) showMessage(ctx, '«${chosen.name}» kirimi bilan saqlandi');
-                            return;
-                          }
-                          setS(() {
-                            if (!prevIds.contains(chosen.id)) {
-                              currentProducts = [...currentProducts, chosen];
-                            }
-                            selected = chosen;
-                            inDona = false;
-                            inPachka = false;
-                            if (chosen.costPrice > 0) {
-                              costCtrl.text = chosen.costPrice.round().toString();
-                            } else {
-                              costCtrl.clear();
-                            }
-                            syncTotalFromCost();
-                          });
-                        }
-                      },
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                        decoration: BoxDecoration(
-                          color: context.isDark ? const Color(0xFF21262D) : Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: context.borderColor),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: AppColors.greenSoft,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: const Icon(Icons.inventory_2_rounded, color: AppColors.green, size: 20),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Xarid qilinayotgan tovar / xomashyo:',
-                                    style: TextStyle(fontSize: 11, color: context.mutedColor, fontWeight: FontWeight.w600),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    sel == null
-                                        ? 'Mahsulot tanlanmagan — «Qidirish» ni bosing'
-                                        : '${sel.name}${sel.sortLabel.isNotEmpty ? ' · ${sel.sortLabel}' : ''} (Hozir: ${sel.stock.toStringAsFixed(1)} ${sel.unit})',
-                                    style: TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: sel == null ? context.mutedColor : context.inkColor,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                              decoration: BoxDecoration(
-                                color: context.isDark ? const Color(0xFF30363D) : const Color(0xFFF1F3F5),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.search_rounded, size: 14),
-                                  SizedBox(width: 4),
-                                  Text('Qidirish', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    // Ikki tugma teng kenglikda, yonma-yon
-                    Row(
-                      children: [
-                      // Formadagi mahsulotni ro'yxatga qo'shib, keyingisini kiritish
-                      Expanded(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
-                        onPressed: busy
-                            ? null
-                            : () => setS(() {
-                                  final err = addCurrentTo(lines);
-                                  errorText = err;
-                                  if (err == null) resetEditor();
-                                }),
-                        icon: const Icon(Icons.playlist_add_rounded, size: 18),
-                        label: const FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text('Mahsulot qo‘shish', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                        ),
-                      ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
-                        onPressed: () async {
-                          final prevIds = currentProducts.map((e) => e.id).toSet();
-                          final saved = await showDialog<bool>(
-                            context: context,
-                            barrierDismissible: false,
-                            builder: (_) => ProductDialog(
-                              repo: _productRepo,
-                              isPurchaseMode: true,
-                            ),
-                          );
-                          if (saved == true) {
-                            final fresh = await _productRepo.list();
-                            if (fresh.isNotEmpty) {
-                              final createdProd = fresh.firstWhere(
-                                (p) => !prevIds.contains(p.id),
-                                orElse: () => fresh.last,
-                              );
-                              if (createdProd.stock > 0) {
-                                savedAny = true;
-                                if (lines.isEmpty) {
-                                  if (ctx.mounted) Navigator.pop(ctx, true);
-                                  return;
-                                }
-                                setS(() => currentProducts = fresh);
-                                if (ctx.mounted) showMessage(ctx, '«${createdProd.name}» kirimi bilan saqlandi');
-                                return;
-                              }
-                              setS(() {
-                                currentProducts = fresh;
-                                selected = createdProd;
-                                inDona = false;
-                                inPachka = false;
-                                if (createdProd.costPrice > 0) {
-                                  costCtrl.text = createdProd.costPrice.round().toString();
-                                } else {
-                                  costCtrl.clear();
-                                }
-                                syncTotalFromCost();
-                              });
-                            }
-                          }
-                        },
-                        icon: const Icon(Icons.add_box_outlined, size: 16),
-                        label: const FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text('Yangi mahsulot qo‘shish', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                        ),
-                      ),
-                      ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-
-                    // Miqdor va O'lchov
-                    Row(
-                      children: [
-                        Expanded(
-                          flex: 3,
-                          child: TextField(
-                            controller: qtyCtrl,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                            decoration: InputDecoration(
-                              labelText: 'Miqdor (${inPachka ? 'pachka' : (inDona ? 'dona' : (sel?.unit ?? 'birlik'))})',
-                              hintText: 'Masalan: 50',
-                            ),
-                            onChanged: (_) => setS(() => syncTotalFromCost()),
-                          ),
-                        ),
-                        if (sel != null && sel.hasPachka) ...[
-                          const SizedBox(width: 8),
-                          FilterChip(
-                            label: Text('pachka (${qty(sel.effectiveBoxM2 ?? 1)} m²)', style: const TextStyle(fontSize: 12)),
-                            selected: inPachka,
-                            onSelected: (v) => setS(() {
-                              inPachka = v;
-                              if (inPachka) inDona = false;
-                              syncTotalFromCost();
-                            }),
-                          ),
-                        ] else if (sel != null && sel.hasDona) ...[
-                          const SizedBox(width: 8),
-                          FilterChip(
-                            label: const Text('dona', style: TextStyle(fontSize: 12)),
-                            selected: inDona,
-                            onSelected: (v) => setS(() {
-                              inDona = v;
-                              if (inDona) inPachka = false;
-                              syncTotalFromCost();
-                            }),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Xarid narxi (Tannarx) va Jami xarid summasi (ikkalasi ham tahrirlanadi)
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: costCtrl,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                            decoration: InputDecoration(
-                              labelText: '1 ${sel?.unit ?? 'birlik'} tannarxi',
-                              hintText: '1 ${sel?.unit ?? 'birlik'} narxi',
-                              suffixText: 'so‘m',
-                            ),
-                            onChanged: (_) => setS(() => syncTotalFromCost()),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: TextField(
-                            controller: totalCtrl,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: 'Jami xarid summasi',
-                              hintText: 'Masalan: 5 000 000',
-                              suffixText: 'so‘m',
-                            ),
-                            onChanged: (_) => setS(() => syncCostFromTotal()),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Jami xarid summasi va Qarz oynasi
-                    if (totalEst > 0) ...[
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                              decoration: BoxDecoration(
-                                color: AppColors.neonLime.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: AppColors.neonLime.withValues(alpha: 0.35)),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      const Icon(Icons.shopping_bag_outlined, size: 13, color: AppColors.neonLime),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        'Jami xarid:',
-                                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, color: context.subtextColor),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 2),
-                                  FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      money(totalEst),
-                                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: AppColors.neonLime),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          if (paymentMethod == 'debt') ...[
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF59E0B).withValues(alpha: 0.14),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.45)),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Row(
-                                      children: [
-                                        Icon(Icons.handshake_rounded, size: 13, color: Color(0xFFD97706)),
-                                        SizedBox(width: 4),
-                                        Text(
-                                          'Qarz summasi:',
-                                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, color: Color(0xFFD97706)),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 2),
-                                    FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text(
-                                        money(totalEst),
-                                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Color(0xFFD97706)),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-
-                    // Yetkazib beruvchi / Ta'minotchi
-                    TextField(
-                      controller: supplierCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Yetkazib beruvchi (Ta‘minotchi)',
-                        hintText: 'Masalan: Navoiy Marmar MCHJ, Xurshid aka',
-                        prefixIcon: Icon(Icons.business_rounded, size: 20),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-
-                    // To'lov turi tanlash (Zamonaviy stil)
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(Icons.payments_outlined, size: 16, color: context.subtextColor),
-                            const SizedBox(width: 6),
-                            Text(
-                              'To‘lov usuli:',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: context.inkColor,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _buildPaymentMethodCard(
-                                context: context,
-                                id: 'cash',
-                                label: 'Naqd pul',
-                                icon: Icons.payments_rounded,
-                                color: const Color(0xFF10B981),
-                                isSelected: paymentMethod == 'cash',
-                                onTap: () => setS(() => paymentMethod = 'cash'),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _buildPaymentMethodCard(
-                                context: context,
-                                id: 'debt',
-                                label: 'Qarz (Nasiya)',
-                                icon: Icons.handshake_rounded,
-                                color: const Color(0xFFF59E0B),
-                                isSelected: paymentMethod == 'debt',
-                                onTap: () => setS(() => paymentMethod = 'debt'),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _buildPaymentMethodCard(
-                                context: context,
-                                id: 'bank',
-                                label: 'Bank o‘tkazmasi',
-                                icon: Icons.account_balance_rounded,
-                                color: const Color(0xFF0284C7),
-                                isSelected: paymentMethod == 'bank',
-                                onTap: () => setS(() => paymentMethod = 'bank'),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _buildPaymentMethodCard(
-                                context: context,
-                                id: 'card',
-                                label: 'Karta',
-                                icon: Icons.credit_card_rounded,
-                                color: const Color(0xFF8B5CF6),
-                                isSelected: paymentMethod == 'card',
-                                onTap: () => setS(() => paymentMethod = 'card'),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Qarz qaytarilish sanasi (agar to'lov turi Qarz bo'lsa)
-                    if (paymentMethod == 'debt') ...[
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: context.isDark ? const Color(0xFF2B2211) : const Color(0xFFFFFBEB),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.45)),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFFF59E0B).withValues(alpha: 0.08),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                const Icon(Icons.event_available_rounded, size: 18, color: Color(0xFFD97706)),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    'Qarz qaytarilish sanasi:',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: context.inkColor,
-                                    ),
-                                  ),
-                                ),
-                                InkWell(
-                                  borderRadius: BorderRadius.circular(8),
-                                  onTap: () async {
-                                    final now = DateTime.now();
-                                    final picked = await showDatePicker(
-                                      context: context,
-                                      initialDate: debtDueDate ?? now.add(const Duration(days: 30)),
-                                      firstDate: now,
-                                      lastDate: now.add(const Duration(days: 730)),
-                                    );
-                                    if (picked != null) {
-                                      setS(() => debtDueDate = picked);
-                                    }
-                                  },
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFD97706).withValues(alpha: 0.15),
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(color: const Color(0xFFD97706).withValues(alpha: 0.4)),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Icon(Icons.edit_calendar_rounded, size: 14, color: Color(0xFFD97706)),
-                                        const SizedBox(width: 5),
-                                        Text(
-                                          debtDueDate != null ? formatDate(debtDueDate!) : 'Sanani tanlash',
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w800,
-                                            color: Color(0xFFD97706),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: [
-                                for (final d in [7, 14, 30, 60])
-                                  ChoiceChip(
-                                    label: Text(
-                                      '+$d kun',
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: (debtDueDate != null && (debtDueDate!.difference(DateTime.now()).inDays - d).abs() <= 1)
-                                            ? Colors.white
-                                            : context.inkColor,
-                                      ),
-                                    ),
-                                    selected: debtDueDate != null &&
-                                        (debtDueDate!.difference(DateTime.now()).inDays - d).abs() <= 1,
-                                    selectedColor: const Color(0xFFD97706),
-                                    backgroundColor: context.isDark ? const Color(0xFF1E232B) : Colors.white,
-                                    side: BorderSide(
-                                      color: (debtDueDate != null && (debtDueDate!.difference(DateTime.now()).inDays - d).abs() <= 1)
-                                          ? const Color(0xFFD97706)
-                                          : (context.isDark ? const Color(0xFF3B3322) : const Color(0xFFFDE68A)),
-                                    ),
-                                    onSelected: (sel) {
-                                      if (sel) {
-                                        setS(() {
-                                          debtDueDate = DateTime.now().add(Duration(days: d));
-                                        });
-                                      }
-                                    },
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                  ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-
-                    // Qo'shimcha izoh / Yuk xati
-                    TextField(
-                      controller: noteCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Hujjat raqami / Izoh',
-                        hintText: 'Masalan: Yuk xati #4582, Toshkent omboriga',
-                        prefixIcon: Icon(Icons.note_alt_rounded, size: 20),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: busy ? null : () => Navigator.pop(ctx, false),
-                child: const Text('Bekor qilish'),
-              ),
-              FilledButton(
-                onPressed: busy
-                    ? null
-                    : () async {
-                        // Ro'yxatdagilar + formada to'ldirilgan mahsulot
-                        final toSave = [...lines];
-                        if (qtyCtrl.text.trim().isNotEmpty || toSave.isEmpty) {
-                          final err = addCurrentTo(toSave);
-                          if (err != null) {
-                            setS(() => errorText = err);
-                            return;
-                          }
-                        }
-
-                        setS(() {
-                          busy = true;
-                          errorText = null;
-                        });
-
-                        final freeNote = noteCtrl.text.trim();
-                        final supplier = supplierCtrl.text.trim();
-
-                        var savedCount = 0;
-                        try {
-                          for (final l in toSave) {
-                            await _stockRepo.purchase(
-                              productId: l.product.id,
-                              quantity: l.baseQty,
-                              unitCost: l.unitCost,
-                              note: freeNote.isEmpty ? null : freeNote,
-                              supplier: supplier.isEmpty ? null : supplier,
-                              paymentMethod: paymentMethod,
-                              dueDate: paymentMethod == 'debt' ? debtDueDate : null,
-                            );
-                            savedCount++;
-                            savedAny = true;
-                          }
-                          if (ctx.mounted) Navigator.pop(ctx, true);
-                        } catch (e) {
-                          // Saqlanganlar ro'yxatdan olinadi: qayta bosilganda ikki marta kirim bo'lmaydi
-                          setS(() {
-                            busy = false;
-                            lines
-                              ..clear()
-                              ..addAll(toSave.skip(savedCount));
-                            resetEditor();
-                            final failed = toSave[savedCount].product.name;
-                            errorText = savedCount > 0
-                                ? '$savedCount ta mahsulot saqlandi. «$failed» saqlanmadi: $e'
-                                : '«$failed» saqlanmadi: $e';
-                          });
-                        }
-                      },
-                style: FilledButton.styleFrom(backgroundColor: AppColors.neonLime, foregroundColor: AppColors.ink),
-                child: busy
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                    : Text(pendingCount > 1 ? 'Kirim qilish ($pendingCount ta)' : 'Kirim qilish',
-                        style: const TextStyle(fontWeight: FontWeight.w800)),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-
-    if (ok == true && mounted) {
-      showMessage(context, 'Xarid muvaffaqiyatli kirim qilindi');
-      _loadData();
-    } else if (savedAny && mounted) {
-      _loadData();
-    }
+    final changed = await showNewPurchaseDialog(context,
+        productRepo: _productRepo, stockRepo: _stockRepo, products: products);
+    if (changed && mounted) _loadData();
   }
 
   Future<void> _confirmClearAllPurchases(int count) async {
@@ -2116,14 +1290,857 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
 // Mahsulot tanlash uchun qidiruv oynasi (Searchable Picker)
 // ---------------------------------------------------------------------------
 
+/// Yangi xarid kirimi oynasi (bir nechta mahsulot, to'lov turi, yetkazib beruvchi).
+/// [allowNewProduct] false bo'lsa "Yangi mahsulot" tugmalari ko'rinmaydi.
+/// Biror narsa saqlangan bo'lsa true qaytaradi.
+Future<bool> showNewPurchaseDialog(
+  BuildContext context, {
+  required ProductRepository productRepo,
+  required StockRepository stockRepo,
+  required List<Product> products,
+  bool allowNewProduct = true,
+}) async {
+  var currentProducts = List<Product>.from(products);
+  if (currentProducts.isEmpty && allowNewProduct) {
+    final created = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => ProductDialog(repo: productRepo, isPurchaseMode: true),
+    );
+    if (created != true || !context.mounted) return false;
+    currentProducts = await productRepo.list();
+    if (currentProducts.isEmpty || !context.mounted) return true;
+    if (currentProducts.any((p) => p.stock > 0)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Yangi mahsulot xarid sifatida saqlandi')),
+      );
+      return true;
+    }
+  }
+
+  // Mahsulot foydalanuvchi o'zi tanlamaguncha tanlanmaydi
+  Product? selected;
+  final qtyCtrl = TextEditingController();
+  final costCtrl = TextEditingController();
+  final totalCtrl = TextEditingController();
+  final supplierCtrl = TextEditingController();
+  final noteCtrl = TextEditingController();
+  String paymentMethod = 'cash';
+  DateTime? debtDueDate = DateTime.now().add(const Duration(days: 30));
+  bool inDona = false;
+  bool inPachka = false;
+  bool busy = false;
+  String? errorText;
+  // Bitta xaridda kiritilayotgan bir nechta mahsulot
+  final lines = <_PurchaseLine>[];
+  var savedAny = false;
+
+  double calcBaseQty(double qVal) {
+    final sel = selected;
+    if (sel == null) return qVal;
+    if (inPachka && sel.hasPachka) {
+      return qVal * (sel.effectiveBoxM2 ?? 1.0);
+    }
+    if (inDona && sel.hasDona) {
+      return qVal * (sel.effectiveDonaM2 ?? sel.donaM2 ?? 1.0);
+    }
+    return qVal;
+  }
+
+  void syncTotalFromCost() {
+    final qVal = parseInput(qtyCtrl.text) ?? 0;
+    final cVal = parseInput(costCtrl.text) ?? 0;
+    final bQty = calcBaseQty(qVal);
+    if (bQty > 0 && cVal > 0) {
+      totalCtrl.text = (bQty * cVal).round().toString();
+    } else {
+      totalCtrl.clear();
+    }
+  }
+
+  /// Formadagi mahsulotni ro'yxatga qo'shadi; xato bo'lsa matnini qaytaradi
+  String? addCurrentTo(List<_PurchaseLine> target) {
+    final sel = selected;
+    if (sel == null) return 'Avval mahsulotni tanlang («Qidirish» tugmasi)';
+    final qVal = parseInput(qtyCtrl.text);
+    final cVal = parseInput(costCtrl.text);
+    if (qVal == null || qVal <= 0) return 'Miqdorni to‘g‘ri kiriting';
+    if (cVal == null || cVal < 0) return 'Xarid narxini to‘g‘ri kiriting';
+    final unitLabel = (inPachka && sel.hasPachka)
+        ? 'pachka'
+        : ((inDona && sel.hasDona) ? 'dona' : sel.unit);
+    target.add(_PurchaseLine(
+      product: sel,
+      enteredQty: qVal,
+      enteredUnit: unitLabel,
+      baseQty: calcBaseQty(qVal),
+      unitCost: cVal,
+    ));
+    return null;
+  }
+
+  void resetEditor() {
+    selected = null;
+    qtyCtrl.clear();
+    costCtrl.clear();
+    totalCtrl.clear();
+    inDona = false;
+    inPachka = false;
+  }
+
+  void syncCostFromTotal() {
+    final qVal = parseInput(qtyCtrl.text) ?? 0;
+    final tVal = parseInput(totalCtrl.text) ?? 0;
+    final bQty = calcBaseQty(qVal);
+    if (bQty > 0 && tVal >= 0) {
+      final unitCost = tVal / bQty;
+      costCtrl.text = (unitCost - unitCost.roundToDouble()).abs() < 0.01
+          ? unitCost.round().toString()
+          : unitCost.toStringAsFixed(2);
+    }
+  }
+
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setS) {
+        final sel = selected;
+        final q = parseInput(qtyCtrl.text) ?? 0;
+        final c = parseInput(costCtrl.text) ?? 0;
+        final bQty = calcBaseQty(q);
+        final currentEst = parseInput(totalCtrl.text) ?? (bQty * c);
+        final linesTotal = lines.fold<double>(0, (sum, l) => sum + l.total);
+        final totalEst = linesTotal + currentEst;
+        final pendingCount = lines.length + (q > 0 ? 1 : 0);
+
+        return AlertDialog(
+          backgroundColor: context.dialogBg,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          title: Row(
+            children: [
+              const Icon(Icons.add_shopping_cart_rounded, color: AppColors.neonLime, size: 24),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Yangi Xarid Kirimi',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: MediaQuery.sizeOf(context).width < 450 ? 16 : 18,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (errorText != null)
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      margin: const EdgeInsets.only(bottom: 12),
+                      decoration: BoxDecoration(
+                        color: Colors.red.withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: Colors.red.withOpacity(0.3)),
+                      ),
+                      child: Text(errorText!, style: const TextStyle(color: Colors.red, fontSize: 13)),
+                    ),
+
+                  // Shu xaridga qo'shilgan mahsulotlar
+                  if (lines.isNotEmpty) ...[
+                    Text(
+                      'Qo‘shilgan mahsulotlar (${lines.length} ta)',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: context.subtextColor),
+                    ),
+                    const SizedBox(height: 6),
+                    for (var i = 0; i < lines.length; i++)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 6),
+                        padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+                        decoration: BoxDecoration(
+                          color: AppColors.greenSoft.withValues(alpha: context.isDark ? 0.12 : 0.6),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.green.withValues(alpha: 0.3)),
+                        ),
+                        child: Row(
+                          children: [
+                            Text('${i + 1}.', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${lines[i].product.name}${lines[i].product.sortLabel.isNotEmpty ? ' · ${lines[i].product.sortLabel}' : ''}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: context.inkColor),
+                                  ),
+                                  Text(
+                                    '${qty(lines[i].enteredQty)} ${lines[i].enteredUnit} × ${money(lines[i].unitCost)} = ${money(lines[i].total)}',
+                                    style: TextStyle(fontSize: 11.5, color: context.subtextColor),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Olib tashlash',
+                              icon: const Icon(Icons.close_rounded, size: 18, color: Colors.redAccent),
+                              onPressed: busy ? null : () => setS(() => lines.removeAt(i)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    const SizedBox(height: 6),
+                  ],
+
+                  // Mahsulot tanlash (Qidiruv oynali zamonaviy tanlov)
+                  InkWell(
+                    onTap: () async {
+                      final prevIds = currentProducts.map((e) => e.id).toSet();
+                      final chosen = await showDialog<Product>(
+                        context: context,
+                        builder: (c) => _PurchaseProductPickerDialog(
+                          products: currentProducts,
+                          current: sel,
+                          allowNewProduct: allowNewProduct,
+                        ),
+                      );
+                      if (chosen != null) {
+                        // Yangi mahsulot kirimi bilan yaratilgan: ro'yxat bo'sh bo'lsa oynani yopamiz
+                        if (!prevIds.contains(chosen.id) && chosen.stock > 0) {
+                          savedAny = true;
+                          if (lines.isEmpty) {
+                            if (ctx.mounted) Navigator.pop(ctx, true);
+                            return;
+                          }
+                          setS(() {
+                            currentProducts = [...currentProducts, chosen];
+                            errorText = null;
+                          });
+                          if (ctx.mounted) showMessage(ctx, '«${chosen.name}» kirimi bilan saqlandi');
+                          return;
+                        }
+                        setS(() {
+                          if (!prevIds.contains(chosen.id)) {
+                            currentProducts = [...currentProducts, chosen];
+                          }
+                          selected = chosen;
+                          inDona = false;
+                          inPachka = false;
+                          if (chosen.costPrice > 0) {
+                            costCtrl.text = chosen.costPrice.round().toString();
+                          } else {
+                            costCtrl.clear();
+                          }
+                          syncTotalFromCost();
+                        });
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                      decoration: BoxDecoration(
+                        color: context.isDark ? const Color(0xFF21262D) : Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: context.borderColor),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: AppColors.greenSoft,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Icon(Icons.inventory_2_rounded, color: AppColors.green, size: 20),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Xarid qilinayotgan tovar / xomashyo:',
+                                  style: TextStyle(fontSize: 11, color: context.mutedColor, fontWeight: FontWeight.w600),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  sel == null
+                                      ? 'Mahsulot tanlanmagan — «Qidirish» ni bosing'
+                                      : '${sel.name}${sel.sortLabel.isNotEmpty ? ' · ${sel.sortLabel}' : ''} (Hozir: ${sel.stock.toStringAsFixed(1)} ${sel.unit})',
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: sel == null ? context.mutedColor : context.inkColor,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: context.isDark ? const Color(0xFF30363D) : const Color(0xFFF1F3F5),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.search_rounded, size: 14),
+                                SizedBox(width: 4),
+                                Text('Qidirish', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  // Ikki tugma teng kenglikda, yonma-yon
+                  Row(
+                    children: [
+                    // Formadagi mahsulotni ro'yxatga qo'shib, keyingisini kiritish
+                    Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+                      onPressed: busy
+                          ? null
+                          : () => setS(() {
+                                final err = addCurrentTo(lines);
+                                errorText = err;
+                                if (err == null) resetEditor();
+                              }),
+                      icon: const Icon(Icons.playlist_add_rounded, size: 18),
+                      label: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Mahsulot qo‘shish', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                      ),
+                    ),
+                    ),
+                    if (allowNewProduct) ...[
+                    const SizedBox(width: 8),
+                    Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+                      onPressed: () async {
+                        final prevIds = currentProducts.map((e) => e.id).toSet();
+                        final saved = await showDialog<bool>(
+                          context: context,
+                          barrierDismissible: false,
+                          builder: (_) => ProductDialog(
+                            repo: productRepo,
+                            isPurchaseMode: true,
+                          ),
+                        );
+                        if (saved == true) {
+                          final fresh = await productRepo.list();
+                          if (fresh.isNotEmpty) {
+                            final createdProd = fresh.firstWhere(
+                              (p) => !prevIds.contains(p.id),
+                              orElse: () => fresh.last,
+                            );
+                            if (createdProd.stock > 0) {
+                              savedAny = true;
+                              if (lines.isEmpty) {
+                                if (ctx.mounted) Navigator.pop(ctx, true);
+                                return;
+                              }
+                              setS(() => currentProducts = fresh);
+                              if (ctx.mounted) showMessage(ctx, '«${createdProd.name}» kirimi bilan saqlandi');
+                              return;
+                            }
+                            setS(() {
+                              currentProducts = fresh;
+                              selected = createdProd;
+                              inDona = false;
+                              inPachka = false;
+                              if (createdProd.costPrice > 0) {
+                                costCtrl.text = createdProd.costPrice.round().toString();
+                              } else {
+                                costCtrl.clear();
+                              }
+                              syncTotalFromCost();
+                            });
+                          }
+                        }
+                      },
+                      icon: const Icon(Icons.add_box_outlined, size: 16),
+                      label: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Yangi mahsulot qo‘shish', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                      ),
+                    ),
+                    ),
+                    ],
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+
+                  // Miqdor va O'lchov
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: TextField(
+                          controller: qtyCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          decoration: InputDecoration(
+                            labelText: 'Miqdor (${inPachka ? 'pachka' : (inDona ? 'dona' : (sel?.unit ?? 'birlik'))})',
+                            hintText: 'Masalan: 50',
+                          ),
+                          onChanged: (_) => setS(() => syncTotalFromCost()),
+                        ),
+                      ),
+                      if (sel != null && sel.hasPachka) ...[
+                        const SizedBox(width: 8),
+                        FilterChip(
+                          label: Text('pachka (${qty(sel.effectiveBoxM2 ?? 1)} m²)', style: const TextStyle(fontSize: 12)),
+                          selected: inPachka,
+                          onSelected: (v) => setS(() {
+                            inPachka = v;
+                            if (inPachka) inDona = false;
+                            syncTotalFromCost();
+                          }),
+                        ),
+                      ] else if (sel != null && sel.hasDona) ...[
+                        const SizedBox(width: 8),
+                        FilterChip(
+                          label: const Text('dona', style: TextStyle(fontSize: 12)),
+                          selected: inDona,
+                          onSelected: (v) => setS(() {
+                            inDona = v;
+                            if (inDona) inPachka = false;
+                            syncTotalFromCost();
+                          }),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Xarid narxi (Tannarx) va Jami xarid summasi (ikkalasi ham tahrirlanadi)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: costCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          decoration: InputDecoration(
+                            labelText: '1 ${sel?.unit ?? 'birlik'} tannarxi',
+                            hintText: '1 ${sel?.unit ?? 'birlik'} narxi',
+                            suffixText: 'so‘m',
+                          ),
+                          onChanged: (_) => setS(() => syncTotalFromCost()),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: totalCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Jami xarid summasi',
+                            hintText: 'Masalan: 5 000 000',
+                            suffixText: 'so‘m',
+                          ),
+                          onChanged: (_) => setS(() => syncCostFromTotal()),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Jami xarid summasi va Qarz oynasi
+                  if (totalEst > 0) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                            decoration: BoxDecoration(
+                              color: AppColors.neonLime.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AppColors.neonLime.withValues(alpha: 0.35)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(Icons.shopping_bag_outlined, size: 13, color: AppColors.neonLime),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      'Jami xarid:',
+                                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, color: context.subtextColor),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 2),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    money(totalEst),
+                                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: AppColors.neonLime),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (paymentMethod == 'debt') ...[
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF59E0B).withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.45)),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Row(
+                                    children: [
+                                      Icon(Icons.handshake_rounded, size: 13, color: Color(0xFFD97706)),
+                                      SizedBox(width: 4),
+                                      Text(
+                                        'Qarz summasi:',
+                                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, color: Color(0xFFD97706)),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 2),
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      money(totalEst),
+                                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Color(0xFFD97706)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+
+                  // Yetkazib beruvchi / Ta'minotchi
+                  TextField(
+                    controller: supplierCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Yetkazib beruvchi (Ta‘minotchi)',
+                      hintText: 'Masalan: Navoiy Marmar MCHJ, Xurshid aka',
+                      prefixIcon: Icon(Icons.business_rounded, size: 20),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // To'lov turi tanlash (Zamonaviy stil)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.payments_outlined, size: 16, color: context.subtextColor),
+                          const SizedBox(width: 6),
+                          Text(
+                            'To‘lov usuli:',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: context.inkColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _PurchasesScreenState._buildPaymentMethodCard(
+                              context: context,
+                              id: 'cash',
+                              label: 'Naqd pul',
+                              icon: Icons.payments_rounded,
+                              color: const Color(0xFF10B981),
+                              isSelected: paymentMethod == 'cash',
+                              onTap: () => setS(() => paymentMethod = 'cash'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _PurchasesScreenState._buildPaymentMethodCard(
+                              context: context,
+                              id: 'debt',
+                              label: 'Qarz (Nasiya)',
+                              icon: Icons.handshake_rounded,
+                              color: const Color(0xFFF59E0B),
+                              isSelected: paymentMethod == 'debt',
+                              onTap: () => setS(() => paymentMethod = 'debt'),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _PurchasesScreenState._buildPaymentMethodCard(
+                              context: context,
+                              id: 'bank',
+                              label: 'Bank o‘tkazmasi',
+                              icon: Icons.account_balance_rounded,
+                              color: const Color(0xFF0284C7),
+                              isSelected: paymentMethod == 'bank',
+                              onTap: () => setS(() => paymentMethod = 'bank'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _PurchasesScreenState._buildPaymentMethodCard(
+                              context: context,
+                              id: 'card',
+                              label: 'Karta',
+                              icon: Icons.credit_card_rounded,
+                              color: const Color(0xFF8B5CF6),
+                              isSelected: paymentMethod == 'card',
+                              onTap: () => setS(() => paymentMethod = 'card'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Qarz qaytarilish sanasi (agar to'lov turi Qarz bo'lsa)
+                  if (paymentMethod == 'debt') ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: context.isDark ? const Color(0xFF2B2211) : const Color(0xFFFFFBEB),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.45)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFFF59E0B).withValues(alpha: 0.08),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.event_available_rounded, size: 18, color: Color(0xFFD97706)),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Qarz qaytarilish sanasi:',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: context.inkColor,
+                                  ),
+                                ),
+                              ),
+                              InkWell(
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () async {
+                                  final now = DateTime.now();
+                                  final picked = await showDatePicker(
+                                    context: context,
+                                    initialDate: debtDueDate ?? now.add(const Duration(days: 30)),
+                                    firstDate: now,
+                                    lastDate: now.add(const Duration(days: 730)),
+                                  );
+                                  if (picked != null) {
+                                    setS(() => debtDueDate = picked);
+                                  }
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFD97706).withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: const Color(0xFFD97706).withValues(alpha: 0.4)),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.edit_calendar_rounded, size: 14, color: Color(0xFFD97706)),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        debtDueDate != null ? formatDate(debtDueDate!) : 'Sanani tanlash',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFFD97706),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (final d in [7, 14, 30, 60])
+                                ChoiceChip(
+                                  label: Text(
+                                    '+$d kun',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: (debtDueDate != null && (debtDueDate!.difference(DateTime.now()).inDays - d).abs() <= 1)
+                                          ? Colors.white
+                                          : context.inkColor,
+                                    ),
+                                  ),
+                                  selected: debtDueDate != null &&
+                                      (debtDueDate!.difference(DateTime.now()).inDays - d).abs() <= 1,
+                                  selectedColor: const Color(0xFFD97706),
+                                  backgroundColor: context.isDark ? const Color(0xFF1E232B) : Colors.white,
+                                  side: BorderSide(
+                                    color: (debtDueDate != null && (debtDueDate!.difference(DateTime.now()).inDays - d).abs() <= 1)
+                                        ? const Color(0xFFD97706)
+                                        : (context.isDark ? const Color(0xFF3B3322) : const Color(0xFFFDE68A)),
+                                  ),
+                                  onSelected: (sel) {
+                                    if (sel) {
+                                      setS(() {
+                                        debtDueDate = DateTime.now().add(Duration(days: d));
+                                      });
+                                    }
+                                  },
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+
+                  // Qo'shimcha izoh / Yuk xati
+                  TextField(
+                    controller: noteCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Hujjat raqami / Izoh',
+                      hintText: 'Masalan: Yuk xati #4582, Toshkent omboriga',
+                      prefixIcon: Icon(Icons.note_alt_rounded, size: 20),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: busy ? null : () => Navigator.pop(ctx, false),
+              child: const Text('Bekor qilish'),
+            ),
+            FilledButton(
+              onPressed: busy
+                  ? null
+                  : () async {
+                      // Ro'yxatdagilar + formada to'ldirilgan mahsulot
+                      final toSave = [...lines];
+                      if (qtyCtrl.text.trim().isNotEmpty || toSave.isEmpty) {
+                        final err = addCurrentTo(toSave);
+                        if (err != null) {
+                          setS(() => errorText = err);
+                          return;
+                        }
+                      }
+
+                      setS(() {
+                        busy = true;
+                        errorText = null;
+                      });
+
+                      final freeNote = noteCtrl.text.trim();
+                      final supplier = supplierCtrl.text.trim();
+
+                      var savedCount = 0;
+                      try {
+                        for (final l in toSave) {
+                          await stockRepo.purchase(
+                            productId: l.product.id,
+                            quantity: l.baseQty,
+                            unitCost: l.unitCost,
+                            note: freeNote.isEmpty ? null : freeNote,
+                            supplier: supplier.isEmpty ? null : supplier,
+                            paymentMethod: paymentMethod,
+                            dueDate: paymentMethod == 'debt' ? debtDueDate : null,
+                          );
+                          savedCount++;
+                          savedAny = true;
+                        }
+                        if (ctx.mounted) Navigator.pop(ctx, true);
+                      } catch (e) {
+                        // Saqlanganlar ro'yxatdan olinadi: qayta bosilganda ikki marta kirim bo'lmaydi
+                        setS(() {
+                          busy = false;
+                          lines
+                            ..clear()
+                            ..addAll(toSave.skip(savedCount));
+                          resetEditor();
+                          final failed = toSave[savedCount].product.name;
+                          errorText = savedCount > 0
+                              ? '$savedCount ta mahsulot saqlandi. «$failed» saqlanmadi: $e'
+                              : '«$failed» saqlanmadi: $e';
+                        });
+                      }
+                    },
+              style: FilledButton.styleFrom(backgroundColor: AppColors.neonLime, foregroundColor: AppColors.ink),
+              child: busy
+                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Text(pendingCount > 1 ? 'Kirim qilish ($pendingCount ta)' : 'Kirim qilish',
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+
+  if (ok == true && context.mounted) {
+    showMessage(context, 'Xarid muvaffaqiyatli kirim qilindi');
+  }
+  return ok == true || savedAny;
+}
+
 class _PurchaseProductPickerDialog extends StatefulWidget {
   const _PurchaseProductPickerDialog({
     required this.products,
     required this.current,
+    this.allowNewProduct = true,
   });
 
   final List<Product> products;
   final Product? current;
+  final bool allowNewProduct;
 
   @override
   State<_PurchaseProductPickerDialog> createState() => _PurchaseProductPickerDialogState();
@@ -2218,6 +2235,7 @@ class _PurchaseProductPickerDialogState extends State<_PurchaseProductPickerDial
                       ],
                     ),
                   ),
+                  if (widget.allowNewProduct)
                   FilledButton.icon(
                     onPressed: () async {
                       final productRepo = context.read<AppRepositories>().products;
