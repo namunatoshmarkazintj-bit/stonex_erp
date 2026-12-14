@@ -3470,11 +3470,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         final color = isOut
                             ? AppColors.danger
                             : (isCrit ? AppColors.danger : const Color(0xFFD97706));
+                        // Qoldiq o'lchov birligida (necha kunga yetishi emas)
                         final status = isOut
                             ? 'Tugagan'
-                            : (it.daysRemaining <= 5
-                                ? '~${it.daysRemaining} kun'
-                                : '${qty(it.currentStock)} ${it.product.unit}');
+                            : '${qty(it.currentStock)} ${it.product.unit} qoldi';
 
                         return Padding(
                           padding: const EdgeInsets.symmetric(vertical: 6),
