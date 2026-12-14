@@ -1115,7 +1115,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             const Center(child: CurrencyBadge(isCompact: true)),
             const SizedBox(width: 4),
           ],
-          if (isPos || isProduction) ...[
+          if (isPos) ...[
             IconButton(
               tooltip: 'Xizmatlar (kesish, faska, silliqlash, chizish)',
               icon: const Icon(Icons.design_services_rounded, size: 22),
@@ -1394,7 +1394,7 @@ class _VaultHeader extends StatelessWidget {
             ),
           ],
 
-          if (isPos || isProduction) ...[
+          if (isPos) ...[
             const SizedBox(width: 16),
             FilledButton.icon(
               onPressed: () => StoneServicesDialog.show(context, user: user),

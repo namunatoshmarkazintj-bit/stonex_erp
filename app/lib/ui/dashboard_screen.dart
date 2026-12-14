@@ -29,8 +29,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
         List<StockMovementRecord> movements,
       })> _future;
   String _selectedCategory = 'Barchasi';
-  String _selectedPeriod = 'Oylik';
-  String _selectedTopPeriod = 'Oylik';
+  String _selectedPeriod = 'Kunlik';
+  String _selectedTopPeriod = 'Bugun';
+  DateTime? _topDay; // kalendardan tanlangan kun (kartalar uchun); null = bugun
+  DateTime? _chartDay; // grafikdagi kunlik ko'rinish uchun tanlangan kun; null = bugun
+
+  static String _dayLabel(DateTime d) =>
+      '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year}';
+
+  static bool _isToday(DateTime d) {
+    final n = DateTime.now();
+    return d.year == n.year && d.month == n.month && d.day == n.day;
+  }
+
+  Future<DateTime?> _pickDay(DateTime? current) {
+    final now = DateTime.now();
+    return showDatePicker(
+      context: context,
+      initialDate: current ?? now,
+      firstDate: DateTime(2024, 1, 1),
+      lastDate: DateTime(now.year, now.month, now.day),
+      helpText: 'Kunni tanlang',
+      cancelText: 'Bekor qilish',
+      confirmText: 'Tanlash',
+    );
+  }
   String _selectedTag = 'Barchasi';
   int? _chartHoverIndex;
 
@@ -277,14 +300,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     final now = DateTime.now();
     DateTime filterStart;
-    final filterEnd = now.add(const Duration(minutes: 5));
+    var filterEnd = now.add(const Duration(minutes: 5));
     DateTime prevStart;
     DateTime prevEnd;
 
     if (period == 'Bugun') {
-      filterStart = DateTime(now.year, now.month, now.day);
-      prevStart = DateTime(now.year, now.month, now.day - 1);
+      final d = _topDay ?? now;
+      filterStart = DateTime(d.year, d.month, d.day);
+      prevStart = DateTime(d.year, d.month, d.day - 1);
       prevEnd = filterStart;
+      if (_topDay != null && !_isToday(_topDay!)) {
+        filterEnd = DateTime(d.year, d.month, d.day + 1);
+      }
     } else if (period == 'Haftalik') {
       filterStart = DateTime(now.year, now.month, now.day)
           .subtract(const Duration(days: 6));
@@ -521,7 +548,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           Expanded(
                             child: GestureDetector(
                               onTap: () =>
-                                  setState(() => _selectedTopPeriod = p),
+                                  setState(() {
+                                _selectedTopPeriod = p;
+                                _topDay = null;
+                              }),
                               child: AnimatedContainer(
                                 duration: const Duration(milliseconds: 180),
                                 padding:
@@ -536,7 +566,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   borderRadius: BorderRadius.circular(16),
                                 ),
                                 child: Text(
-                                  p,
+                                  (p == 'Bugun' && _topDay != null && !_isToday(_topDay!))
+                                      ? _dayLabel(_topDay!)
+                                      : p,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -568,7 +600,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           for (final p in periods) ...[
                             GestureDetector(
                               onTap: () =>
-                                  setState(() => _selectedTopPeriod = p),
+                                  setState(() {
+                                _selectedTopPeriod = p;
+                                _topDay = null;
+                              }),
                               child: AnimatedContainer(
                                 duration: const Duration(milliseconds: 180),
                                 padding: const EdgeInsets.symmetric(
@@ -582,7 +617,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   borderRadius: BorderRadius.circular(16),
                                 ),
                                 child: Text(
-                                  p,
+                                  (p == 'Bugun' && _topDay != null && !_isToday(_topDay!))
+                                      ? _dayLabel(_topDay!)
+                                      : p,
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: _selectedTopPeriod == p
@@ -613,7 +650,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   children: [
                     for (final p in periods) ...[
                       GestureDetector(
-                        onTap: () => setState(() => _selectedTopPeriod = p),
+                        onTap: () => setState(() {
+                                _selectedTopPeriod = p;
+                                _topDay = null;
+                              }),
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 180),
                           padding: const EdgeInsets.symmetric(
@@ -627,7 +667,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: Text(
-                            p,
+                            (p == 'Bugun' && _topDay != null && !_isToday(_topDay!))
+                                ? _dayLabel(_topDay!)
+                                : p,
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: _selectedTopPeriod == p
@@ -671,7 +713,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '$_selectedTopPeriod bo‘yicha tushum va sof foyda hisobi',
+                  '${(_selectedTopPeriod == 'Bugun' && _topDay != null) ? _dayLabel(_topDay!) : _selectedTopPeriod} bo‘yicha tushum va sof foyda hisobi',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 12, color: context.mutedColor),
@@ -681,6 +723,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           const SizedBox(width: 12),
           buildPeriodSelector(isFullWidth: false),
+          const SizedBox(width: 4),
+          IconButton(
+            tooltip: 'Kunni tanlash (kalendar)',
+            icon: Icon(Icons.calendar_month_rounded,
+                color: _topDay != null ? AppColors.danger : context.inkColor),
+            onPressed: () async {
+              final d = await _pickDay(_topDay);
+              if (d == null || !mounted) return;
+              setState(() {
+                _selectedTopPeriod = 'Bugun';
+                _topDay = _isToday(d) ? null : d;
+              });
+            },
+          ),
         ],
       );
     } else {
@@ -697,11 +753,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           const SizedBox(height: 2),
           Text(
-            '$_selectedTopPeriod bo‘yicha tushum va sof foyda hisobi',
+            '${(_selectedTopPeriod == 'Bugun' && _topDay != null) ? _dayLabel(_topDay!) : _selectedTopPeriod} bo‘yicha tushum va sof foyda hisobi',
             style: TextStyle(fontSize: 12, color: context.mutedColor),
           ),
           const SizedBox(height: 10),
-          buildPeriodSelector(isFullWidth: true),
+          Row(
+            children: [
+              Expanded(child: buildPeriodSelector(isFullWidth: true)),
+              const SizedBox(width: 4),
+              IconButton(
+            tooltip: 'Kunni tanlash (kalendar)',
+            icon: Icon(Icons.calendar_month_rounded,
+                color: _topDay != null ? AppColors.danger : context.inkColor),
+            onPressed: () async {
+              final d = await _pickDay(_topDay);
+              if (d == null || !mounted) return;
+              setState(() {
+                _selectedTopPeriod = 'Bugun';
+                _topDay = _isToday(d) ? null : d;
+              });
+            },
+          ),
+            ],
+          ),
         ],
       );
     }
@@ -940,7 +1014,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
     List<double> salesPoints;
     List<double> stockPoints;
 
-    if (period == 'Haftalik') {
+    if (period == 'Kunlik') {
+      // Tanlangan kun (standart: bugun) 2 soatlik bo'laklarda
+      final d = _chartDay ?? now;
+      final dayStart = DateTime(d.year, d.month, d.day);
+      labels = <String>[];
+      fullLabels = <String>[];
+      salesPoints = List.filled(12, 0.0);
+      stockPoints = List.filled(12, currentCatStock);
+      for (int i = 0; i < 12; i++) {
+        final bStart = dayStart.add(Duration(hours: i * 2));
+        final bEnd = dayStart.add(Duration(hours: i * 2 + 2));
+        final h1 = (i * 2).toString().padLeft(2, '0');
+        final h2 = (i * 2 + 2).toString().padLeft(2, '0');
+        labels.add(h1);
+        fullLabels.add('${dayStart.day}-${monthNames[dayStart.month - 1]}, $h1:00–$h2:00');
+        double bSales = 0.0;
+        for (final s in sales) {
+          final sDate = s.createdAt?.toLocal();
+          if (sDate != null && !sDate.isBefore(bStart) && sDate.isBefore(bEnd)) {
+            bSales += getSaleAmountForCategory(s);
+          }
+        }
+        salesPoints[i] = bSales;
+        stockPoints[i] = bEnd.isBefore(now) ? getStockAtTime(bEnd) : currentCatStock;
+      }
+    } else if (period == 'Haftalik') {
       labels = <String>[];
       fullLabels = <String>[];
       salesPoints = List.filled(7, 0.0);
@@ -1146,10 +1245,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
         final periodDropdown = PopupMenuButton<String>(
           initialValue: _selectedPeriod,
           tooltip: 'Davrni tanlash',
-          onSelected: (v) => setState(() => _selectedPeriod = v),
+          onSelected: (v) async {
+            if (v == '__day__') {
+              final d = await _pickDay(_chartDay);
+              if (d == null || !mounted) return;
+              setState(() {
+                _selectedPeriod = 'Kunlik';
+                _chartDay = _isToday(d) ? null : d;
+              });
+              return;
+            }
+            setState(() {
+              _selectedPeriod = v;
+              if (v == 'Kunlik') _chartDay = null;
+            });
+          },
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           itemBuilder: (_) => const [
+            PopupMenuItem(value: 'Kunlik', child: Text('Bugun (2 soatlik)')),
+            PopupMenuItem(value: '__day__', child: Text('Kunni tanlash…')),
             PopupMenuItem(value: 'Haftalik', child: Text('Haftalik')),
             PopupMenuItem(value: 'Oylik', child: Text('Oylik')),
             PopupMenuItem(value: 'Yillik', child: Text('Yillik')),
@@ -1164,7 +1279,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  _selectedPeriod,
+                  _selectedPeriod == 'Kunlik'
+                      ? (_chartDay != null ? _dayLabel(_chartDay!) : 'Bugun')
+                      : _selectedPeriod,
                   style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
