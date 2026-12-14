@@ -11,8 +11,11 @@ import 'production_screen.dart';
 import 'stock_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key, this.onNavigate, this.searchCtrl});
+  const DashboardScreen({super.key, this.onNavigate, this.onNavigateLabel, this.searchCtrl});
   final void Function(int index)? onNavigate;
+
+  /// Bo'limga nomi bo'yicha o'tish (masalan 'Ombor'); menyu tartibi o'zgarsa ham to'g'ri ishlaydi
+  final void Function(String label)? onNavigateLabel;
   final TextEditingController? searchCtrl;
 
   @override
@@ -488,7 +491,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       badgeText: badgeRevenue,
       icon: Icons.shopping_bag_outlined,
       height: topCardHeight,
-      onTap: () => widget.onNavigate?.call(1),
+      onTap: () => widget.onNavigateLabel?.call('Savdolar'),
     );
 
     final card2 = _TopLightStatCard(
@@ -499,7 +502,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       iconColor: AppColors.green,
       iconBg: AppColors.greenSoft,
       height: topCardHeight,
-      onTap: () => widget.onNavigate?.call(1),
+      onTap: () => widget.onNavigateLabel?.call('Moliya'),
     );
 
     final card3 = _TopGaugeStatCard(
@@ -509,7 +512,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       icon: Icons.pending_actions_rounded,
       ringColor: const Color(0xFFC77700),
       height: topCardHeight,
-      onTap: () => widget.onNavigate?.call(2),
+      onTap: () => widget.onNavigateLabel?.call('Nasiyalar'),
     );
 
     final card4 = _TopSpeedGaugeCard(
@@ -1654,7 +1657,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
 
     return InkWell(
-      onTap: () => widget.onNavigate?.call(3),
+      onTap: () => widget.onNavigateLabel?.call('Ombor'),
       borderRadius: BorderRadius.circular(12),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
@@ -1758,7 +1761,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final inStock = products.where((p) => p.stock > p.minStock).toList();
     final sortProducts = products.where((p) => p.hasSorts).toList();
 
-    final tags = ['Barchasi', 'Kam qolgan', 'Tugagan', 'Yetarli', 'Sortli'];
+    final tags = ['Barchasi', 'Kam qolgan', 'Tugagan', 'Yetarli'];
 
     if (!tags.contains(_selectedTag)) {
       _selectedTag = 'Barchasi';
@@ -1833,7 +1836,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                   const SizedBox(width: 8),
                   InkWell(
-                    onTap: () => widget.onNavigate?.call(3),
+                    onTap: () => widget.onNavigateLabel?.call('Ombor'),
                     borderRadius: BorderRadius.circular(8),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
@@ -1999,7 +2002,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               const SizedBox(width: 8),
               InkWell(
-                onTap: () => widget.onNavigate?.call(1),
+                onTap: () => widget.onNavigateLabel?.call(sales.isNotEmpty ? 'Savdolar' : 'Savdo (POS)'),
                 borderRadius: BorderRadius.circular(8),
                 child: Padding(
                   padding:
@@ -2048,7 +2051,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   color: context.mutedColor, fontSize: 11)),
                           const SizedBox(height: 10),
                           FilledButton.tonal(
-                            onPressed: () => widget.onNavigate?.call(1),
+                            onPressed: () => widget.onNavigateLabel?.call('Savdo (POS)'),
                             style: FilledButton.styleFrom(
                               backgroundColor: context.isDark
                                   ? AppColors.neonLime
@@ -2101,7 +2104,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             TextStyle(color: context.mutedColor, fontSize: 11)),
                     const SizedBox(height: 10),
                     FilledButton.tonal(
-                      onPressed: () => widget.onNavigate?.call(1),
+                      onPressed: () => widget.onNavigateLabel?.call('Savdo (POS)'),
                       style: FilledButton.styleFrom(
                         backgroundColor: context.isDark
                             ? AppColors.neonLime
@@ -2280,7 +2283,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             FilledButton(
               onPressed: () {
                 Navigator.pop(ctx);
-                widget.onNavigate?.call(2); // Nasiyalar sahifasiga o'tish
+                widget.onNavigateLabel?.call('Nasiyalar'); // Nasiyalar sahifasiga o'tish
               },
               style: FilledButton.styleFrom(
                 backgroundColor:
@@ -3806,7 +3809,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           SizedBox(
             width: double.infinity,
             child: OutlinedButton(
-              onPressed: () => widget.onNavigate?.call(5),
+              onPressed: () => widget.onNavigateLabel?.call('Ishlab chiqarish'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: context.inkColor,
                 side: BorderSide(color: context.borderColor),

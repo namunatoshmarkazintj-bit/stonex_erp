@@ -54,8 +54,16 @@ class _Dest {
 List<_Dest> _destinationsFor(Role role,
     {void Function(int index)? onNavigate, AppUser? currentUser}) {
   final isHead = role == Role.boshliq;
+  final List<_Dest> list = [];
   final dash = _Dest('Asosiy oyna', Icons.grid_view_rounded,
-      () => DashboardScreen(onNavigate: onNavigate),
+      () => DashboardScreen(
+            onNavigate: onNavigate,
+            // Bo'limga nomi bo'yicha o'tish: menyu tartibi rolga qarab o'zgaradi
+            onNavigateLabel: (label) {
+              final i = list.indexWhere((d) => d.label == label);
+              if (i >= 0) onNavigate?.call(i);
+            },
+          ),
       actionLabel: '');
   const pos = _Dest('Savdo (POS)', Icons.point_of_sale_rounded, PosScreen.new,
       actionLabel: '');
@@ -137,7 +145,6 @@ List<_Dest> _destinationsFor(Role role,
 
   bool can(String key) => RolePermissionsStore.instance.can(role, key);
 
-  final List<_Dest> list = [];
   if (can('dashboard')) list.add(dash);
   if (can('pos')) list.add(pos);
   if (can('orders')) list.add(orders);
