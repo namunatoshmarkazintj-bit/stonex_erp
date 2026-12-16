@@ -40,6 +40,8 @@ class Settings:
     cors_origins: list[str] = [
         o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()
     ]
+    gemini_api_key: str = (os.getenv("GEMINI_API_KEY") or "").strip()
+    gemini_image_model: str = (os.getenv("GEMINI_IMAGE_MODEL") or "gemini-2.5-flash-image").strip()
 
 
 settings = Settings()

@@ -36,6 +36,7 @@ import 'purchases_screen.dart';
 import 'sales_history_screen.dart';
 import 'stock_screen.dart';
 import 'stone_services_dialog.dart';
+import 'studio/studio_shell.dart';
 import 'users_screen.dart';
 import '../data/api_client.dart';
 import '../data/role_permissions_store.dart';
@@ -112,6 +113,12 @@ List<_Dest> _destinationsFor(Role role,
   final products = _Dest(
       'Mahsulotlar', Icons.inventory_2_rounded, ProductsScreen.new,
       actionLabel: '');
+  const aiStudio = _Dest(
+    'AI REKLAMA STUDIO',
+    Icons.auto_awesome_rounded,
+    AiReklamaStudioScreen.new,
+    actionLabel: '',
+  );
   final stock = _Dest('Ombor', Icons.warehouse_rounded,
       () => StockScreen(currentUser: currentUser),
       actionLabel: '');
@@ -155,6 +162,7 @@ List<_Dest> _destinationsFor(Role role,
   if (can('purchases')) list.add(purchases);
   if (can('finance')) list.add(finance);
   if (can('products')) list.add(products);
+  if (can('studio')) list.add(aiStudio);
   if (can('stock')) list.add(stock);
   if (can('production')) list.add(prod);
   if (can('users')) list.add(staff);

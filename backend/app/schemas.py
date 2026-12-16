@@ -609,3 +609,155 @@ class DeliveryOut(ORM):
     items: list[DeliveryItemOut] = []
 
 
+# ---------- AI Reklama Studio ----------
+class StudioCatalogItemOut(BaseModel):
+    product_id: int
+    name: str
+    sku: str | None = None
+    qr_code: str | None = None
+    category: str | None = None
+    dimensions: str | None = None
+    price: Decimal
+    unit: str
+    color: str | None = None
+    material_type: str | None = None
+    short_description: str | None = None
+    stock: Decimal
+    image_url: str | None = None
+    front_image_url: str | None = None
+    back_image_url: str | None = None
+    side_image_url: str | None = None
+    extra_images: list[str] = []
+
+
+class StudioProductMetaIn(BaseModel):
+    material_type: str | None = None
+    short_description: str | None = None
+    front_image_url: str | None = None
+    back_image_url: str | None = None
+    side_image_url: str | None = None
+    extra_images: list[str] = []
+
+
+class StudioFinishedProductIn(BaseModel):
+    name: str = Field(min_length=1, max_length=160)
+    category: str = Field(min_length=1, max_length=64)
+    material_used: str | None = None
+    images: list[str] = []
+    description: str | None = None
+    price: Decimal = Field(default=Decimal(0), ge=0)
+    pricing_method: str = "m2"
+    production_info: str | None = None
+
+
+class StudioFinishedProductOut(BaseModel):
+    id: int
+    name: str
+    category: str
+    material_used: str | None = None
+    images: list[str] = []
+    description: str | None = None
+    price: Decimal
+    pricing_method: str
+    production_info: str | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class StudioPlacementIn(BaseModel):
+    product_id: int
+    zone: str = "Polga"
+    area_m2: Decimal = Field(default=Decimal(0), ge=0)
+    quantity: Decimal = Field(default=Decimal(0), ge=0)
+    extra_service_cost: Decimal = Field(default=Decimal(0), ge=0)
+
+
+class StudioPlacementOut(BaseModel):
+    product_id: int
+    product_name: str
+    product_code: str | None = None
+    material_type: str | None = None
+    color: str | None = None
+    zone: str
+    unit: str = "m2"
+    unit_price: Decimal = Decimal(0)
+    area_m2: Decimal = Decimal(0)
+    quantity: Decimal = Decimal(0)
+    extra_service_cost: Decimal = Decimal(0)
+    subtotal: Decimal = Decimal(0)
+    reference_image_url: str | None = None
+
+
+class StudioGenerateIn(BaseModel):
+    title: str | None = None
+    room_type: str = "Mehmonxona"
+    original_image_url: str
+    placements: list[StudioPlacementIn] = []
+    customer_id: int | None = None
+    customer_name: str | None = None
+    customer_phone: str | None = None
+    notes: str | None = None
+
+
+class StudioDesignUpdateIn(BaseModel):
+    title: str | None = None
+    customer_id: int | None = None
+    customer_name: str | None = None
+    customer_phone: str | None = None
+    notes: str | None = None
+    order_status: str | None = None
+    ad_poster_url: str | None = None
+    placements: list[StudioPlacementIn] | None = None
+
+
+class StudioDesignOut(BaseModel):
+    id: int
+    title: str
+    room_type: str
+    original_image_url: str
+    result_image_url: str | None = None
+    ad_poster_url: str | None = None
+    prompt_used: str | None = None
+    ai_provider: str
+    ai_status: str
+    ai_message: str | None = None
+    placements: list[StudioPlacementOut] = []
+    estimated_total: Decimal
+    customer_id: int | None = None
+    customer_name: str | None = None
+    customer_phone: str | None = None
+    notes: str | None = None
+    order_status: str
+    sale_id: int | None = None
+    created_by_name: str | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class StudioCreateSaleIn(BaseModel):
+    paid: Decimal = Field(default=Decimal(0), ge=0)
+    payment_method: str = "naqd"
+    note: str | None = None
+
+
+class StudioSettingsOut(BaseModel):
+    ai_configured: bool
+    ai_provider: str
+    ai_model: str
+    company_phone: str = "+998 90 000 00 00"
+    company_name: str = "Namuna Tosh Jilo"
+
+
+class StudioDashboardOut(BaseModel):
+    catalog_count: int
+    with_3d_views_count: int
+    finished_products_count: int
+    designs_count: int
+    completed_ai_count: int
+    linked_customers_count: int
+    ad_posters_count: int
+    ai_configured: bool
+    recent_designs: list[StudioDesignOut] = []
+
+
+

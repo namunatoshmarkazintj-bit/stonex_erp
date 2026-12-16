@@ -188,6 +188,13 @@ class Sale(Base):
         return self.total - self.paid
 
 
+class SaleSyncKey(Base):
+    """Savdo so'rovining takrorlanmas kaliti: qayta yuborilgan savdo ikkinchi marta yozilmaydi."""
+    __tablename__ = "sale_sync_keys"
+    offline_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    sale_id: Mapped[int] = mapped_column(Integer, index=True)
+
+
 class SaleItem(Base):
     __tablename__ = "sale_items"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -320,6 +327,65 @@ class AppSetting(Base):
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     value: Mapped[str] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+# ---------- AI Reklama Studio ----------
+class StudioProductMeta(Base):
+    __tablename__ = "studio_product_meta"
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), primary_key=True)
+    material_type: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    short_description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    front_image_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    back_image_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    side_image_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    extra_images_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+    product: Mapped["Product"] = relationship()
+
+
+class StudioFinishedProduct(Base):
+    __tablename__ = "studio_finished_products"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(160), index=True)
+    category: Mapped[str] = mapped_column(String(64), index=True)
+    material_used: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    images_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    price: Mapped[Decimal] = mapped_column(MONEY, default=0)
+    pricing_method: Mapped[str] = mapped_column(String(32), default="m2")
+    production_info: Mapped[str | None] = mapped_column(Text, nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+class StudioDesign(Base):
+    __tablename__ = "studio_designs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(160), index=True)
+    room_type: Mapped[str] = mapped_column(String(64), default="Mehmonxona")
+    original_image_url: Mapped[str] = mapped_column(Text)
+    result_image_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ad_poster_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    prompt_used: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ai_provider: Mapped[str] = mapped_column(String(32), default="gemini")
+    ai_status: Mapped[str] = mapped_column(String(24), default="demo")  # completed | demo | failed
+    ai_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    placements_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    estimated_total: Mapped[Decimal] = mapped_column(MONEY, default=0)
+    customer_id: Mapped[int | None] = mapped_column(ForeignKey("customers.id"), nullable=True, index=True)
+    customer_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    customer_phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    order_status: Mapped[str] = mapped_column(String(24), default="new")  # new | in_review | ordered | completed
+    sale_id: Mapped[int | None] = mapped_column(ForeignKey("sales.id"), nullable=True)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_by_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
 
 
 
