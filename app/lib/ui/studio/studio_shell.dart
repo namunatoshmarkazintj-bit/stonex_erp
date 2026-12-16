@@ -327,23 +327,36 @@ class _AiReklamaStudioScreenState extends State<AiReklamaStudioScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 14,
-            runSpacing: 14,
-            children: [
-              _statCard(
-                  'Katalogdagi tovarlar', '${d.catalogCount}', Icons.inventory_2_rounded, const Color(0xFF0284C7)),
-              _statCard('3 tomonlama rasm (F/B/S)', '${d.with3dViewsCount}',
-                  Icons.view_in_ar_rounded, const Color(0xFF10B981)),
-              _statCard('Tayyor mahsulotlar', '${d.finishedProductsCount}',
-                  Icons.architecture_rounded, const Color(0xFF8B5CF6)),
-              _statCard('Yaratilgan dizaynlar', '${d.designsCount}',
-                  Icons.auto_awesome_rounded, const Color(0xFFF59E0B)),
-              _statCard('Mijozga biriktirilgan', '${d.linkedCustomersCount}',
-                  Icons.people_alt_rounded, const Color(0xFFEC4899)),
-              _statCard('Reklama posterlari', '${d.adPostersCount}',
-                  Icons.campaign_rounded, const Color(0xFF14B8A6)),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final cards = [
+                _statCard('Katalogdagi tovarlar', '${d.catalogCount}',
+                    Icons.inventory_2_rounded, const Color(0xFF0284C7)),
+                _statCard('3 tomonlama rasm', '${d.with3dViewsCount}',
+                    Icons.view_in_ar_rounded, const Color(0xFF10B981)),
+                _statCard('Tayyor mahsulotlar', '${d.finishedProductsCount}',
+                    Icons.architecture_rounded, const Color(0xFF8B5CF6)),
+                _statCard('Yaratilgan dizaynlar', '${d.designsCount}',
+                    Icons.auto_awesome_rounded, const Color(0xFFF59E0B)),
+                _statCard('Mijozga biriktirilgan', '${d.linkedCustomersCount}',
+                    Icons.people_alt_rounded, const Color(0xFFEC4899)),
+                _statCard('Reklama posterlari', '${d.adPostersCount}',
+                    Icons.campaign_rounded, const Color(0xFF14B8A6)),
+              ];
+              final cols = constraints.maxWidth >= 1150
+                  ? 6
+                  : (constraints.maxWidth >= 700 ? 3 : 2);
+              final cardWidth =
+                  (constraints.maxWidth - (cols - 1) * 14) / cols;
+              return Wrap(
+                spacing: 14,
+                runSpacing: 14,
+                children: [
+                  for (final c in cards)
+                    SizedBox(width: cardWidth, height: 88, child: c),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 20),
           Row(
@@ -446,8 +459,7 @@ class _AiReklamaStudioScreenState extends State<AiReklamaStudioScreen> {
 
   Widget _statCard(String title, String value, IconData icon, Color color) =>
       Container(
-        width: 215,
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: context.cardColor,
           borderRadius: BorderRadius.circular(16),
@@ -466,6 +478,7 @@ class _AiReklamaStudioScreenState extends State<AiReklamaStudioScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(value,
@@ -474,6 +487,8 @@ class _AiReklamaStudioScreenState extends State<AiReklamaStudioScreen> {
                           fontWeight: FontWeight.w900,
                           color: context.inkColor)),
                   Text(title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style:
                           TextStyle(fontSize: 11.5, color: context.mutedColor)),
                 ],
