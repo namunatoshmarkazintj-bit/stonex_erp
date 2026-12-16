@@ -15,8 +15,9 @@ import 'state/theme_controller.dart';
 import 'ui/home_shell.dart';
 import 'ui/login_screen.dart';
 import 'ui/pin_lock_screen.dart';
+import 'ui/studio/studio_shell.dart';
 
-void main() async {
+void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   await LocalStorageService.init();
   SystemChrome.setEnabledSystemUIMode(
@@ -25,7 +26,8 @@ void main() async {
   );
   _syncCompanyInfo();
   final repos = buildRepositories();
-  runApp(StonexApp(repos: repos));
+  final studioOnly = args.contains('--studio');
+  runApp(StonexApp(repos: repos, studioOnly: studioOnly));
 }
 
 Future<void> _syncCompanyInfo() async {
@@ -47,8 +49,9 @@ Future<void> _syncCompanyInfo() async {
 }
 
 class StonexApp extends StatelessWidget {
-  const StonexApp({super.key, required this.repos});
+  const StonexApp({super.key, required this.repos, this.studioOnly = false});
   final AppRepositories repos;
+  final bool studioOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -99,6 +102,14 @@ class StonexApp extends StatelessWidget {
                   }
                   if (auth.user == null) {
                     return const LoginScreen();
+                  }
+
+                  if (studioOnly) {
+                    return Scaffold(
+                      backgroundColor:
+                          Theme.of(ctx).scaffoldBackgroundColor,
+                      body: const SafeArea(child: AiReklamaStudioScreen()),
+                    );
                   }
 
                   return HomeShell(user: auth.user!);
