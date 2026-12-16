@@ -86,14 +86,16 @@ class _AiReklamaStudioScreenState extends State<AiReklamaStudioScreen> {
   Widget build(BuildContext context) {
     final user = context.watch<AuthController>().user;
     final role = user?.role ?? Role.ishchi;
+    final isKiosk = role == Role.studio;
     final canEditCatalog = role == Role.master ||
         role == Role.admin ||
         role == Role.boshliq ||
         role == Role.ishBoshqaruvchi;
-    final canDesign = canEditCatalog || role == Role.kassir;
+    final canDesign = canEditCatalog || role == Role.kassir || isKiosk;
     final canCreateSale =
         role == Role.master || role == Role.admin || role == Role.boshliq || role == Role.kassir;
     final canDelete = role == Role.master || role == Role.admin || role == Role.boshliq;
+    final visibleTabs = isKiosk ? _tabs.sublist(0, 5) : _tabs;
 
     return Padding(
       padding: const EdgeInsets.all(20),
@@ -181,6 +183,14 @@ class _AiReklamaStudioScreenState extends State<AiReklamaStudioScreen> {
                           ],
                         ),
                       ),
+                    if (isKiosk) ...[
+                      const SizedBox(width: 8),
+                      IconButton(
+                        onPressed: () => context.read<AuthController>().logout(),
+                        icon: const Icon(Icons.logout_rounded, size: 20),
+                        tooltip: 'Chiqish',
+                      ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -188,7 +198,7 @@ class _AiReklamaStudioScreenState extends State<AiReklamaStudioScreen> {
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
-                      for (int i = 0; i < _tabs.length; i++)
+                      for (int i = 0; i < visibleTabs.length; i++)
                         Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: InkWell(
@@ -214,7 +224,7 @@ class _AiReklamaStudioScreenState extends State<AiReklamaStudioScreen> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
-                                    _tabs[i].$1,
+                                    visibleTabs[i].$1,
                                     size: 16,
                                     color: _tab == i
                                         ? AppColors.ink
@@ -222,7 +232,7 @@ class _AiReklamaStudioScreenState extends State<AiReklamaStudioScreen> {
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
-                                    _tabs[i].$2,
+                                    visibleTabs[i].$2,
                                     style: TextStyle(
                                       fontSize: 12.5,
                                       fontWeight: _tab == i

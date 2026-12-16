@@ -42,8 +42,8 @@ ALLOWED_FOLDERS = {"products", "rooms", "finished", "posters"}
 for _f in ALLOWED_FOLDERS:
     (STUDIO_UPLOADS / _f).mkdir(parents=True, exist_ok=True)
 
-READ_ROLES = (roles.MASTER, roles.ADMIN, roles.HEAD, roles.CASHIER, roles.FOREMAN, roles.WORKER)
-DESIGN_ROLES = (roles.MASTER, roles.ADMIN, roles.HEAD, roles.CASHIER, roles.FOREMAN)
+READ_ROLES = (roles.MASTER, roles.ADMIN, roles.HEAD, roles.CASHIER, roles.FOREMAN, roles.WORKER, roles.STUDIO)
+DESIGN_ROLES = (roles.MASTER, roles.ADMIN, roles.HEAD, roles.CASHIER, roles.FOREMAN, roles.STUDIO)
 CATALOG_ROLES = (roles.MASTER, roles.ADMIN, roles.HEAD, roles.FOREMAN)
 SALE_ROLES = (roles.MASTER, roles.ADMIN, roles.HEAD, roles.CASHIER)
 

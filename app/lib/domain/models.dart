@@ -25,7 +25,8 @@ enum Role {
   kassir('kassir', 'Kassir'),
   ishBoshqaruvchi('ish_boshqaruvchi', 'Ish boshqaruvchi'),
   ishchi('ishchi', 'Ishchi'),
-  haydovchi('haydovchi', 'Haydovchi');
+  haydovchi('haydovchi', 'Haydovchi'),
+  studio('studio', 'Reklama Studio (Monitor)');
 
   const Role(this.code, this.label);
   final String code;

@@ -1010,6 +1010,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     void logout() => context.read<AuthController>().logout();
     final unreadCount = _notifications.where((n) => !n.isRead).length;
 
+    if (widget.user.role == Role.studio) {
+      return Scaffold(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        body: const SafeArea(child: AiReklamaStudioScreen()),
+      );
+    }
+
     if (isDesktop) {
       return Scaffold(
         backgroundColor: AppColors.sidebar,

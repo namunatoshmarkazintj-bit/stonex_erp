@@ -846,6 +846,9 @@ class _UsersScreenState extends State<UsersScreen> {
       case Role.haydovchi:
         roleColor = const Color(0xFF0284C7);
         break;
+      case Role.studio:
+        roleColor = const Color(0xFF10B981);
+        break;
     }
 
     return Container(
@@ -3773,6 +3776,7 @@ class _UserDialogState extends State<UserDialog> {
   late final _nameCtrl =
       TextEditingController(text: widget.user?.fullName ?? '');
   final _passCtrl = TextEditingController();
+  bool _showPassword = false; // ko'z belgisi: parolni ko'rsatish/yashirish
   late Role _role = widget.user?.role ?? Role.ishchi;
   late String _salaryType =
       widget.user?.salaryType ?? (_role == Role.haydovchi ? 'trip' : 'monthly');
@@ -4027,13 +4031,18 @@ class _UserDialogState extends State<UserDialog> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: _passCtrl,
-                  obscureText: true,
+                  obscureText: !_showPassword,
                   decoration: InputDecoration(
                     labelText: _isEditing ? 'Yangi parol (ixtiyoriy)' : 'Parol',
                     hintText: _isEditing
                         ? 'O‘zgartirmaslik uchun bo‘sh qoldiring'
                         : 'Kamida 6 ta belgi',
                     prefixIcon: const Icon(Icons.password_rounded),
+                    suffixIcon: IconButton(
+                      tooltip: _showPassword ? 'Parolni yashirish' : 'Parolni ko‘rsatish',
+                      icon: Icon(_showPassword ? Icons.visibility_off_rounded : Icons.visibility_rounded),
+                      onPressed: () => setState(() => _showPassword = !_showPassword),
+                    ),
                   ),
                 ),
               ] else ...[
