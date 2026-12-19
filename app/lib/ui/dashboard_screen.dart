@@ -132,12 +132,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
         final f = data.finance;
         final products = data.products;
         final tasks = data.tasks;
-        final sales = data.sales;
+        // Bekor qilingan chek summasi 0, qatorlari esa qoladi: hisobga olinsa tannarxi foydani minusga tushiradi
+        final sales = data.sales.where((s) => !s.isCancelled).toList();
         final movements = data.movements;
 
         final searchQ = widget.searchCtrl?.text.trim().toLowerCase() ?? '';
         var displayProducts = products;
-        var displaySales = sales;
+        var displaySales = data.sales;
 
         if (searchQ.isNotEmpty) {
           displayProducts = displayProducts.where((p) {

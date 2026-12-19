@@ -1189,6 +1189,9 @@ class SaleResult {
 
   bool get isOrder => status == 'order';
 
+  /// Bekor qilingan chek: qatorlari saqlanadi, lekin hisob-kitobga kirmaydi.
+  bool get isCancelled => status == 'cancelled';
+
   int get returnDays {
     if (note != null && note!.isNotEmpty) {
       final m = RegExp(r'\[Qaytarish:\s*(\d+)\s*kun\]', caseSensitive: false)

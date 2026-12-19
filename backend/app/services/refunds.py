@@ -78,13 +78,18 @@ def backfill_refunds(db: Session) -> int:
             continue
         paid_in = db.scalar(select(func.coalesce(func.sum(m.Payment.amount), 0))
                             .where(m.Payment.sale_id == sale.id)) or Decimal(0)
-        diff = Decimal(str(paid_in)) - Decimal(str(sale.paid or 0))
+        # Eski bekor qilingan buyurtmalarda avans "paid" da qolib ketgan, pul esa mijozga qaytarilgan
+        old_order = sale.status == "cancelled" and (sale.paid or 0) > 0
+        kept = Decimal(0) if old_order else Decimal(str(sale.paid or 0))
+        diff = Decimal(str(paid_in)) - kept
         if diff < Decimal("0.5"):
             continue
         label = "bekor qilingan" if sale.status == "cancelled" else "qaytarilgan"
         record_refund(db, sale, diff, "backfill", None,
                       f"Chek #{sale.id} ({label}) bo'yicha mijozga qaytarilgan pul",
                       when=_event_date(sale))
+        if old_order:
+            sale.paid = Decimal(0)
         created += 1
     if created:
         db.commit()

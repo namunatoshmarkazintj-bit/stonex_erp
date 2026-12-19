@@ -133,6 +133,33 @@ class RefundsAndPriceLogTest(unittest.TestCase):
             self.assertEqual(backfill_refunds(db), 0)
         self.assertEqual([float(a) for a, _ in self.refunds(sid)], [200.0])
 
+    def test_backfill_old_cancelled_order_advance(self):
+        pid = self.make("Ref eski buyurtma")
+        ids = []
+        for _ in range(2):
+            r = self.c.post("/sales", headers=self.h, json={
+                "items": [{"product_id": pid, "quantity": 5, "unit": "base"}], "paid_amount": 150,
+                "status": "order", "customer_name": "Eski buyurtmachi"})
+            self.assertEqual(r.status_code, 201, r.text)
+            ids.append(r.json()["id"])
+        sid, active = ids
+        with SessionLocal() as db:  # eski kod: avans "paid" da qolgan, chiqim yozilmagan
+            s = db.get(m.Sale, sid)
+            s.status = "cancelled"
+            s.note = "[Buyurtma bekor qilindi: Admin (05.12.2026) — sabab: olmadi]"
+            db.commit()
+            self.assertEqual(backfill_refunds(db), 1)
+            self.assertEqual(backfill_refunds(db), 0)
+            self.assertEqual(db.get(m.Sale, sid).paid, Decimal(0))
+            self.assertEqual(db.get(m.Sale, active).paid, Decimal(150))
+            e = db.scalar(select(m.Expense).where(m.Expense.note.like(f"%:{sid}]%")))
+            self.assertEqual((e.amount, e.created_at.strftime("%d.%m.%Y")), (Decimal(150), "05.12.2026"))
+        self.assertEqual(self.refunds(active), [])
+        # Tiklansa avans qaytadi
+        r = self.c.post(f"/sales/{sid}/restore", headers=self.h)
+        self.assertEqual((r.status_code, float(r.json()["paid"])), (200, 150.0))
+        self.assertEqual(self.refunds(sid), [])
+
     def test_price_history(self):
         pid = self.make("Ref narx plitka", price=90172.5, cost=81756.4)
         r = self.c.patch(f"/products/{pid}", headers=self.h, json={"price": 95000})
