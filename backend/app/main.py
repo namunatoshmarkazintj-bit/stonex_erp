@@ -107,7 +107,7 @@ def root():
         "status": "online",
         "docs": "/docs",
         "ping": "/ping",
-        "version": "2.5-return-days",
+        "version": "2.6-no-fake-rate",
     }
 
 

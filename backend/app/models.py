@@ -165,7 +165,7 @@ class Sale(Base):
     total: Mapped[Decimal] = mapped_column(MONEY)  # savdo summasi
     total_cost: Mapped[Decimal] = mapped_column(MONEY)  # tannarx (sotilgan paytdagi)
     paid: Mapped[Decimal] = mapped_column(MONEY, default=0)  # to'lovlar yig'indisi (kesh)
-    currency_rate: Mapped[Decimal | None] = mapped_column(MONEY, nullable=True, default=1)  # AQSH dollari kursi (1 USD necha so'm)
+    currency_rate: Mapped[Decimal | None] = mapped_column(MONEY, nullable=True)  # AQSH dollari kursi (1 USD necha so'm)
     paid_uzs: Mapped[Decimal | None] = mapped_column(MONEY, nullable=True, default=0)  # So'mda to'langan qism
     paid_usd: Mapped[Decimal | None] = mapped_column(MONEY, nullable=True, default=0)  # Dollarda to'langan qism
     status: Mapped[str] = mapped_column(String(20), default="completed")  # completed | order | cancelled

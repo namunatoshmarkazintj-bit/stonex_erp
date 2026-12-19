@@ -184,6 +184,14 @@ class RefundsAndPriceLogTest(unittest.TestCase):
         self.assertEqual(try_return(14, None)[0], 200)
         self.assertEqual(try_return(15, None)[0], 400)
 
+    def test_missing_currency_rate_is_not_stored_as_one(self):
+        pid = self.make("Ref kurs plitka")
+        body = {"items": [{"product_id": pid, "quantity": 1}], "paid_amount": 100}
+        r = self.c.post("/sales", headers=self.h, json=body)
+        self.assertEqual((r.status_code, r.json()["currency_rate"]), (201, None))
+        r = self.c.post("/sales", headers=self.h, json={**body, "currency_rate": 12119})
+        self.assertEqual(float(r.json()["currency_rate"]), 12119)
+
     def test_price_history(self):
         pid = self.make("Ref narx plitka", price=90172.5, cost=81756.4)
         r = self.c.patch(f"/products/{pid}", headers=self.h, json={"price": 95000})
