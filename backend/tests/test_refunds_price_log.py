@@ -2,6 +2,7 @@
 import os
 import tempfile
 import unittest
+from datetime import timedelta
 from decimal import Decimal
 
 os.environ.setdefault("DATABASE_URL", "sqlite:///" + os.path.join(tempfile.mkdtemp(), "refunds.db"))
@@ -159,6 +160,29 @@ class RefundsAndPriceLogTest(unittest.TestCase):
         r = self.c.post(f"/sales/{sid}/restore", headers=self.h)
         self.assertEqual((r.status_code, float(r.json()["paid"])), (200, 150.0))
         self.assertEqual(self.refunds(sid), [])
+
+    def test_return_period_is_the_one_printed_on_receipt(self):
+        pid = self.make("Ref muddat plitka", stock=500)
+
+        def try_return(days_ago, note):
+            sid = self.sell(pid, 2, 200)
+            with SessionLocal() as db:
+                s = db.get(m.Sale, sid)
+                s.note, s.created_at = note, m.get_server_now() - timedelta(days=days_ago)
+                db.commit()
+            r = self.c.post(f"/sales/{sid}/return", headers=self.h, json={
+                "items": [{"product_id": pid, "quantity": 1}], "reason": "muddat"})
+            return r.status_code, r.text
+
+        for n in (3, 14, 30, 45):
+            note = f"[Chegirma: 5 000 so‘m] [Qaytarish: {n} kun]"
+            self.assertEqual(try_return(n, note)[0], 200, n)
+            code, text = try_return(n + 1, note)
+            self.assertEqual(code, 400, n)
+            self.assertIn(f"{n} kun", text)
+        # Muddat yozilmagan eski chek: chekda 14 kun chop etiladi
+        self.assertEqual(try_return(14, None)[0], 200)
+        self.assertEqual(try_return(15, None)[0], 400)
 
     def test_price_history(self):
         pid = self.make("Ref narx plitka", price=90172.5, cost=81756.4)

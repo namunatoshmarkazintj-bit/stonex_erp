@@ -1,9 +1,10 @@
-from datetime import datetime
 """Savdo biznes mantiqi (UI va router'dan ajratilgan).
 
 Bitta tranzaksiyada: qoldiq tekshiruvi -> savdo -> ombor chiqimi -> to'lov.
 Pul tushumi (Payment) savdo summasidan alohida; bitta to'lov ikki marta hisoblanmaydi.
 """
+import re
+from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
 
 from fastapi import HTTPException
@@ -523,23 +524,31 @@ def restore_cancelled(db: Session, user: m.User, sale_id: int) -> m.Sale:
     return sale
 
 
+def return_days(note: str | None) -> int:
+    """Chekda chop etilgan qaytarish muddati: izohdagi "[Qaytarish: N kun]", bo'lmasa 14 kun."""
+    found = re.search(r"\[Qaytarish:\s*(\d+)\s*kun\]", note or "", re.IGNORECASE)
+    days = int(found.group(1)) if found else 0
+    return min(days, 365) if days > 0 else 14
+
+
 def process_return(db: Session, user: m.User, sale_id: int, return_items: list, reason: str | None = None, force: bool = False) -> m.Sale:
     """Chek bo'yicha mahsulotni qaytarib olish (Vozvrat).
     Qoidalar:
-    1. 10 kunlik muddat (savdo sanasidan 10 kundan oshsa qabul qilinmaydi).
+    1. Muddat chekda belgilangan kun soni (oxirgi kunning oxirigacha qabul qilinadi).
     2. Toshga ishlov berilgan / kesilgan toshlar qaytarilmaydi (faqat butun holatdagilar olinadi).
     """
     sale = db.get(m.Sale, sale_id, with_for_update=True)
     if sale is None:
         raise HTTPException(404, "Savdo topilmadi")
 
-    # 1. 10 kunlik muddat tekshiruvi
+    # 1. Chekda belgilangan muddat tekshiruvi (chekdagi "... gacha" sanasi bilan bir xil)
     created_at = sale.created_at or m.get_server_now()
-    diff_days = (m.get_server_now() - created_at).total_seconds() / 86400.0
-    if diff_days > 10.0:
+    diff_days = (m.get_server_now().date() - created_at.date()).days
+    limit_days = return_days(sale.note)
+    if diff_days > limit_days:
         raise HTTPException(
             400,
-            f"Mahsulotni qaytarish muddati (10 kun) o‘tgan! Savdo bundan {int(diff_days)} kun oldin qilingan.",
+            f"Mahsulotni qaytarish muddati ({limit_days} kun) o‘tgan! Savdo bundan {diff_days} kun oldin qilingan.",
         )
 
     if sale.status in ("cancelled", "returned"):
