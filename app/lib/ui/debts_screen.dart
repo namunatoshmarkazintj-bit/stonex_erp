@@ -379,7 +379,6 @@ class _DebtsScreenState extends State<DebtsScreen> {
               uniqueCustomers.add(s.customerName!.trim());
             }
           }
-          final bigDebts = rawList.where((s) => s.debt >= 1000000).toList();
 
           return RefreshIndicator(
             onRefresh: _reload,
@@ -398,7 +397,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
                   return LayoutBuilder(
                     builder: (context, constraints) {
                       final isNarrow = constraints.maxWidth < 640;
-                      final cardCount = isCashier ? 3 : 4;
+                      final cardCount = isCashier ? 2 : 3;
                       final cardWidth = isNarrow
                           ? (constraints.maxWidth - 12) / 2
                           : (constraints.maxWidth - (12 * (cardCount - 1))) / cardCount;
@@ -412,20 +411,14 @@ class _DebtsScreenState extends State<DebtsScreen> {
                               value: money(totalDebt),
                               icon: Icons.pending_actions_rounded,
                               color: const Color(0xFFEF4444),
-                              width: cardWidth,
+                              // Telefonda: ustki qatorda bitta, pastda ikkita kartochka
+                              width: isNarrow ? constraints.maxWidth : cardWidth,
                             ),
                           _DebtsKpiCard(
                             title: 'Qarzdor Mijozlar',
                             value: '${uniqueCustomers.length} kishi',
                             icon: Icons.people_outline_rounded,
                             color: const Color(0xFFF59E0B),
-                            width: cardWidth,
-                          ),
-                          _DebtsKpiCard(
-                            title: 'Katta Qarzlar (>1M)',
-                            value: '${bigDebts.length} ta chek',
-                            icon: Icons.warning_amber_rounded,
-                            color: const Color(0xFFE11D48),
                             width: cardWidth,
                           ),
                           _DebtsKpiCard(
