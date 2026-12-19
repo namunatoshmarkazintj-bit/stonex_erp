@@ -270,6 +270,9 @@ class ProductionTask(Base):
     worker: Mapped["User"] = relationship(foreign_keys=[assigned_to])
 
 
+NOTIF_PRICE_UP = "price_up"  # kassada narx oshirildi: faqat rahbariyat ko'radi
+
+
 class Notification(Base):
     __tablename__ = "notifications"
     id: Mapped[int] = mapped_column(primary_key=True)

@@ -852,6 +852,11 @@ class CartLine {
   String? cutSpec; // masalan: '1.2 × 0.6 m (2 sm, 5 dona)'
   double? unitPriceOverride;
 
+  /// Kassada qalamcha bilan shu savdo uchun qo'yilgan bir martalik narx.
+  /// Xizmat narxi va umumiy chegirma ham unitPriceOverride'ni o'zgartiradi,
+  /// shuning uchun qo'lda kiritilgan narx alohida saqlanadi.
+  double? manualPrice;
+
   CartLine(
     this.product, {
     this.quantity = 1,
@@ -865,6 +870,7 @@ class CartLine {
     this.cutPieces,
     this.cutSpec,
     this.unitPriceOverride,
+    this.manualPrice,
   }) {
     if (product.hasSorts && sort == null) {
       sort = '1.5';
@@ -879,6 +885,24 @@ class CartLine {
   }
 
   double get unitPrice => unitPriceOverride ?? product.priceForSort(sort);
+
+  /// Mahsulotning asl (ro'yxatdagi) narxi.
+  double get basePrice => product.priceForSort(sort);
+
+  bool get isPriceLowered =>
+      manualPrice != null && manualPrice! < basePrice - 0.005;
+  bool get isPriceRaised =>
+      manualPrice != null && manualPrice! > basePrice + 0.005;
+
+  /// Narx mahsulot tannarxidan pastmi (xizmatlarda tannarx tekshirilmaydi).
+  bool isBelowCostAt(double price) =>
+      !product.isService && price + 0.005 < product.costPrice;
+  bool get isBelowCost => isBelowCostAt(unitPrice);
+
+  /// Qalamcha bilan arzonlashtirishdan chiqqan chegirma (butun miqdor uchun).
+  double get priceDiscount =>
+      isPriceLowered ? (basePrice - manualPrice!) * baseQty : 0;
+
   double get baseQty {
     if (inPachka && product.effectiveBoxM2 != null) {
       return double.parse(
@@ -928,6 +952,7 @@ class CartLine {
         cutPieces: cutPieces,
         cutSpec: cutSpec,
         unitPriceOverride: unitPriceOverride,
+        manualPrice: manualPrice,
       );
 
   Map<String, dynamic> toJson() => {
@@ -943,6 +968,7 @@ class CartLine {
         'cutPieces': cutPieces,
         'cutSpec': cutSpec,
         'unitPriceOverride': unitPriceOverride,
+        'manualPrice': manualPrice,
       };
 
   factory CartLine.fromJson(Map<String, dynamic> j) {
@@ -961,6 +987,7 @@ class CartLine {
       cutPieces: (j['cutPieces'] as num?)?.toInt(),
       cutSpec: j['cutSpec']?.toString(),
       unitPriceOverride: (j['unitPriceOverride'] as num?)?.toDouble(),
+      manualPrice: (j['manualPrice'] as num?)?.toDouble(),
     );
   }
 }

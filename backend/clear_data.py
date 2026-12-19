@@ -12,7 +12,7 @@ from app.database import engine, Base
 import sqlite3
 
 def clean_database():
-    print(f"Connecting to: {engine.url}")
+    print(f"Connecting to: {engine.url.host or engine.url.database}")
     try:
         with engine.begin() as conn:
             # Foreign key tekshiruvini vaqtincha o'chirish (agar MySQL yoki Postgres bo'lsa)
@@ -96,4 +96,7 @@ def clean_database():
             print(f"SQLite tozalashda xatolik: {e}")
 
 if __name__ == "__main__":
+    print(f"DIQQAT! Baza: {engine.url.host or engine.url.database}. Savdo, mijoz, to'lov va xodimlar BUTUNLAY o'chiriladi.")
+    if input("Davom etish uchun HAMMASINI OCHIR deb yozing: ").strip() != "HAMMASINI OCHIR":
+        sys.exit("Bekor qilindi, hech narsa o'chirilmadi.")
     clean_database()

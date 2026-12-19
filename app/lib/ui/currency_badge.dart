@@ -17,23 +17,24 @@ class CurrencyBadge extends StatelessWidget {
     final currency = context.watch<CurrencyController>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return InkWell(
+    final badge = InkWell(
       onTap: () => showCurrencyDialog(context),
       borderRadius: BorderRadius.circular(20),
       child: Container(
-        padding: EdgeInsets.symmetric(horizontal: isCompact ? 8 : 12, vertical: 6),
+        padding:
+            EdgeInsets.symmetric(horizontal: isCompact ? 8 : 12, vertical: 6),
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF1E2530) : const Color(0xFFF0FDF4),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: currency.isCustom
-                ? const Color(0xFFF59E0B).withOpacity(0.5)
-                : const Color(0xFF10B981).withOpacity(0.35),
+                ? const Color(0xFFF59E0B).withValues(alpha: 0.5)
+                : const Color(0xFF10B981).withValues(alpha: 0.35),
             width: 1.2,
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 4,
               offset: const Offset(0, 1),
             ),
@@ -46,7 +47,8 @@ class CurrencyBadge extends StatelessWidget {
               const SizedBox(
                 width: 12,
                 height: 12,
-                child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF10B981)),
+                child: CircularProgressIndicator(
+                    strokeWidth: 2, color: Color(0xFF10B981)),
               )
             else
               Text(
@@ -62,9 +64,10 @@ class CurrencyBadge extends StatelessWidget {
             if (currency.isCustom && !isCompact) ...[
               const SizedBox(width: 4),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF59E0B).withOpacity(0.18),
+                  color: const Color(0xFFF59E0B).withValues(alpha: 0.18),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: const Text(
@@ -81,6 +84,37 @@ class CurrencyBadge extends StatelessWidget {
         ),
       ),
     );
+    if (!currency.isCustom) return badge;
+    // Qo'lda kurs qo'yilgan: yonida "Qaytarish" — real vaqtdagi kursga qaytadi
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        badge,
+        const SizedBox(width: 4),
+        Tooltip(
+          message: 'Qaytarish: Markaziy bankning hozirgi kursi',
+          child: InkWell(
+            onTap: currency.isLoading
+                ? null
+                : () async {
+                    await currency.resetToLiveRate();
+                    if (context.mounted) {
+                      showMessage(context, 'Real kurs: \$1 = ${money(currency.usdRate)}');
+                    }
+                  },
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.restart_alt_rounded, size: 16, color: Color(0xFFD97706)),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -96,21 +130,23 @@ class _CurrencySettingsDialog extends StatefulWidget {
   const _CurrencySettingsDialog();
 
   @override
-  State<_CurrencySettingsDialog> createState() => _CurrencySettingsDialogState();
+  State<_CurrencySettingsDialog> createState() =>
+      _CurrencySettingsDialogState();
 }
 
 class _CurrencySettingsDialogState extends State<_CurrencySettingsDialog> {
   late final TextEditingController _customRateCtrl;
   bool _useCustom = false;
-  double _calcUsd = 100;
-  double _calcUzs = 1000000;
+  final double _calcUsd = 100;
+  final double _calcUzs = 1000000;
 
   @override
   void initState() {
     super.initState();
     final currency = context.read<CurrencyController>();
     _useCustom = currency.isCustom;
-    _customRateCtrl = TextEditingController(text: currency.usdRate.round().toString());
+    _customRateCtrl =
+        TextEditingController(text: currency.usdRate.round().toString());
   }
 
   @override
@@ -133,10 +169,11 @@ class _CurrencySettingsDialogState extends State<_CurrencySettingsDialog> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: const Color(0xFF10B981).withOpacity(0.15),
+              color: const Color(0xFF10B981).withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(Icons.currency_exchange_rounded, color: Color(0xFF10B981), size: 22),
+            child: const Icon(Icons.currency_exchange_rounded,
+                color: Color(0xFF10B981), size: 22),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -171,10 +208,14 @@ class _CurrencySettingsDialogState extends State<_CurrencySettingsDialog> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1C222B) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF1C222B)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: isDark ? const Color(0xFF2C3340) : const Color(0xFFE2E8F0),
+                    color: isDark
+                        ? const Color(0xFF2C3340)
+                        : const Color(0xFFE2E8F0),
                   ),
                 ),
                 child: Column(
@@ -185,7 +226,8 @@ class _CurrencySettingsDialogState extends State<_CurrencySettingsDialog> {
                         const Expanded(
                           child: Text(
                             '🇺🇿 O‘zbekiston MB (CBU)',
-                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                            style: TextStyle(
+                                fontSize: 12.5, fontWeight: FontWeight.w700),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -194,17 +236,20 @@ class _CurrencySettingsDialogState extends State<_CurrencySettingsDialog> {
                           const SizedBox(
                             width: 14,
                             height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF10B981)),
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Color(0xFF10B981)),
                           )
                         else
                           InkWell(
                             onTap: () => currency.fetchLiveRate(),
                             borderRadius: BorderRadius.circular(8),
                             child: const Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
                               child: Row(
                                 children: [
-                                  Icon(Icons.refresh_rounded, size: 14, color: Color(0xFF10B981)),
+                                  Icon(Icons.refresh_rounded,
+                                      size: 14, color: Color(0xFF10B981)),
                                   SizedBox(width: 4),
                                   Text(
                                     'Yangilash',
@@ -231,7 +276,10 @@ class _CurrencySettingsDialogState extends State<_CurrencySettingsDialog> {
                             children: [
                               const TextSpan(
                                 text: '1 USD = ',
-                                style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: AppColors.muted),
+                                style: TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.muted),
                               ),
                               TextSpan(
                                 text: money(currency.cbuRate),
@@ -244,13 +292,17 @@ class _CurrencySettingsDialogState extends State<_CurrencySettingsDialog> {
                             ],
                           ),
                         ),
-                        if (currency.cbuDiff.isNotEmpty && currency.cbuDiff != '0.00')
+                        if (currency.cbuDiff.isNotEmpty &&
+                            currency.cbuDiff != '0.00')
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
                               color: currency.cbuDiff.startsWith('-')
-                                  ? const Color(0xFFEF4444).withValues(alpha: 0.12)
-                                  : const Color(0xFF10B981).withValues(alpha: 0.12),
+                                  ? const Color(0xFFEF4444)
+                                      .withValues(alpha: 0.12)
+                                  : const Color(0xFF10B981)
+                                      .withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -270,7 +322,8 @@ class _CurrencySettingsDialogState extends State<_CurrencySettingsDialog> {
                       const SizedBox(height: 4),
                       Text(
                         'Rasmiy sana: ${currency.cbuDate}',
-                        style: TextStyle(fontSize: 11, color: context.mutedColor),
+                        style:
+                            TextStyle(fontSize: 11, color: context.mutedColor),
                       ),
                     ],
                   ],
@@ -279,79 +332,69 @@ class _CurrencySettingsDialogState extends State<_CurrencySettingsDialog> {
 
               const SizedBox(height: 16),
 
-              // 2. Do'kon kursi rejimini tanlash
-              const Text(
-                'Savdoda qo‘llaniladigan kurs:',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              // 2. Hisob-kitobda ishlatiladigan kurs (qo'lda o'zgartirish yoki real kursga qaytarish)
+              Text(
+                currency.isCustom
+                    ? 'Hozir do‘kon kursi ishlatilmoqda: \$1 = ${money(currency.usdRate)}'
+                    : 'Hozir Markaziy bank kursi ishlatilmoqda: \$1 = ${money(currency.usdRate)}',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: currency.isCustom ? const Color(0xFFD97706) : const Color(0xFF10B981),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _customRateCtrl,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: 'O‘z kursingiz (arzonroq yoki qimmatroq hisoblash uchun)',
+                  prefixText: '\$1 = ',
+                  suffixText: 'so‘m',
+                  filled: true,
+                  fillColor: isDark ? const Color(0xFF161B22) : const Color(0xFFF1F5F9),
+                ),
               ),
               const SizedBox(height: 8),
-
-              RadioListTile<bool>(
-                value: false,
-                groupValue: _useCustom,
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: const Text('Markaziy Bank rasmiy kursi (avtomatik)'),
-                subtitle: Text('Har kuni internetdan yangilanadi: ${money(currency.cbuRate)}',
-                    style: TextStyle(fontSize: 11.5, color: context.mutedColor)),
-                onChanged: (val) {
-                  setState(() {
-                    _useCustom = false;
-                  });
-                  currency.resetToCbuRate();
-                },
-              ),
-
-              RadioListTile<bool>(
-                value: true,
-                groupValue: _useCustom,
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: const Text('Do‘konning maxsus kursi (qo‘lda kiritish)'),
-                subtitle: const Text('Kassa va hisob-kitoblarda belgilangan qat’iy kurs',
-                    style: TextStyle(fontSize: 11.5)),
-                onChanged: (val) {
-                  setState(() {
-                    _useCustom = true;
-                  });
-                },
-              ),
-
-              if (_useCustom) ...[
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _customRateCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: InputDecoration(
-                          labelText: '1 USD kursi (so‘m)',
-                          prefixText: '\$1 = ',
-                          suffixText: 'so‘m',
-                          filled: true,
-                          fillColor: isDark ? const Color(0xFF161B22) : const Color(0xFFF1F5F9),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton(
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
                       onPressed: () {
                         final val = parseInput(_customRateCtrl.text);
                         if (val != null && val > 0) {
                           currency.setCustomRate(val);
-                          showMessage(context, 'Do‘kon kursi \$1 = ${money(val)} qilib belgilandi');
+                          setState(() => _useCustom = true);
+                          showMessage(context, 'Kurs \$1 = ${money(val)} qilib belgilandi');
                         }
                       },
                       style: FilledButton.styleFrom(
                         backgroundColor: const Color(0xFFF59E0B),
                         foregroundColor: Colors.white,
                       ),
-                      child: const Text('Saqlash'),
+                      icon: const Icon(Icons.save_rounded, size: 16),
+                      label: const Text('Saqlash'),
                     ),
-                  ],
-                ),
-              ],
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: currency.isLoading
+                          ? null
+                          : () async {
+                              await currency.resetToLiveRate();
+                              if (!mounted) return;
+                              setState(() {
+                                _useCustom = false;
+                                _customRateCtrl.text = currency.usdRate.round().toString();
+                              });
+                            },
+                      icon: const Icon(Icons.restart_alt_rounded, size: 16),
+                      label: const Text('Qaytarish (real kurs)'),
+                    ),
+                  ),
+                ],
+              ),
 
               const SizedBox(height: 16),
 
@@ -359,25 +402,32 @@ class _CurrencySettingsDialogState extends State<_CurrencySettingsDialog> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF141820) : const Color(0xFFF1F5F9),
+                  color: isDark
+                      ? const Color(0xFF141820)
+                      : const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text('Tezkor hisob-kitob (Kalkulyator):',
-                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                        style: TextStyle(
+                            fontSize: 11.5, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 8),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text(
                           '\$100 =',
-                          style: TextStyle(fontSize: 12, color: AppColors.muted, fontWeight: FontWeight.w600),
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.muted,
+                              fontWeight: FontWeight.w600),
                         ),
                         Text(
                           money(currency.toUzs(_calcUsd)),
-                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+                          style: const TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w800),
                         ),
                       ],
                     ),
@@ -387,11 +437,17 @@ class _CurrencySettingsDialogState extends State<_CurrencySettingsDialog> {
                       children: [
                         const Text(
                           '1 000 000 so‘m =',
-                          style: TextStyle(fontSize: 12, color: AppColors.muted, fontWeight: FontWeight.w600),
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.muted,
+                              fontWeight: FontWeight.w600),
                         ),
                         Text(
                           moneyUsd(currency.toUsd(_calcUzs)),
-                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF10B981)),
+                          style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF10B981)),
                         ),
                       ],
                     ),
@@ -411,4 +467,3 @@ class _CurrencySettingsDialogState extends State<_CurrencySettingsDialog> {
     );
   }
 }
-

@@ -236,6 +236,8 @@ class ApiSalesRepository implements SalesRepository {
     double? serviceFee,
   }) async {
     final payload = <String, dynamic>{
+      // Javob yo‘qolib, savdo navbatdan qayta yuborilsa ham ikki marta yozilmaydi
+      'offline_id': OfflineSyncEngine.newOfflineId(),
       'items': [
         for (final l in lines)
           {
@@ -243,6 +245,7 @@ class ApiSalesRepository implements SalesRepository {
             'quantity': l.baseQty,
             'unit': 'base',
             'price': l.unitPrice,
+            if (l.manualPrice != null) 'manual_price': l.manualPrice,
             if (l.sort != null) 'sort': l.sort,
             if (l.color != null) 'color': l.color,
             if (l.displayName != l.product.name) 'custom_name': l.displayName,

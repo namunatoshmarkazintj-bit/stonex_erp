@@ -186,42 +186,28 @@ def adjust(data: AdjustIn, db: Session = Depends(get_db), admin: m.User = Depend
     return _mv_to_out(mv)
 
 
-@router.post("/clean-old-movements")
-def clean_old_movements(
-    db: Session = Depends(get_db),
-    _: m.User = Depends(require_roles(roles.MASTER)),
-):
-    """Bugungi kundan oldingi barcha eski ombor harakatlarini tozalash.
-    Faqat bugun qo'shilgan va sotilganlar (id >= 181) qoladi.
-    Mahsulotlar qoldiqlari to'liq saqlab qolinadi."""
-    from sqlalchemy import text
-    try:
-        # 1. Barcha mahsulotlar qoldig'i mavjud harakatlar asosida to'liq hisoblab saqlanadi
-        db.execute(text("""
-            UPDATE products p
-            SET stock = COALESCE((
-                SELECT SUM(sm.qty_delta)
-                FROM stock_movements sm
-                WHERE sm.product_id = p.id
-            ), 0);
-        """))
-
-        # 2. Bugungacha bo'lgan barcha eski harakatlarni o'chirish (id <= 180)
-        res = db.execute(text("""
-            DELETE FROM stock_movements
-            WHERE id <= 180;
-        """))
-        deleted_count = res.rowcount
-        db.commit()
-
-        return {
-            "status": "ok",
-            "message": f"Bugundan oldingi {deleted_count} ta eski harakat muvaffaqiyatli tozalandi!",
-            "deleted_count": deleted_count,
-        }
-    except Exception as e:
+def _remove_movements(db: Session, mvs) -> None:
+    """Harakatlarni o'chiradi va products.stock ni moslaydi. Qoldiq manfiy bo'lsa hech narsa o'chirilmaydi."""
+    totals: dict[int, Decimal] = {}
+    for mv in mvs:
+        totals[mv.product_id] = totals.get(mv.product_id, Decimal(0)) + mv.qty_delta
+    short = []
+    for pid, total in sorted(totals.items()):
+        # Qulf olingandan keyingi eng so'nggi qoldiqni o'qiymiz
+        p = db.get(m.Product, pid, with_for_update=True, populate_existing=True)
+        if p is None:
+            continue
+        new_stock = (p.stock or Decimal(0)) - total
+        if new_stock < 0 and total > 0:
+            short.append(f"{p.name} (qoldiq {p.stock}, kirim {total})")
+        else:
+            p.stock = new_stock
+    if short:
         db.rollback()
-        raise HTTPException(500, f"Harakatlarni tozalashda xatolik: {e}")
+        raise HTTPException(
+            400, "O'chirib bo'lmaydi, tovarning bir qismi ishlatilgan: " + ", ".join(short[:5]))
+    for mv in mvs:
+        db.delete(mv)
 
 
 @router.post("/clean-purchases")
@@ -229,20 +215,15 @@ def clean_all_purchases(
     db: Session = Depends(get_db),
     admin: m.User = Depends(_stock_access),
 ):
-    """Barcha xarid (purchase) yozuvlarini ombor harakatlaridan tozalash."""
-    from sqlalchemy import text
-    try:
-        res = db.execute(text("DELETE FROM stock_movements WHERE kind = 'purchase';"))
-        deleted_count = res.rowcount
-        db.commit()
-        return {
-            "status": "ok",
-            "message": f"{deleted_count} ta xarid yozuvi muvaffaqiyatli tozalandi.",
-            "deleted_count": deleted_count,
-        }
-    except Exception as e:
-        db.rollback()
-        raise HTTPException(500, f"Xaridlarni tozalashda xatolik: {e}")
+    """Barcha xarid (purchase) yozuvlarini o'chirish; kirim qilingan miqdor qoldiqdan ayiriladi."""
+    mvs = db.scalars(select(m.StockMovement).where(m.StockMovement.kind == m.MV_PURCHASE)).all()
+    _remove_movements(db, mvs)
+    db.commit()
+    return {
+        "status": "ok",
+        "message": f"{len(mvs)} ta xarid yozuvi muvaffaqiyatli tozalandi.",
+        "deleted_count": len(mvs),
+    }
 
 
 _PAY_LABELS = {"cash": "naqd", "bank": "bank", "card": "karta"}
@@ -358,6 +339,6 @@ def delete_movement(
     mv = db.get(m.StockMovement, movement_id)
     if mv is None:
         raise HTTPException(404, "Harakat topilmadi")
-    db.delete(mv)
+    _remove_movements(db, [mv])
     db.commit()
     return None

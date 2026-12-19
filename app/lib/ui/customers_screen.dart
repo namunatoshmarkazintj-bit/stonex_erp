@@ -1637,8 +1637,9 @@ class _CustomerStatementDialogState extends State<_CustomerStatementDialog> {
     sb.writeln('    MIJOZ HISOBOT CHEKI (AKT-SVERKA)    ');
     sb.writeln('Mijoz: ${c.name}');
     if (c.phone != null && c.phone!.isNotEmpty) sb.writeln('Tel: ${c.phone}');
-    if (c.passport != null && c.passport!.isNotEmpty)
+    if (c.passport != null && c.passport!.isNotEmpty) {
       sb.writeln('Pasport: ${c.passport}');
+    }
     sb.writeln('Hisobot sanasi: ${formatDateTime(DateTime.now())}');
     sb.writeln('Jami savdolar soni: ${widget.sales.length} ta');
     sb.writeln('----------------------------------------');

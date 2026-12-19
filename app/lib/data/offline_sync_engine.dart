@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'api_client.dart';
@@ -118,10 +119,21 @@ class OfflineSyncEngine extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Qurilmalar orasida ham takrorlanmas savdo kaliti
+  static String newOfflineId() =>
+      'OFF-${DateTime.now().millisecondsSinceEpoch}-${Random().nextInt(0x7fffffff).toRadixString(36)}';
+
+  /// Xatolikdan keyin qolgan savdolarni yuborishda davom etish mumkinmi?
+  /// Tarmoq, login va server vaqtincha ishlamasligi barcha savdolarga tegishli: to'xtaymiz.
+  /// Qolgan xatolar (masalan qoldiq yetmasligi) faqat shu savdoga tegishli.
+  static bool canContinueAfter(Object error) {
+    final status = error is ApiException ? error.status : null;
+    return status != null && !const {401, 403, 429, 502, 503, 504}.contains(status);
+  }
+
   /// Oflayn savdoni navbatga qo'shish
   void queueOfflineSale(Map<String, dynamic> salePayload, {required List<Map<String, dynamic>> items}) {
-    final offlineId = 'OFF-${DateTime.now().millisecondsSinceEpoch}';
-    salePayload['offline_id'] = offlineId;
+    salePayload['offline_id'] ??= newOfflineId();
     salePayload['created_at'] = DateTime.now().toIso8601String();
 
     // 1. Navbatga saqlash
@@ -156,7 +168,7 @@ class OfflineSyncEngine extends ChangeNotifier {
       for (final salePayload in pending) {
         final offlineId = salePayload['offline_id'] as String?;
         try {
-          final sendData = Map<String, dynamic>.from(salePayload);
+          final sendData = Map<String, dynamic>.from(salePayload)..remove('sync_error');
 
           await _api!.post('/sales', body: sendData);
 
@@ -166,8 +178,11 @@ class OfflineSyncEngine extends ChangeNotifier {
           }
         } catch (e) {
           debugPrint('[OfflineSyncEngine] Oflayn savdoni yuborishda xatolik: $e');
-          // Agar server xatolik bersa (masalan internet uzilsa), keyingi ciklga qoldiramiz
-          break;
+          // Savdo navbatda qoladi va keyingi siklda yana uriniladi
+          if (!canContinueAfter(e)) break;
+          if (offlineId != null) {
+            OfflineCacheStore.markPendingSaleError(offlineId, e.toString());
+          }
         }
       }
 

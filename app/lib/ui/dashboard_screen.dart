@@ -31,7 +31,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         List<SaleResult> sales,
         List<StockMovementRecord> movements,
       })> _future;
-  String _selectedCategory = 'Barchasi';
+  final String _selectedCategory = 'Barchasi';
   String _selectedPeriod = 'Kunlik';
   String _selectedTopPeriod = 'Bugun';
   DateTime? _topDay; // kalendardan tanlangan kun (kartalar uchun); null = bugun
@@ -1560,11 +1560,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                                 borderRadius:
                                                     BorderRadius.circular(6),
                                               ),
-                                              child: Text(
+                                              child: const Text(
                                                 'Savdo',
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                     color: Color(0xFF9CA3AF),
                                                     fontSize: 9.5,
                                                     fontWeight:
@@ -2441,8 +2441,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         return StatefulBuilder(
           builder: (ctx, setDialogState) {
             final filteredItems = items.where((it) {
-              if (filter == 'critical' && it.urgency != 'critical')
+              if (filter == 'critical' && it.urgency != 'critical') {
                 return false;
+              }
               if (filter == 'warning' && it.urgency != 'warning') return false;
               if (filter == 'optimal' && it.urgency != 'optimal') return false;
               if (search.trim().isNotEmpty) {

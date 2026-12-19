@@ -1,5 +1,6 @@
 import io
 import csv
+import re
 import zipfile
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
@@ -24,8 +25,10 @@ BACKUP_TABLES = [
     "customers",
     "sales",
     "sale_items",
+    "sale_sync_keys",
     "payments",
     "stock_movements",
+    "purchase_payments",
     "expenses",
     "production_tasks",
     "deliveries",
@@ -38,15 +41,79 @@ BACKUP_TABLES = [
 def _format_sql_value(val, dialect="postgresql"):
     if val is None:
         return "NULL"
+    if isinstance(val, bool):  # bool int'ning avlodi, shuning uchun avval tekshiriladi
+        return "TRUE" if val else "FALSE"
     if isinstance(val, (int, float)):
         return str(val)
-    if isinstance(val, bool):
-        return "TRUE" if val else "FALSE"
     if isinstance(val, datetime):
         return f"'{val.strftime('%Y-%m-%d %H:%M:%S')}'"
     # String or bytes or other
-    s = str(val).replace("\\", "\\\\").replace("'", "''").replace("\n", "\\n").replace("\r", "\\r")
+    s = str(val)
+    if dialect == "mysql":  # faqat MySQL teskari chiziqni maxsus belgi deb biladi
+        s = s.replace("\\", "\\\\")
+    s = s.replace("'", "''")
     return f"'{s}'"
+
+
+_COMPLETE_MARK = "-- Zaxiralash muvaffaqiyatli yakunlandi!"
+_STMT_RE = re.compile(r'^(DELETE\s+FROM|INSERT\s+INTO)\s+["`]?(\w+)["`]?', re.I)
+
+
+def _split_sql(sql: str, dialect: str) -> list[str]:
+    """SQL ni buyruqlarga ajratish; matn ichidagi ; va yangi qatorlar hisobga olinadi."""
+    out, cur, i, n, quoted = [], [], 0, len(sql), False
+    while i < n:
+        ch = sql[i]
+        if quoted:
+            if ch == "\\" and dialect == "mysql" and i + 1 < n:
+                cur.append(sql[i:i + 2])
+                i += 2
+                continue
+            if ch == "'":
+                quoted = False
+        elif ch == "'":
+            quoted = True
+        elif sql.startswith("--", i):
+            end = sql.find("\n", i)
+            i = n if end == -1 else end
+            continue
+        elif ch == ";":
+            stmt = "".join(cur).strip()
+            if stmt:
+                out.append(stmt)
+            cur = []
+            i += 1
+            continue
+        cur.append(ch)
+        i += 1
+    if quoted or "".join(cur).strip():
+        raise HTTPException(400, "Zaxira fayli chala yoki buzilgan. Hech narsa o'zgartirilmadi.")
+    return out
+
+
+def _parse_backup(sql_text: str, dialect: str) -> tuple[list[str], list[str]]:
+    """Faqat to'liq va shu dastur yaratgan zaxirani qabul qiladi: (o'chiriladigan jadvallar, INSERT lar)."""
+    if _COMPLETE_MARK not in sql_text:
+        raise HTTPException(400, "Bu to'liq StoneX zaxirasi emas. Hech narsa o'zgartirilmadi.")
+    deletes: set[str] = set()
+    inserts: list[str] = []
+    for stmt in _split_sql(sql_text, dialect):
+        if re.match(r"^(SET|PRAGMA)\s", stmt, re.I):
+            continue  # FK rejimini server o'zi boshqaradi
+        mt = _STMT_RE.match(stmt)
+        table = mt.group(2).lower() if mt else None
+        if table not in BACKUP_TABLES:
+            raise HTTPException(400, f"Faylda ruxsat etilmagan buyruq bor: {stmt[:60]}")
+        if mt.group(1).upper().startswith("DELETE"):
+            if stmt[mt.end():].strip():
+                raise HTTPException(400, f"Faylda ruxsat etilmagan buyruq bor: {stmt[:60]}")
+            deletes.add(table)
+        else:
+            inserts.append(stmt)
+    missing = {"users", "products", "customers", "sales", "sale_items", "payments", "stock_movements"} - deletes
+    if missing:
+        raise HTTPException(400, f"Zaxirada jadvallar yetishmaydi: {', '.join(sorted(missing))}")
+    return [t for t in BACKUP_TABLES if t in deletes], inserts
 
 
 @router.get("/sql")
@@ -97,7 +164,7 @@ def export_sql_backup(
             tbl_q = q(table_name)
             
             # Ma'lumotlarni o'qish
-            rows = db.execute(text(f"SELECT {col_names_str} FROM {tbl_q};")).fetchall()
+            rows = db.execute(text(f"SELECT {col_names_str} FROM {tbl_q} ORDER BY 1;")).fetchall()
             table_stats.append(f"{table_name}: {len(rows)} qator")
 
             out.write(f"-- --------------------------------------------------------\n")
@@ -203,6 +270,7 @@ async def restore_from_sql(
         if not sql_text.strip():
             raise HTTPException(400, "Yuborilgan SQL fayl bo'sh!")
 
+        tables, inserts = _parse_backup(sql_text, db.get_bind().dialect.name.lower())
         products_before = db.execute(text("SELECT COUNT(*) FROM products")).scalar() or 0
 
         # Foreign keys o'chirish
@@ -211,7 +279,8 @@ async def restore_from_sql(
 
         if dialect == "postgresql":
             try:
-                db.execute(text("SET session_replication_role = 'replica';"))
+                with db.begin_nested():
+                    db.execute(text("SET LOCAL session_replication_role = 'replica';"))
             except Exception:
                 pass
         elif dialect == "mysql":
@@ -225,43 +294,35 @@ async def restore_from_sql(
             except Exception:
                 pass
 
-        # SQL buyruqlarni nuqta-vergul orqali bo'lib ijro etish
-        statements = []
-        cur_stmt = []
-        for line in sql_text.splitlines():
-            line_str = line.strip()
-            if not line_str or line_str.startswith("--") or line_str.startswith("/*"):
-                continue
-            cur_stmt.append(line)
-            if line_str.endswith(";"):
-                stmt = "\n".join(cur_stmt).strip()
-                if stmt:
-                    statements.append(stmt)
-                cur_stmt = []
-
+        quote = "`" if dialect == "mysql" else '"'
         executed_count = 0
-        for stmt in statements:
-            clean = stmt.strip()
-            if not clean:
-                continue
-            # Boshqa dialektga xos bo'lgan SET buyruqlarini xavfsiz o'tkazib yuborish
-            if "FOREIGN_KEY_CHECKS" in clean and dialect != "mysql":
-                continue
-            if "session_replication_role" in clean and dialect != "postgresql":
-                continue
+        # Bola jadvallar avval o'chiriladi, ota jadvallar avval yoziladi (FK buzilmaydi)
+        commands = [f"DELETE FROM {quote}{t}{quote}" for t in reversed(tables)] + inserts
+        for stmt in commands:
             try:
-                db.execute(text(clean))
+                # ":" belgisini SQLAlchemy parametr deb o'ylamasligi uchun
+                db.execute(text(stmt.replace(":", "\\:")))
                 executed_count += 1
             except Exception as stmt_err:
                 db.rollback()
                 raise HTTPException(
                     500,
-                    f"SQL buyrug'ida xatolik (tiklash bekor qilindi, ma'lumotlar o'chirilmadi): {stmt_err} | Buyruq: {clean[:120]}",
+                    f"SQL buyrug'ida xatolik (tiklash bekor qilindi, ma'lumotlar o'chirilmadi): {str(stmt_err)[:200]}",
                 )
 
         if dialect == "postgresql":
+            # Aks holda keyingi yangi yozuv "duplicate key" xatosini beradi
+            for t in tables:
+                if "id" in {col["name"] for col in inspect(engine).get_columns(t)}:
+                    db.execute(text(
+                        f"SELECT setval(pg_get_serial_sequence('{t}', 'id'), "
+                        f"(SELECT COALESCE(MAX(id), 0) + 1 FROM \"{t}\"), false)"
+                    ))
+
+        if dialect == "postgresql":
             try:
-                db.execute(text("SET session_replication_role = 'origin';"))
+                with db.begin_nested():
+                    db.execute(text("SET LOCAL session_replication_role = 'origin';"))
             except Exception:
                 pass
         elif dialect == "mysql":
@@ -291,6 +352,9 @@ async def restore_from_sql(
             "executed_statements": executed_count,
             "filename": file.filename,
         }
+    except HTTPException:
+        db.rollback()
+        raise
     except Exception as e:
         db.rollback()
         raise HTTPException(500, f"Bazani tiklashda xatolik yuz berdi: {e}")

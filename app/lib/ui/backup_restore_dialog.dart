@@ -40,9 +40,12 @@ class _BackupRestoreDialogState extends State<BackupRestoreDialog> {
     try {
       final url = '${AppConfig.apiBaseUrl}/backup/sql';
       final headers = <String, String>{
-        if (appApiClient.token != null) 'Authorization': 'Bearer ${appApiClient.token}',
+        if (appApiClient.token != null)
+          'Authorization': 'Bearer ${appApiClient.token}',
       };
-      final res = await http.get(Uri.parse(url), headers: headers).timeout(const Duration(seconds: 40));
+      final res = await http
+          .get(Uri.parse(url), headers: headers)
+          .timeout(const Duration(seconds: 40));
 
       if (res.statusCode != 200) {
         throw Exception('Server xatosi (${res.statusCode}): ${res.body}');
@@ -103,9 +106,12 @@ class _BackupRestoreDialogState extends State<BackupRestoreDialog> {
     try {
       final url = '${AppConfig.apiBaseUrl}/backup/excel';
       final headers = <String, String>{
-        if (appApiClient.token != null) 'Authorization': 'Bearer ${appApiClient.token}',
+        if (appApiClient.token != null)
+          'Authorization': 'Bearer ${appApiClient.token}',
       };
-      final res = await http.get(Uri.parse(url), headers: headers).timeout(const Duration(seconds: 40));
+      final res = await http
+          .get(Uri.parse(url), headers: headers)
+          .timeout(const Duration(seconds: 40));
 
       if (res.statusCode != 200) {
         throw Exception('Server xatosi (${res.statusCode}): ${res.body}');
@@ -170,8 +176,9 @@ class _BackupRestoreDialogState extends State<BackupRestoreDialog> {
     final bytes = await file.xFile.readAsBytes();
 
     if (bytes.isEmpty) {
-      if (mounted)
+      if (mounted) {
         showMessage(context, 'Fayl bo‘sh yoki o‘qib bo‘lmadi.', error: true);
+      }
       return;
     }
 

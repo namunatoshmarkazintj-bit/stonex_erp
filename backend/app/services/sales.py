@@ -7,13 +7,14 @@ Pul tushumi (Payment) savdo summasidan alohida; bitta to'lov ikki marta hisoblan
 from decimal import Decimal, ROUND_HALF_UP
 
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import models as m
 from ..schemas import SaleIn, SaleFulfillIn
 from ..units import dona_to_base, q2, q3
-from .stock import add_movement, get_stock
+from .stock import add_movement, add_sale_movements, get_stock, lock_products
 
 
 def is_service_product(product: m.Product | None) -> bool:
@@ -82,13 +83,39 @@ def is_stone_processed(product_name: str) -> bool:
     return False
 
 
+def _current_stock(db: Session, product: m.Product) -> Decimal:
+    """Qulflangan mahsulot qoldig'i; eski yozuvda qoldiq bo'sh bo'lsa harakatlardan hisoblanadi."""
+    return q3(product.stock) if product.stock is not None else get_stock(db, product.id)
+
+
+def _find_synced_sale(db: Session, offline_id: str) -> m.Sale | None:
+    key = db.get(m.SaleSyncKey, offline_id)
+    return db.get(m.Sale, key.sale_id) if key else None
+
+
+def _som(value: Decimal) -> str:
+    return f"{int(Decimal(value).quantize(Decimal('1'), rounding=ROUND_HALF_UP)):,}".replace(",", " ")
+
+
 def create_sale(db: Session, cashier: m.User, data: SaleIn) -> m.Sale:
+    sync_key: m.SaleSyncKey | None = None
+    # Takrorlanishdan himoya: qoldiq tekshiruvidan OLDIN, aks holda saqlangan savdo
+    # qayta yuborilganda "omborda yetarli emas" xatosi chiqishi mumkin.
+    if data.offline_id:
+        sync_key = db.get(m.SaleSyncKey, data.offline_id)
+        existing = db.get(m.Sale, sync_key.sale_id) if sync_key else None
+        if existing:
+            return existing
+
     reserved: dict[int, Decimal] = {}
     lines: list[tuple[m.Product, Decimal, str | None, Decimal]] = []
+    # Narxi oshirilganlar: (mahsulot, miqdor, asl narx, qo'yilgan narx)
+    raised: list[tuple[m.Product, Decimal, Decimal, Decimal]] = []
     is_order = (getattr(data, "status", "completed") == "order")
 
+    products = lock_products(db, (it.product_id for it in data.items))
     for it in data.items:
-        product = db.get(m.Product, it.product_id, with_for_update=True)
+        product = products.get(it.product_id)
         if product is None or not product.is_active:
             raise HTTPException(404, f"Mahsulot topilmadi (id={it.product_id})")
         qty = to_base_qty(product, it.quantity, it.unit)
@@ -98,29 +125,36 @@ def create_sale(db: Session, cashier: m.User, data: SaleIn) -> m.Sale:
         if is_service_product(product):
             pass
         elif is_order:
-            available = get_stock(db, product.id) - product_res
+            available = _current_stock(db, product) - product_res
             if qty > available:
                 raise HTTPException(
                     400, f"{product.name}: buyurtma uchun yetarli zaxira yo'q (mavjud: {available} {product.unit})"
                 )
             product.reserved_qty = product_res + qty
         else:
-            available = get_stock(db, product.id) - product_res - reserved.get(product.id, Decimal(0))
+            available = _current_stock(db, product) - product_res - reserved.get(product.id, Decimal(0))
             if qty > available:
                 raise HTTPException(
                     400, f"{product.name}: omborda yetarli emas (mavjud: {available} {product.unit})"
                 )
             reserved[product.id] = reserved.get(product.id, Decimal(0)) + qty
 
-        eff_price = product.price
-        if it.price is not None and it.price > 0:
-            eff_price = q2(it.price)
-        elif it.sort == "1" and product.price_sort1:
-            eff_price = product.price_sort1
+        list_price = product.price
+        if it.sort == "1" and product.price_sort1:
+            list_price = product.price_sort1
         elif it.sort == "1.5" and product.price_sort1_5:
-            eff_price = product.price_sort1_5
+            list_price = product.price_sort1_5
         elif it.sort == "2" and product.price_sort2:
-            eff_price = product.price_sort2
+            list_price = product.price_sort2
+        eff_price = q2(it.price) if it.price is not None and it.price > 0 else list_price
+
+        # created_at faqat oflaynda sotib bo'lingan savdoda keladi: uni rad etsak, navbatda qolib ketadi
+        if (data.created_at is None and not is_service_product(product)
+                and q2(eff_price) < q2(product.cost_price or 0)):
+            raise HTTPException(400, f"{product.name}: narx tannarxdan past, sotib bo'lmaydi")
+
+        if it.manual_price is not None and q2(it.manual_price) > q2(list_price):
+            raised.append((product, qty, q2(list_price), q2(it.manual_price)))
 
         lines.append((product, qty, it.custom_name, eff_price))
 
@@ -180,22 +214,6 @@ def create_sale(db: Session, cashier: m.User, data: SaleIn) -> m.Sale:
     if (debt > 0 or is_order) and customer_id is None:
         raise HTTPException(400, "Buyurtma yoki nasiya uchun mijoz ko'rsatilishi shart")
 
-    # Oflayn takrorlanishdan himoya (Idempotent sync)
-    if getattr(data, 'offline_id', None):
-        existing_offline = db.scalar(
-            select(m.Sale).where(m.Sale.note.like(f"%[{data.offline_id}]%"))
-        )
-        if existing_offline:
-            return existing_offline
-
-    final_note = data.note
-    if getattr(data, 'offline_id', None):
-        tag = f"[{data.offline_id}]"
-        if not final_note:
-            final_note = tag
-        elif tag not in final_note:
-            final_note = f"{final_note} {tag}"
-
     sale_status = "order" if is_order else "completed"
     sale = m.Sale(
         customer_id=customer_id,
@@ -207,23 +225,51 @@ def create_sale(db: Session, cashier: m.User, data: SaleIn) -> m.Sale:
         paid_uzs=q2(data.paid_uzs) if data.paid_uzs is not None else paid,
         paid_usd=q2(data.paid_usd) if data.paid_usd is not None else Decimal(0),
         status=sale_status,
-        note=final_note,
+        note=data.note,
         created_at=data.created_at if (hasattr(data, 'created_at') and data.created_at) else m.get_server_now(),
     )
     db.add(sale)
     db.flush()
+    if data.offline_id:
+        if sync_key:  # kalit bor, lekin savdo yo'q (masalan, zaxiradan tiklangan)
+            sync_key.sale_id = sale.id
+        else:
+            db.add(m.SaleSyncKey(offline_id=data.offline_id, sale_id=sale.id))
+        try:
+            db.flush()
+        except IntegrityError:
+            # Bir vaqtda kelgan takroriy so'rov: birinchisi saqlangan
+            db.rollback()
+            existing = _find_synced_sale(db, data.offline_id)
+            if existing:
+                return existing
+            raise
 
-    for product, qty, custom_name, pr in lines:
-        item_name = custom_name.strip() if (custom_name and custom_name.strip()) else product.name
-        db.add(m.SaleItem(sale_id=sale.id, product_id=product.id, product_name=item_name,
-                          quantity=qty, unit_price=pr, unit_cost=product.cost_price,
-                          line_total=q2(qty * pr)))
-        if not is_order and not is_service_product(product):
-            add_movement(db, product_id=product.id, qty_delta=-qty, kind=m.MV_SALE,
-                         ref_type="sale", ref_id=sale.id, user_id=cashier.id)
+    # Qatorlar bittalab emas, to'plam holida yoziladi: katta chek ham tez saqlanadi
+    db.execute(insert(m.SaleItem), [
+        dict(sale_id=sale.id, product_id=product.id,
+             product_name=custom_name.strip() if (custom_name and custom_name.strip()) else product.name,
+             quantity=qty, unit_price=pr, unit_cost=product.cost_price, line_total=q2(qty * pr))
+        for product, qty, custom_name, pr in lines
+    ])
+    if not is_order:
+        add_sale_movements(db, [(product, qty) for product, qty, _, _ in lines
+                                if not is_service_product(product)],
+                           sale_id=sale.id, user_id=cashier.id)
     if paid > 0:
         p_method = getattr(data, "payment_method", "cash") or "cash"
         db.add(m.Payment(sale_id=sale.id, amount=paid, received_by=cashier.id, method=p_method))
+
+    # Kassir narxni asl narxdan oshirgan bo'lsa rahbariyatga xabar (chekda ko'rinmaydi)
+    for product, qty, old, new in raised:
+        db.add(m.Notification(
+            title="Mahsulot narxi oshirib sotildi",
+            message=(f"{cashier.full_name or cashier.username} «{product.name}» narxini "
+                     f"{_som(old)} dan {_som(new)} so‘mga oshirdi: {qty.normalize():f} {product.unit}, "
+                     f"jami +{_som((new - old) * qty)} so‘m "
+                     f"({'Buyurtma' if is_order else 'Chek'} #{sale.id})."),
+            kind=m.NOTIF_PRICE_UP,
+        ))
 
     # Avtomatik bildirishnoma yaratish
     if is_order:
@@ -241,16 +287,20 @@ def create_sale(db: Session, cashier: m.User, data: SaleIn) -> m.Sale:
         ))
 
         # Kam qolgan tovarlar bo'yicha ogohlantirish
-        for product, *rest in lines:
+        db.flush()  # savdo xabari ogohlantirishlardan oldin tursin
+        warnings = []
+        for product, *_ in lines:
             if is_service_product(product):
                 continue
-            curr_stock = get_stock(db, product.id)
+            curr_stock = _current_stock(db, product)
             if curr_stock <= Decimal("20"):
-                db.add(m.Notification(
+                warnings.append(dict(
                     title="Ombor ogohlantirishi: Zaxira kam",
                     message=f"{product.name} qoldig‘i {curr_stock} {product.unit} qoldi. Yangi partiya xaridini rejalashtiring.",
                     kind="warning",
                 ))
+        if warnings:
+            db.execute(insert(m.Notification), warnings)
 
     db.commit()
     db.refresh(sale)

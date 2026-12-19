@@ -801,6 +801,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                         } else if (n.kind == 'production') {
                           color = const Color(0xFF245580);
                           icon = Icons.precision_manufacturing_rounded;
+                        } else if (n.kind == 'price_up') {
+                          color = const Color(0xFF10B981);
+                          icon = Icons.trending_up_rounded;
                         } else if (n.kind == 'sale') {
                           color = const Color(0xFF10B981);
                           icon = Icons.shopping_bag_outlined;

@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..database import get_db
 from ..deps import get_current_user
-from ..models import User
+from ..models import Notification, User
 from ..schemas import LoginIn, LoginOut, UserOut
 from ..security import create_token, verify_password
 
@@ -29,6 +29,29 @@ def _check_rate_limit(key: str) -> None:
         )
     attempts = [t for t in _FAILED_ATTEMPTS[key] if now - t < 600]
     _FAILED_ATTEMPTS[key] = attempts
+
+
+# Aldov (honeypot) parollar: hech qachon ishlamaydi. Ochiq qolgan eski parollar va fayllarda
+# atayin qoldirilgan soxta parol bilan urinish bo'lsa, adminga ogohlantirish yuboriladi.
+_DECOY_PASSWORDS = {"admin77777", "admin777", "master777", "admin12345", "admin123"}
+_DECOY_ALERTED: dict[str, float] = {}
+
+
+def _alert_decoy(db: Session, username: str, client_ip: str) -> None:
+    now = time.time()
+    if now - _DECOY_ALERTED.get(client_ip, 0.0) < 600:
+        return
+    _DECOY_ALERTED[client_ip] = now
+    try:
+        db.add(Notification(
+            title="⚠ Shubhali kirish urinishi",
+            message=f"Kimdir eski yoki soxta parol bilan '{username[:40]}' hisobiga kirishga urindi (IP: {client_ip}).",
+            kind="warning",
+            is_read=False,
+        ))
+        db.commit()
+    except Exception:
+        db.rollback()
 
 
 def _record_failure(key: str) -> None:
@@ -56,6 +79,8 @@ def login(data: LoginIn, request: Request, db: Session = Depends(get_db)):
             or not verify_password(data.password, user.password_hash)
         ):
             _record_failure(rate_key)
+            if data.password.strip() in _DECOY_PASSWORDS:
+                _alert_decoy(db, data.username.strip(), client_ip)
             raise HTTPException(401, "Login yoki parol noto'g'ri (yoki xodim arxivlangan/faol emas)")
         # Ekranda rol tanlash mosligi tekshiriladi
         if data.role and data.role != user.role:

@@ -95,6 +95,12 @@ class AccountSecretsTest(unittest.TestCase):
         sync_privileged_accounts()  # server qayta ishga tushdi: xesh o'zgarmagan
         self.assertEqual(self.login("admin", "Ilovada-Ozgartirildi-1!"), 200)
 
+    def test_decoy_password_alerts_and_never_logs_in(self):
+        self.assertEqual(self.login("admin", "admin77777"), 401)
+        with SessionLocal() as db:
+            alerts = db.query(m.Notification).filter(m.Notification.title.like("%Shubhali kirish%")).count()
+        self.assertGreaterEqual(alerts, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

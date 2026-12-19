@@ -306,6 +306,7 @@ class SaleItemIn(BaseModel):
     unit: Literal["base", "dona", "pachka"] = "base"
     custom_name: str | None = None
     price: Decimal | None = None
+    manual_price: Decimal | None = None  # kassada qalamcha bilan qo'yilgan narx
     sort: str | None = None
     color: str | None = None
 

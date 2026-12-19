@@ -201,19 +201,25 @@ class LocalImageStore {
     return trimmed;
   }
 
+  /// Server havolasi qaytarilmaydi: u faqat serverdan olinadi, aks holda serverda
+  /// tozalangan (singan) havola keshdan qaytib kelardi.
   static String? getImage(int productId, [String? name]) {
     _ensureLoaded();
-    if (_cache.containsKey(productId.toString())) {
-      return _cache[productId.toString()];
-    }
-    if (name != null) {
-      final nameKey = 'name_${name.trim().toLowerCase()}';
-      if (_cache.containsKey(nameKey)) {
-        return _cache[nameKey];
-      }
+    final keys = [
+      productId.toString(),
+      if (name != null) 'name_${name.trim().toLowerCase()}',
+    ];
+    for (final key in keys) {
+      final value = _cache[key];
+      if (value != null && !isServerLink(value)) return value;
     }
     return null;
   }
+
+  static bool isServerLink(String value) =>
+      value.startsWith('/uploads/') ||
+      value.startsWith('http://') ||
+      value.startsWith('https://');
 
   static void saveImage(int productId, String? imageUrl, [String? name]) {
     _ensureLoaded();

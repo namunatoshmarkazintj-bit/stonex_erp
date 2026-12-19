@@ -1,14 +1,18 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/config.dart';
 
 class CurrencyController extends ChangeNotifier {
   CurrencyController() {
+    _loadSavedCustomRate();
     // Controller yaratilishi bilan internetdan yangi kursni oladi
     fetchLiveRate();
   }
+
+  static const _prefKey = 'custom_usd_rate';
 
   double _usdRate = 12023.0; // Standart boshlang'ich kurs
   double _cbuRate = 12023.0; // Markaziy bank kursi
@@ -28,6 +32,30 @@ class CurrencyController extends ChangeNotifier {
   bool get isCustom => _isCustom;
   String? get errorMessage => _errorMessage;
 
+  /// Qo'lda kiritilgan kurs dastur qayta ochilganda ham saqlanib qoladi
+  Future<void> _loadSavedCustomRate() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getDouble(_prefKey);
+      if (saved != null && saved > 0) {
+        _usdRate = saved;
+        _isCustom = true;
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveCustomRate(double? rate) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (rate == null) {
+        await prefs.remove(_prefKey);
+      } else {
+        await prefs.setDouble(_prefKey, rate);
+      }
+    } catch (_) {}
+  }
+
   /// So'mdan AQSH dollariga hisoblash
   double toUsd(double uzs) {
     if (_usdRate <= 0) return 0.0;
@@ -39,12 +67,13 @@ class CurrencyController extends ChangeNotifier {
     return usd * _usdRate;
   }
 
-  /// Do'kon o'zining tijoriy kursini belgilashi (masalan $1 = 12 100 so'm)
+  /// Do'kon o'zining kursini belgilashi (masalan $1 = 12 100 so'm); barcha hisob-kitoblar shu kurs bilan
   void setCustomRate(double customRate) {
     if (customRate <= 0) return;
     _usdRate = customRate;
     _isCustom = true;
     _lastUpdated = DateTime.now();
+    _saveCustomRate(customRate);
     notifyListeners();
   }
 
@@ -52,6 +81,16 @@ class CurrencyController extends ChangeNotifier {
   void resetToCbuRate() {
     _usdRate = _cbuRate;
     _isCustom = false;
+    _saveCustomRate(null);
+    notifyListeners();
+  }
+
+  /// "Qaytarish": manbadan (Markaziy bank) hozirgi real kursni olib, unga qaytish
+  Future<void> resetToLiveRate() async {
+    _isCustom = false;
+    _saveCustomRate(null);
+    await fetchLiveRate();
+    _usdRate = _cbuRate;
     notifyListeners();
   }
 
@@ -116,4 +155,3 @@ class CurrencyController extends ChangeNotifier {
     notifyListeners();
   }
 }
-

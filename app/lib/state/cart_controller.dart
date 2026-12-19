@@ -13,6 +13,29 @@ class CartController extends ChangeNotifier {
 
   double get total => lines.fold(0, (a, l) => a + l.lineTotal);
 
+  /// Qalamcha bilan arzonlashtirilgan mahsulotlardan jami chegirma.
+  double get priceDiscount => lines.fold(0, (a, l) => a + l.priceDiscount);
+
+  /// Savatda tannarxidan past narxdagi mahsulot bormi (sotish bloklanadi).
+  bool get hasBelowCost => lines.any((l) => l.isBelowCost);
+
+  /// Shu savdo uchun bir martalik narx; mahsulotning asl narxi o'zgarmaydi.
+  /// null yoki asl narxning o'zi berilsa, o'zgartirish bekor qilinadi.
+  void setManualPrice(CartLine l, double? price) {
+    // Server narxni 2 xonagacha yaxlitlaydi, jami farq qilmasligi uchun shu yerda ham
+    final p = price == null ? null : double.parse(price.toStringAsFixed(2));
+    final changed = p != null && (p - l.basePrice).abs() >= 0.005;
+    l.manualPrice = changed ? p : null;
+    l.unitPriceOverride = changed ? p : null;
+    notifyListeners();
+  }
+
+  /// Savdo saqlanmay qolsa, umumiy chegirma tushirgan narxlarni qaytaradi.
+  void restorePriceOverrides(Map<CartLine, double?> saved) {
+    saved.forEach((l, price) => l.unitPriceOverride = price);
+    notifyListeners();
+  }
+
   void add(
     Product p, {
     double quantity = 1,
@@ -79,7 +102,10 @@ class CartController extends ChangeNotifier {
     if (cutThickness != null) l.cutThickness = cutThickness;
     if (cutPieces != null) l.cutPieces = cutPieces;
     if (cutSpec != null) l.cutSpec = cutSpec;
-    if (unitPriceOverride != null) l.unitPriceOverride = unitPriceOverride;
+    if (unitPriceOverride != null) {
+      l.unitPriceOverride = unitPriceOverride;
+      l.manualPrice = null;
+    }
     notifyListeners();
   }
 

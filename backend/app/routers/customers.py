@@ -20,6 +20,38 @@ UPLOAD_DIR = Path(__file__).resolve().parent.parent.parent / "uploads" / "custom
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 
+def _sales_stats(db: Session, customer_id: int | None = None) -> dict[int, tuple[int, Decimal, Decimal]]:
+    """Mijoz bo'yicha (savdolar soni, jami xarid, to'langan) — bitta so'rovda."""
+    stmt = (
+        select(
+            m.Sale.customer_id,
+            func.count(m.Sale.id),
+            func.coalesce(func.sum(m.Sale.total), 0),
+            func.coalesce(func.sum(m.Sale.paid), 0),
+        )
+        .where(m.Sale.customer_id.is_not(None))
+        .group_by(m.Sale.customer_id)
+    )
+    if customer_id is not None:
+        stmt = stmt.where(m.Sale.customer_id == customer_id)
+    return {cid: (count, spent, paid) for cid, count, spent, paid in db.execute(stmt)}
+
+
+def _to_out(c: m.Customer, stats: tuple[int, Decimal, Decimal] | None = None) -> CustomerOut:
+    count, spent, paid = stats or (0, Decimal(0), Decimal(0))
+    return CustomerOut(
+        id=c.id,
+        name=c.name,
+        phone=c.phone,
+        passport=c.passport,
+        photo_url=c.photo_url,
+        created_at=c.created_at,
+        total_spent=spent,
+        total_debt=spent - paid,
+        sales_count=count,
+    )
+
+
 @router.get("", response_model=list[CustomerOut])
 def list_customers(
     q: str | None = None,
@@ -38,32 +70,8 @@ def list_customers(
         )
     customers = db.scalars(query.order_by(m.Customer.name)).all()
 
-    # Xaridlar statistikasini hisoblash
-    res: list[CustomerOut] = []
-    for c in customers:
-        total_spent = Decimal(0)
-        total_paid = Decimal(0)
-        sales_count = len(c.sales) if c.sales else 0
-        if c.sales:
-            for s in c.sales:
-                total_spent += s.total or Decimal(0)
-                total_paid += s.paid or Decimal(0)
-        total_debt = total_spent - total_paid
-
-        res.append(
-            CustomerOut(
-                id=c.id,
-                name=c.name,
-                phone=c.phone,
-                passport=c.passport,
-                photo_url=c.photo_url,
-                created_at=c.created_at,
-                total_spent=total_spent,
-                total_debt=total_debt,
-                sales_count=sales_count,
-            )
-        )
-    return res
+    stats = _sales_stats(db)
+    return [_to_out(c, stats.get(c.id)) for c in customers]
 
 
 @router.get("/{id}", response_model=CustomerOut)
@@ -71,25 +79,7 @@ def get_customer(id: int, db: Session = Depends(get_db), _: m.User = Depends(_se
     c = db.get(m.Customer, id)
     if not c:
         raise HTTPException(404, "Mijoz topilmadi")
-    total_spent = Decimal(0)
-    total_paid = Decimal(0)
-    sales_count = len(c.sales) if c.sales else 0
-    if c.sales:
-        for s in c.sales:
-            total_spent += s.total or Decimal(0)
-            total_paid += s.paid or Decimal(0)
-    total_debt = total_spent - total_paid
-    return CustomerOut(
-        id=c.id,
-        name=c.name,
-        phone=c.phone,
-        passport=c.passport,
-        photo_url=c.photo_url,
-        created_at=c.created_at,
-        total_spent=total_spent,
-        total_debt=total_debt,
-        sales_count=sales_count,
-    )
+    return _to_out(c, _sales_stats(db, id).get(id))
 
 
 @router.post("", response_model=CustomerOut, status_code=201)
@@ -103,17 +93,7 @@ def create_customer(data: CustomerIn, db: Session = Depends(get_db), _: m.User =
     db.add(c)
     db.commit()
     db.refresh(c)
-    return CustomerOut(
-        id=c.id,
-        name=c.name,
-        phone=c.phone,
-        passport=c.passport,
-        photo_url=c.photo_url,
-        created_at=c.created_at,
-        total_spent=Decimal(0),
-        total_debt=Decimal(0),
-        sales_count=0,
-    )
+    return _to_out(c)
 
 
 @router.put("/{id}", response_model=CustomerOut)
@@ -128,25 +108,7 @@ def update_customer(id: int, data: CustomerIn, db: Session = Depends(get_db), _:
         c.photo_url = data.photo_url.strip() if data.photo_url else None
     db.commit()
     db.refresh(c)
-    total_spent = Decimal(0)
-    total_paid = Decimal(0)
-    sales_count = len(c.sales) if c.sales else 0
-    if c.sales:
-        for s in c.sales:
-            total_spent += s.total or Decimal(0)
-            total_paid += s.paid or Decimal(0)
-    total_debt = total_spent - total_paid
-    return CustomerOut(
-        id=c.id,
-        name=c.name,
-        phone=c.phone,
-        passport=c.passport,
-        photo_url=c.photo_url,
-        created_at=c.created_at,
-        total_spent=total_spent,
-        total_debt=total_debt,
-        sales_count=sales_count,
-    )
+    return _to_out(c, _sales_stats(db, id).get(id))
 
 
 @router.post("/upload-image")

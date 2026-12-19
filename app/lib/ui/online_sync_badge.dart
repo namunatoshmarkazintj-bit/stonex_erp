@@ -196,6 +196,17 @@ class OnlineSyncBadge extends StatelessWidget {
                     Icons.outbox_rounded,
                     valueColor: (stats['pending_sales_count'] as int) > 0 ? const Color(0xFFF59E0B) : null,
                   ),
+                  for (final s in OfflineCacheStore.loadPendingSales()
+                      .where((s) => s['sync_error'] != null)
+                      .take(3)) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Yuborilmadi: ${s['sync_error']}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11.5, color: Color(0xFFEF4444)),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   _rowInfo(
                     'So‘nggi sinxronizatsiya:',

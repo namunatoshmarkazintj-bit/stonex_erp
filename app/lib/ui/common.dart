@@ -27,7 +27,10 @@ void showMessage(BuildContext context, String text, {bool error = false}) {
             Expanded(
               child: Text(
                 text,
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13),
               ),
             ),
           ],
@@ -55,20 +58,23 @@ class ErrorView extends StatelessWidget {
                   color: AppColors.danger.withValues(alpha: 0.12),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.error_outline_rounded, color: AppColors.danger, size: 32),
+                child: const Icon(Icons.error_outline_rounded,
+                    color: AppColors.danger, size: 32),
               ),
               const SizedBox(height: 16),
               Text(
                 message,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                style:
+                    const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
               ),
               const SizedBox(height: 14),
               FilledButton.icon(
                 onPressed: onRetry,
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.darkCard,
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                 ),
                 icon: const Icon(Icons.refresh_rounded, size: 18),
                 label: const Text('Qayta urinish'),
@@ -112,7 +118,9 @@ class ProductThumbnail extends StatelessWidget {
           width: w,
           height: h,
           decoration: BoxDecoration(
-            color: context.isDark ? const Color(0xFF1E2822) : AppColors.neonLimeSoft,
+            color: context.isDark
+                ? const Color(0xFF1E2822)
+                : AppColors.neonLimeSoft,
             borderRadius: r,
             border: Border.all(
               color: context.borderColor,
@@ -202,7 +210,8 @@ class ProductThumbnail extends StatelessWidget {
       child: Container(
         width: w,
         height: h,
-        color: context.isDark ? const Color(0xFF1E2822) : const Color(0xFFF1F5F9),
+        color:
+            context.isDark ? const Color(0xFF1E2822) : const Color(0xFFF1F5F9),
         child: imageWidget,
       ),
     );
@@ -228,7 +237,10 @@ void showProductImagePreview(
           color: ctx.cardColor,
           borderRadius: BorderRadius.circular(24),
           boxShadow: const [
-            BoxShadow(color: Color(0x55000000), blurRadius: 28, offset: Offset(0, 10)),
+            BoxShadow(
+                color: Color(0x55000000),
+                blurRadius: 28,
+                offset: Offset(0, 10)),
           ],
         ),
         clipBehavior: Clip.antiAlias,
@@ -244,7 +256,8 @@ void showProductImagePreview(
                   width: double.infinity,
                   height: 320,
                   fit: BoxFit.contain,
-                  borderRadiusGeometry: const BorderRadius.vertical(top: Radius.circular(24)),
+                  borderRadiusGeometry:
+                      const BorderRadius.vertical(top: Radius.circular(24)),
                 ),
                 Positioned(
                   top: 12,
@@ -254,7 +267,8 @@ void showProductImagePreview(
                     shape: const CircleBorder(),
                     child: IconButton(
                       onPressed: () => Navigator.of(ctx).pop(),
-                      icon: const Icon(Icons.close_rounded, color: Colors.white, size: 20),
+                      icon: const Icon(Icons.close_rounded,
+                          color: Colors.white, size: 20),
                       tooltip: 'Yopish',
                     ),
                   ),
@@ -278,7 +292,10 @@ void showProductImagePreview(
                     const SizedBox(height: 6),
                     Text(
                       subtitle,
-                      style: const TextStyle(fontSize: 13, color: AppColors.muted, fontWeight: FontWeight.w600),
+                      style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.muted,
+                          fontWeight: FontWeight.w600),
                     ),
                   ],
                 ],
@@ -292,7 +309,8 @@ void showProductImagePreview(
 }
 
 class NotImplementedView extends StatelessWidget {
-  const NotImplementedView({super.key, required this.title, required this.note});
+  const NotImplementedView(
+      {super.key, required this.title, required this.note});
   final String title;
   final String note;
 
@@ -307,21 +325,29 @@ class NotImplementedView extends StatelessWidget {
                 width: 70,
                 height: 70,
                 decoration: BoxDecoration(
-                  color: context.isDark ? AppColors.neonLime.withValues(alpha: 0.15) : AppColors.darkCard.withValues(alpha: 0.08),
+                  color: context.isDark
+                      ? AppColors.neonLime.withValues(alpha: 0.15)
+                      : AppColors.darkCard.withValues(alpha: 0.08),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(Icons.videocam_outlined, size: 36, color: context.isDark ? AppColors.neonLime : AppColors.ink),
+                child: Icon(Icons.videocam_outlined,
+                    size: 36,
+                    color: context.isDark ? AppColors.neonLime : AppColors.ink),
               ),
               const SizedBox(height: 16),
               Text(
                 title,
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: context.inkColor),
+                style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 18,
+                    color: context.inkColor),
               ),
               const SizedBox(height: 8),
               Text(
                 'Bu modul keyingi bosqichda ulanadi.\n$note',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.muted, fontSize: 13, height: 1.4),
+                style: const TextStyle(
+                    color: AppColors.muted, fontSize: 13, height: 1.4),
               ),
             ],
           ),
@@ -332,31 +358,50 @@ class NotImplementedView extends StatelessWidget {
 Color getStoneColor(String? colorName) {
   if (colorName == null) return Colors.grey;
   final c = colorName.trim().toLowerCase();
-  if (c.contains('qora') || c.contains('black') || c.contains('dark')) return const Color(0xFF1E293B);
+  if (c.contains('qora') || c.contains('black') || c.contains('dark')) {
+    return const Color(0xFF1E293B);
+  }
   if (c.contains('oq') || c.contains('white')) return const Color(0xFFF1F5F9);
-  if (c.contains('ko‘k') || c.contains("ko'k") || c.contains('kok') || c.contains('blue')) return const Color(0xFF2563EB);
-  if (c.contains('kulrang') || c.contains('grey') || c.contains('gray')) return const Color(0xFF64748B);
-  if (c.contains('bej') || c.contains('beige') || c.contains('krem')) return const Color(0xFFD4B996);
-  if (c.contains('yashil') || c.contains('green')) return const Color(0xFF10B981);
+  if (c.contains('ko‘k') ||
+      c.contains("ko'k") ||
+      c.contains('kok') ||
+      c.contains('blue')) {
+    return const Color(0xFF2563EB);
+  }
+  if (c.contains('kulrang') || c.contains('grey') || c.contains('gray')) {
+    return const Color(0xFF64748B);
+  }
+  if (c.contains('bej') || c.contains('beige') || c.contains('krem')) {
+    return const Color(0xFFD4B996);
+  }
+  if (c.contains('yashil') || c.contains('green')) {
+    return const Color(0xFF10B981);
+  }
   if (c.contains('qizil') || c.contains('red')) return const Color(0xFFEF4444);
-  if (c.contains('jigarrang') || c.contains('brown')) return const Color(0xFF854D0E);
-  if (c.contains('sariq') || c.contains('yellow')) return const Color(0xFFF59E0B);
+  if (c.contains('jigarrang') || c.contains('brown')) {
+    return const Color(0xFF854D0E);
+  }
+  if (c.contains('sariq') || c.contains('yellow')) {
+    return const Color(0xFFF59E0B);
+  }
   return const Color(0xFF64748B);
 }
 
 class StoneColorBadge extends StatelessWidget {
-  const StoneColorBadge({super.key, required this.colorName, this.fontSize = 10});
+  const StoneColorBadge(
+      {super.key, required this.colorName, this.fontSize = 10});
   final String colorName;
   final double fontSize;
 
   @override
   Widget build(BuildContext context) {
     final dotColor = getStoneColor(colorName);
-    final isWhite = dotColor.value == const Color(0xFFF1F5F9).value;
+    final isWhite = dotColor.toARGB32() == const Color(0xFFF1F5F9).toARGB32();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
-        color: context.isDark ? const Color(0xFF21262D) : const Color(0xFFF1F5F9),
+        color:
+            context.isDark ? const Color(0xFF21262D) : const Color(0xFFF1F5F9),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: context.borderColor),
       ),
@@ -456,15 +501,31 @@ class _StonexDatePickerDialogState extends State<StonexDatePickerDialog> {
 
   String _monthNameUz(int m) {
     const months = [
-      'Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun',
-      'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'
+      'Yanvar',
+      'Fevral',
+      'Mart',
+      'Aprel',
+      'May',
+      'Iyun',
+      'Iyul',
+      'Avgust',
+      'Sentabr',
+      'Oktabr',
+      'Noyabr',
+      'Dekabr'
     ];
     return months[m - 1];
   }
 
   String _formatFullDate(DateTime dt) {
     const weekdays = [
-      'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba', 'Yakshanba'
+      'Dushanba',
+      'Seshanba',
+      'Chorshanba',
+      'Payshanba',
+      'Juma',
+      'Shanba',
+      'Yakshanba'
     ];
     final wName = weekdays[dt.weekday - 1];
     final mName = _monthNameUz(dt.month).toLowerCase();
@@ -502,13 +563,16 @@ class _StonexDatePickerDialogState extends State<StonexDatePickerDialog> {
                 Container(
                   padding: const EdgeInsets.all(7),
                   decoration: BoxDecoration(
-                    color: isDark ? AppColors.neonLime.withValues(alpha: 0.15) : const Color(0xFFDCFCE7),
+                    color: isDark
+                        ? AppColors.neonLime.withValues(alpha: 0.15)
+                        : const Color(0xFFDCFCE7),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Icon(
                     Icons.calendar_month_rounded,
                     size: 18,
-                    color: isDark ? AppColors.neonLime : const Color(0xFF16A34A),
+                    color:
+                        isDark ? AppColors.neonLime : const Color(0xFF16A34A),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -536,7 +600,8 @@ class _StonexDatePickerDialogState extends State<StonexDatePickerDialog> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF161E28) : const Color(0xFFF1F5F9),
+                color:
+                    isDark ? const Color(0xFF161E28) : const Color(0xFFF1F5F9),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
                   color: isDark
@@ -549,7 +614,10 @@ class _StonexDatePickerDialogState extends State<StonexDatePickerDialog> {
                 children: [
                   Text(
                     'Tanlangan sana:',
-                    style: TextStyle(fontSize: 10.5, color: context.mutedColor, fontWeight: FontWeight.w600),
+                    style: TextStyle(
+                        fontSize: 10.5,
+                        color: context.mutedColor,
+                        fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -557,7 +625,8 @@ class _StonexDatePickerDialogState extends State<StonexDatePickerDialog> {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
-                      color: isDark ? AppColors.neonLime : const Color(0xFF15803D),
+                      color:
+                          isDark ? AppColors.neonLime : const Color(0xFF15803D),
                     ),
                   ),
                 ],
@@ -575,9 +644,11 @@ class _StonexDatePickerDialogState extends State<StonexDatePickerDialog> {
                   const SizedBox(width: 6),
                   _presetButton('Kecha', now.subtract(const Duration(days: 1))),
                   const SizedBox(width: 6),
-                  _presetButton('2 kun oldin', now.subtract(const Duration(days: 2))),
+                  _presetButton(
+                      '2 kun oldin', now.subtract(const Duration(days: 2))),
                   const SizedBox(width: 6),
-                  _presetButton('Hafta boshi (Du)', now.subtract(Duration(days: now.weekday - 1))),
+                  _presetButton('Hafta boshi (Du)',
+                      now.subtract(Duration(days: now.weekday - 1))),
                 ],
               ),
             ),
@@ -622,7 +693,8 @@ class _StonexDatePickerDialogState extends State<StonexDatePickerDialog> {
 
             // 5. Hafta kunlari sarlavhasi
             Row(
-              children: const ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'].map((d) {
+              children:
+                  const ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'].map((d) {
                 final isWeekend = d == 'Sh' || d == 'Ya';
                 return Expanded(
                   child: Center(
@@ -631,7 +703,8 @@ class _StonexDatePickerDialogState extends State<StonexDatePickerDialog> {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: isWeekend ? AppColors.danger : context.mutedColor,
+                        color:
+                            isWeekend ? AppColors.danger : context.mutedColor,
                       ),
                     ),
                   ),
@@ -650,7 +723,8 @@ class _StonexDatePickerDialogState extends State<StonexDatePickerDialog> {
                       children: [
                         for (var c = 0; c < 7; c++) ...[
                           Expanded(
-                            child: _buildDayCell(r * 7 + c, startOffset, daysInMonth, now),
+                            child: _buildDayCell(
+                                r * 7 + c, startOffset, daysInMonth, now),
                           ),
                         ],
                       ],
@@ -668,9 +742,13 @@ class _StonexDatePickerDialogState extends State<StonexDatePickerDialog> {
                     onPressed: () => Navigator.pop(context),
                     style: TextButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(100)),
                     ),
-                    child: Text('Bekor qilish', style: TextStyle(color: context.mutedColor, fontWeight: FontWeight.w700)),
+                    child: Text('Bekor qilish',
+                        style: TextStyle(
+                            color: context.mutedColor,
+                            fontWeight: FontWeight.w700)),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -678,12 +756,15 @@ class _StonexDatePickerDialogState extends State<StonexDatePickerDialog> {
                   child: FilledButton.icon(
                     onPressed: () => Navigator.pop(context, _selected),
                     icon: const Icon(Icons.check_rounded, size: 16),
-                    label: const Text('Tanlash', style: TextStyle(fontWeight: FontWeight.w800)),
+                    label: const Text('Tanlash',
+                        style: TextStyle(fontWeight: FontWeight.w800)),
                     style: FilledButton.styleFrom(
-                      backgroundColor: isDark ? AppColors.neonLime : AppColors.darkCard,
+                      backgroundColor:
+                          isDark ? AppColors.neonLime : AppColors.darkCard,
                       foregroundColor: isDark ? AppColors.ink : Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(100)),
                     ),
                   ),
                 ),
@@ -695,7 +776,8 @@ class _StonexDatePickerDialogState extends State<StonexDatePickerDialog> {
     );
   }
 
-  Widget _buildDayCell(int cellIndex, int startOffset, int daysInMonth, DateTime now) {
+  Widget _buildDayCell(
+      int cellIndex, int startOffset, int daysInMonth, DateTime now) {
     final dayNum = cellIndex - startOffset + 1;
     if (dayNum < 1 || dayNum > daysInMonth) {
       return const SizedBox(height: 34);
@@ -704,7 +786,8 @@ class _StonexDatePickerDialogState extends State<StonexDatePickerDialog> {
     final cellDate = DateTime(_viewMonth.year, _viewMonth.month, dayNum);
     final isSel = _isSameDay(cellDate, _selected);
     final isToday = _isSameDay(cellDate, now);
-    final isWeekend = cellDate.weekday == DateTime.saturday || cellDate.weekday == DateTime.sunday;
+    final isWeekend = cellDate.weekday == DateTime.saturday ||
+        cellDate.weekday == DateTime.sunday;
     final isDark = context.isDark;
 
     return Center(
@@ -723,18 +806,22 @@ class _StonexDatePickerDialogState extends State<StonexDatePickerDialog> {
             color: isSel
                 ? (isDark ? AppColors.neonLime : AppColors.darkCard)
                 : (isToday
-                    ? (isDark ? AppColors.neonLime.withValues(alpha: 0.15) : const Color(0xFFDCFCE7))
+                    ? (isDark
+                        ? AppColors.neonLime.withValues(alpha: 0.15)
+                        : const Color(0xFFDCFCE7))
                     : Colors.transparent),
             border: isToday && !isSel
                 ? Border.all(
-                    color: isDark ? AppColors.neonLime : const Color(0xFF22C55E),
+                    color:
+                        isDark ? AppColors.neonLime : const Color(0xFF22C55E),
                     width: 1.4,
                   )
                 : null,
             boxShadow: isSel
                 ? [
                     BoxShadow(
-                      color: (isDark ? AppColors.neonLime : Colors.black).withValues(alpha: 0.25),
+                      color: (isDark ? AppColors.neonLime : Colors.black)
+                          .withValues(alpha: 0.25),
                       blurRadius: 6,
                       offset: const Offset(0, 2),
                     ),
@@ -746,12 +833,17 @@ class _StonexDatePickerDialogState extends State<StonexDatePickerDialog> {
               '$dayNum',
               style: TextStyle(
                 fontSize: 12.5,
-                fontWeight: (isSel || isToday) ? FontWeight.w900 : FontWeight.w600,
+                fontWeight:
+                    (isSel || isToday) ? FontWeight.w900 : FontWeight.w600,
                 color: isSel
                     ? (isDark ? AppColors.ink : Colors.white)
                     : (isToday
-                        ? (isDark ? AppColors.neonLime : const Color(0xFF15803D))
-                        : (isWeekend ? AppColors.danger.withValues(alpha: 0.8) : context.inkColor)),
+                        ? (isDark
+                            ? AppColors.neonLime
+                            : const Color(0xFF15803D))
+                        : (isWeekend
+                            ? AppColors.danger.withValues(alpha: 0.8)
+                            : context.inkColor)),
               ),
             ),
           ),

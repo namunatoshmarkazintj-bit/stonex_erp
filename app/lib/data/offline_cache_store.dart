@@ -178,6 +178,17 @@ class OfflineCacheStore {
     } catch (_) {}
   }
 
+  /// Server rad etgan savdoni navbatda saqlab, sababini yozib qo'yish
+  static void markPendingSaleError(String offlineId, String error) {
+    try {
+      final list = loadPendingSales();
+      for (final item in list) {
+        if (item['offline_id'] == offlineId) item['sync_error'] = error;
+      }
+      _writeString('offline_sales_queue.json', jsonEncode(list));
+    } catch (_) {}
+  }
+
   static void clearPendingSales() {
     try {
       _writeString('offline_sales_queue.json', '[]');
