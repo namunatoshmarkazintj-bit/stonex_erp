@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../core/config.dart';
 import '../core/format.dart';
 import '../core/sms.dart';
 import '../core/theme.dart';
@@ -32,6 +31,19 @@ class _DebtsScreenState extends State<DebtsScreen> {
   void initState() {
     super.initState();
     _future = _repo.listDebts();
+    _loadUnits();
+  }
+
+  /// Eslatmada miqdor yoniga yoziladigan o'lchov birliklari (m², dona...).
+  Map<int, String> _units = const {};
+
+  Future<void> _loadUnits() async {
+    try {
+      final products = await context.read<AppRepositories>().products.list();
+      if (mounted) _units = {for (final p in products) p.id: p.unit};
+    } catch (_) {
+      // Birliksiz ham eslatma yozsa bo'ladi
+    }
   }
 
   @override
@@ -70,12 +82,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
 
   void _copyReminderText(SaleResult sale) {
     final name = sale.customerName?.isNotEmpty == true ? sale.customerName! : 'Hurmatli mijoz';
-    final text = 'Assalomu alaykum, $name!\n'
-        '${CompanyInfo.name} dan xaridlaringiz bo‘yicha #${sale.id}-sonli chekdan '
-        '${money(sale.debt)} miqdorida nasiya qarzdorligingiz mavjud.\n'
-        'Iltimos, imkon qadar tezroq to‘lovni amalga oshirishingizni so‘raymiz.\n'
-        'Aloqa va ma‘lumot uchun:\n${CompanyInfo.phonesFormatted}\n'
-        'Manzil: ${CompanyInfo.address}';
+    final text = SmsReminder.saleLetter(sale, _units);
 
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
@@ -93,13 +100,8 @@ class _DebtsScreenState extends State<DebtsScreen> {
     );
   }
 
-  void _copyCustomerTotalReminder(String name, String? phone, double totalDebt, int count) {
-    final text = 'Assalomu alaykum, $name!\n'
-        '${CompanyInfo.name} dan xaridlaringiz ($count ta chek) bo‘yicha jami '
-        '${money(totalDebt)} miqdorida nasiya qarzdorligingiz mavjud.\n'
-        'Iltimos, to‘lovni amalga oshirishingizni so‘raymiz.\n'
-        'Aloqa va ma‘lumot uchun:\n${CompanyInfo.phonesFormatted}\n'
-        'Manzil: ${CompanyInfo.address}';
+  void _copyCustomerTotalReminder(String name, List<SaleResult> sales) {
+    final text = SmsReminder.totalLetter(name, sales, _units);
 
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
@@ -604,7 +606,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
                         onPay: () => _pay(s),
                         onReceipt: () => ReceiptDialog.show(context, s),
                         onReminder: () => _remind(s.customerPhone,
-                            SmsReminder.saleText(s), () => _copyReminderText(s)),
+                            SmsReminder.plain(SmsReminder.saleLetter(s, _units)), () => _copyReminderText(s)),
                       ),
                     )
                 else
@@ -671,12 +673,11 @@ class _DebtsScreenState extends State<DebtsScreen> {
           onPay: (s) => _pay(s),
           onReceipt: (s) => ReceiptDialog.show(context, s),
           onSendGroupReminder: () {
-            final total = g.value.fold<double>(0, (a, b) => a + b.debt);
             final phone = g.value.firstWhere((s) => s.customerPhone?.isNotEmpty == true, orElse: () => g.value.first).customerPhone;
             _remind(
               phone,
-              SmsReminder.totalText(g.key, total, g.value.length),
-              () => _copyCustomerTotalReminder(g.key, phone, total, g.value.length),
+              SmsReminder.plain(SmsReminder.totalLetter(g.key, g.value, _units)),
+              () => _copyCustomerTotalReminder(g.key, g.value),
             );
           },
         ),

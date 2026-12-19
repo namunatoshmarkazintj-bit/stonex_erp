@@ -38,28 +38,103 @@ class SmsReminder {
       .replaceAll(RegExp('[‘’ʻʼ`]'), "'")
       .replaceAll(RegExp('[“”«»]'), '"')
       .replaceAll(RegExp('[—–]'), '-')
+      .replaceAll('№', '#')
+      .replaceAll('²', '2')
       .replaceAll('\u00A0', ' ');
 
-  static String _compose(String name, String debt) {
-    final n = name.trim().isEmpty ? 'hurmatli mijoz' : name.trim();
+  /// Bitta eslatmada ko'rsatiladigan mahsulotlar soni: ko'pi SMS'ni juda uzaytiradi.
+  static const maxItems = 8;
+
+  /// Chek qatorlari: "- YONGXIN 2-sort (68 pachka) - 97.92 m²".
+  /// [units] — mahsulot id'si bo'yicha o'lchov birligi.
+  static List<String> itemLines(SaleResult s, [Map<int, String> units = const {}]) {
+    final returned = s.status == 'partially_returned';
+    return [
+      for (final it in s.items)
+        if (it.quantity > 0) _itemLine(it, units[it.productId], returned),
+    ];
+  }
+
+  static String _itemLine(SaleItemRecord it, String? unit, bool returned) {
+    var name = it.productName
+        // Sortdan boshqa kvadrat qavslar (kesish o'lchami, izoh) SMS'ga sig'maydi
+        .replaceAllMapped(RegExp(r'\[([^\]]*)\]'), (m) {
+      final inside = m.group(1)!;
+      return inside.toLowerCase().contains('sort') ? inside : '';
+    });
+    if (returned) {
+      // Tovar qisman qaytgan: nomdagi dastlabki miqdor endi noto'g'ri
+      name = name.replaceAll(RegExp(r'\(\s*[\d.,]+\s*(pachka|dona)\s*\)'), '');
+    }
+    name = name.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final u = unit == null ? '' : ' ${unit == 'm2' ? 'm²' : unit}';
+    return '- $name - ${qty(it.quantity)}$u';
+  }
+
+  /// Olingan mahsulotlar ro'yxati (hammasi bo'lib [maxItems] tagacha).
+  /// Bir nechta chek bo'lsa, har biri o'z raqami va sanasi ostida chiqadi.
+  static String _products(List<SaleResult> sales, Map<int, String> units) {
+    final out = <String>[];
+    var left = maxItems;
+    var hidden = 0;
+    for (final s in sales) {
+      final lines = itemLines(s, units);
+      final shown = lines.take(left).toList();
+      left -= shown.length;
+      hidden += lines.length - shown.length;
+      if (sales.length > 1) {
+        out.add('№${s.id}${_dateOf(s, ' (', ')')}${shown.isEmpty ? '' : ':'}');
+      }
+      out.addAll(shown);
+    }
+    if (hidden > 0) out.add('va yana $hidden ta mahsulot');
+    return out.isEmpty ? '' : 'Olingan mahsulotlar:\n${out.join('\n')}';
+  }
+
+  static String _dateOf(SaleResult s, String before, String after) =>
+      s.createdAt == null ? '' : '$before${formatDate(s.createdAt!)}$after';
+
+  static String _letter(String name, List<String> body) {
+    final n = name.trim();
     final phone = CompanyInfo.primaryPhone;
-    return plain('Assalomu alaykum, $n! ${CompanyInfo.name}: $debt'
-        " Iltimos, to'lovni amalga oshiring."
-        '${phone.isEmpty ? '' : ' Tel: $phone'}');
+    return [
+      'Assalomu alaykum, hurmatli ${n.isEmpty ? 'mijoz' : n}!',
+      'Sizga ${CompanyInfo.name} tomonidan eslatma.',
+      ...body.where((p) => p.isNotEmpty),
+      'Hamkorligingiz uchun rahmat!\n${CompanyInfo.name}'
+          '${phone.isEmpty ? '' : '\nTel: $phone'}',
+    ].join('\n\n');
   }
 
-  /// Bitta chek bo'yicha eslatma.
-  static String saleText(SaleResult s) {
+  /// Bitta chek bo'yicha eslatma xati.
+  static String saleLetter(SaleResult s, [Map<int, String> units = const {}]) {
     final due = s.debtDueDate;
-    return _compose(
-        s.customerName ?? '',
-        "#${s.id}-chek bo'yicha ${money(s.debt)} qarzingiz bor."
-        '${due == null ? '' : " To'lov muddati: ${formatDate(due)}."}');
+    final now = DateTime.now();
+    final overdue =
+        due != null && due.isBefore(DateTime(now.year, now.month, now.day));
+    return _letter(s.customerName ?? '', [
+      '${_dateOf(s, '', ' sanasidagi ')}№${s.id}-sonli xaridingiz bo‘yicha '
+          '${money(s.debt)} to‘lov qoldig‘i mavjud.',
+      _products([s], units),
+      if (due != null)
+        overdue
+            ? 'To‘lov muddati ${formatDate(due)} kuni tugagan.'
+            : 'To‘lov muddati: ${formatDate(due)}.',
+      due != null && !overdue
+          ? 'Imkoningiz bo‘lganda, to‘lovni belgilangan muddatda amalga oshirishingizni so‘raymiz.'
+          : 'Imkon qadar tezroq to‘lovni amalga oshirishingizni so‘raymiz.',
+    ]);
   }
 
-  /// Mijozning barcha cheklari bo'yicha umumiy eslatma.
-  static String totalText(String name, double debt, int count) =>
-      _compose(name, "$count ta chek bo'yicha jami ${money(debt)} qarzingiz bor.");
+  /// Mijozning barcha nasiya cheklari bo'yicha umumiy eslatma xati.
+  static String totalLetter(String name, List<SaleResult> sales,
+          [Map<int, String> units = const {}]) =>
+      _letter(name, [
+        '${sales.length} ta xaridingiz bo‘yicha jami '
+            '${money(sales.fold<double>(0, (a, s) => a + s.debt))} to‘lov qoldig‘i mavjud.',
+        _products(sales, units),
+        'Imkon qadar tezroq to‘lovni amalga oshirishingizni so‘raymiz.',
+      ]);
 
   /// SMS ilovasini ochadi; ochib bo'lmasa false.
   static Future<bool> open(String phone, String text) async {
