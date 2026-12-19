@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'app_data_root.dart';
 import 'local_storage_service.dart';
 
 /// Stonex ERP Oflayn Kesh va Ma'lumotlar ombori.
@@ -10,9 +11,7 @@ class OfflineCacheStore {
   static Directory? _getCacheDir() {
     if (kIsWeb) return null;
     try {
-      final appData = Platform.environment['APPDATA'] ??
-          Platform.environment['HOME'] ??
-          Directory.systemTemp.path;
+      final appData = appDataRoot();
       final dir = Directory('$appData/stonex_erp/offline_cache');
       if (!dir.existsSync()) {
         dir.createSync(recursive: true);

@@ -2235,20 +2235,21 @@ class _CartLineTile extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 2),
-                    Row(
+                    // Tor ekranda sort belgisi keyingi qatorga tushadi
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Expanded(
-                          child: Text(
-                            sub,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 12, color: context.subtextColor),
-                          ),
+                        Text(
+                          sub,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 12, color: context.subtextColor),
                         ),
                         if (p.sortLabel.isNotEmpty ||
-                            (l.sort != null && l.sort!.isNotEmpty)) ...[
-                          const SizedBox(width: 6),
+                            (l.sort != null && l.sort!.isNotEmpty))
                           Container(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 5, vertical: 1),
@@ -2270,7 +2271,6 @@ class _CartLineTile extends StatelessWidget {
                                   color: Color(0xFFD97706)),
                             ),
                           ),
-                        ],
                       ],
                     ),
                     if (l.isPriceLowered || l.isPriceRaised) ...[
@@ -2311,6 +2311,8 @@ class _CartLineTile extends StatelessWidget {
               IconButton(
                 tooltip: 'Narxni o‘zgartirish',
                 visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                 icon: Icon(Icons.edit_rounded,
                     size: 17,
                     color: l.isPriceLowered
@@ -2323,6 +2325,8 @@ class _CartLineTile extends StatelessWidget {
             IconButton(
               tooltip: 'Olib tashlash',
               visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
               icon: Icon(Icons.close_rounded,
                   size: 18, color: context.subtextColor),
               onPressed: () => cart.remove(l),
@@ -2395,12 +2399,16 @@ class _CartLineTile extends StatelessWidget {
                       color: context.subtextColor,
                     ),
                     const SizedBox(width: 4),
-                    Text(
-                      '✂️ Toshga ishlov',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        color: context.subtextColor,
+                    Flexible(
+                      child: Text(
+                        '✂️ Toshga ishlov',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: context.subtextColor,
+                        ),
                       ),
                     ),
                   ],
@@ -3641,7 +3649,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
                           const SizedBox(width: 7),
                           Expanded(
                             child: Text(
-                              'Mahsulotni qaytarish muddati (uzog‘i 30 kun):',
+                              'Mahsulotni qaytarish muddati:',
                               style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
@@ -3696,7 +3704,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
                               keyboardType: TextInputType.number,
                               textAlign: TextAlign.center,
                               decoration: InputDecoration(
-                                hintText: '1..30',
+                                hintText: 'kun',
                                 suffixText: 'kun',
                                 isDense: true,
                                 contentPadding: const EdgeInsets.symmetric(
@@ -3707,7 +3715,8 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
                               onChanged: (val) {
                                 final n = int.tryParse(val.trim());
                                 if (n != null) {
-                                  final clamped = n.clamp(1, 30);
+                                  final clamped =
+                                      n.clamp(1, SaleResult.maxReturnDays);
                                   setState(() => _returnDays = clamped);
                                 }
                               },

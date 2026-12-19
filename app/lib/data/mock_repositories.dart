@@ -1075,12 +1075,10 @@ class MockSalesRepository implements SalesRepository {
     );
     final sale = entry.result;
 
-    // 10 kunlik muddat tekshiruvi
-    final created = sale.createdAt ?? DateTime.now();
-    final diffDays = DateTime.now().difference(created).inDays;
-    if (diffDays > 10) {
+    // Chekda belgilangan muddat tekshiruvi
+    if (sale.isReturnExpired) {
       throw ApiException(
-          'Mahsulotni qaytarish muddati (10 kun) o‘tgan! Savdo bundan $diffDays kun oldin qilingan.',
+          'Mahsulotni qaytarish muddati (${sale.returnDays} kun) o‘tgan! Savdo bundan ${sale.daysSinceSale} kun oldin qilingan.',
           400);
     }
 

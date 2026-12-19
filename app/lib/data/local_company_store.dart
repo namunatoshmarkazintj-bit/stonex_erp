@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'app_data_root.dart';
 
 /// Korxona rekvizitlari va aloqa telefonlarini lokal xotirada saqlash
 class LocalCompanyStore {
@@ -10,9 +11,7 @@ class LocalCompanyStore {
   static Directory? _getBaseDir() {
     if (kIsWeb) return null;
     try {
-      final appData = Platform.environment['APPDATA'] ??
-          Platform.environment['HOME'] ??
-          Directory.systemTemp.path;
+      final appData = appDataRoot();
       final dir = Directory('$appData/stonex_erp');
       if (!dir.existsSync()) {
         try {

@@ -107,12 +107,9 @@ class _ReturnProductDialogState extends State<ReturnProductDialog> {
     }
   }
 
-  int get _daysAgo {
-    final created = widget.sale.createdAt ?? DateTime.now();
-    return DateTime.now().difference(created).inDays;
-  }
+  int get _daysAgo => widget.sale.daysSinceSale;
 
-  bool get _isExpired => _daysAgo > 10;
+  bool get _isExpired => widget.sale.isReturnExpired;
 
   double get _totalRefund {
     double sum = 0;
@@ -257,7 +254,7 @@ class _ReturnProductDialogState extends State<ReturnProductDialog> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 10 KUNLIK MUDDAT BANNERI
+                    // Chekda belgilangan muddat banneri
                     if (_isExpired)
                       Container(
                         padding: const EdgeInsets.all(14),
@@ -275,9 +272,9 @@ class _ReturnProductDialogState extends State<ReturnProductDialog> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
-                                    'Qaytarish muddati (10 kun) o‘tgan!',
-                                    style: TextStyle(
+                                  Text(
+                                    'Qaytarish muddati (${sale.returnDays} kun) o‘tgan!',
+                                    style: const TextStyle(
                                       color: AppColors.danger,
                                       fontWeight: FontWeight.w700,
                                       fontSize: 13,
@@ -285,7 +282,7 @@ class _ReturnProductDialogState extends State<ReturnProductDialog> {
                                   ),
                                   const SizedBox(height: 3),
                                   Text(
-                                    'Ushbu savdo bundan $_daysAgo kun oldin amalga oshirilgan. Nizomga muvofiq, mahsulot faqat 10 kun ichida qaytarib olinishi mumkin.',
+                                    'Ushbu savdo bundan $_daysAgo kun oldin amalga oshirilgan. Chekda qaytarish muddati ${formatDate(sale.returnDeadline)} gacha deb belgilangan.',
                                     style: TextStyle(
                                       color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C),
                                       fontSize: 11.5,
@@ -312,7 +309,7 @@ class _ReturnProductDialogState extends State<ReturnProductDialog> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'Qaytarish kafolati amalda: savdo ${_daysAgo == 0 ? "bugun" : "$_daysAgo kun oldin"} qilingan (10 kunlik muddat ichida ✅).',
+                                'Qaytarish kafolati amalda: savdo ${_daysAgo == 0 ? "bugun" : "$_daysAgo kun oldin"} qilingan, muddat ${sale.returnDays} kun (${formatDate(sale.returnDeadline)} gacha).',
                                 style: const TextStyle(color: AppColors.green, fontSize: 12, fontWeight: FontWeight.w600),
                               ),
                             ),

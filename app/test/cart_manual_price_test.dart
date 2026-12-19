@@ -8,6 +8,7 @@ import 'package:stonex_erp/domain/models.dart';
 import 'package:stonex_erp/state/auth_controller.dart';
 import 'package:stonex_erp/state/cart_controller.dart';
 import 'package:stonex_erp/state/currency_controller.dart';
+import 'package:stonex_erp/ui/home_shell.dart';
 import 'package:stonex_erp/ui/pos_screen.dart';
 
 const _tile = Product(
@@ -189,5 +190,36 @@ void main() {
     await tester.tap(find.text('To‘lovni qabul qilish'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  testWidgets('Kichik noutbuk ekranida sortli savat qatori sig‘adi',
+      (tester) async {
+    tester.view.physicalSize = const Size(1024, 620);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final auth = AuthController(repos.auth);
+    await auth.login('admin', 'admin123', Role.admin);
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        Provider<AppRepositories>.value(value: repos),
+        ChangeNotifierProvider.value(value: auth),
+        ChangeNotifierProvider<CartController>.value(value: cart),
+        ChangeNotifierProvider(create: (_) => CurrencyController()),
+      ],
+      child: const MaterialApp(
+          home: HomeShell(
+              user: AppUser(
+                  id: 1, username: 'admin', fullName: 'A', role: Role.admin))),
+    ));
+    await tester.pump(const Duration(milliseconds: 500));
+    cart.add(_tile, quantity: 2, sort: '1.5');
+    cart.setManualPrice(cart.lines.first, 75000);
+    await tester.tap(find.text('Savdo (POS)').first);
+    await tester.pump(const Duration(milliseconds: 800));
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(find.text('1.5-sort'), findsWidgets);
+    expect(find.byIcon(Icons.edit_rounded), findsWidgets);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
   });
 }

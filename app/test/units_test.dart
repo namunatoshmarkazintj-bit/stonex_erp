@@ -153,7 +153,7 @@ void main() {
     expect(cart.lines.first.sort, '2');
   });
 
-  test('Mahsulotni qaytarish (Vozvrat) qoidalari: 10 kunlik muddat va kesilgan kafellar olinmasligi', () async {
+  test('Mahsulotni qaytarish (Vozvrat) qoidalari: chekdagi muddat va kesilgan kafellar olinmasligi', () async {
     final s = MockStore();
     final salesRepo = MockSalesRepository(s);
     final prodRepo = MockProductRepository(s);
@@ -173,7 +173,7 @@ void main() {
     );
     expect(s.products.firstWhere((p) => p.id == pWhole.id).stock, 40); // 50 - 10
 
-    // 2. Butun plitadan 4 dona qaytarish (10 kun ichida) -> muvaffaqiyatli
+    // 2. Butun plitadan 4 dona qaytarish (muddat ichida) -> muvaffaqiyatli
     final updated1 = await salesRepo.returnSale(
       sale1.id,
       items: [(productId: pWhole.id, quantity: 4)],
@@ -197,7 +197,7 @@ void main() {
       throwsA(isA<Exception>()),
     );
 
-    // 4. 10 kundan oshgan chek qaytarilishiga yo'l qo'yilmaydi
+    // 4. Muddati (belgilanmagan bo'lsa 14 kun) o'tgan chek qaytarilishiga yo'l qo'yilmaydi
     final oldSale = sale1.copyWith(
       id: 9999,
       createdAt: DateTime.now().subtract(const Duration(days: 15)),
@@ -207,6 +207,27 @@ void main() {
       () => salesRepo.returnSale(9999, items: [(productId: pWhole.id, quantity: 1)]),
       throwsA(isA<Exception>()),
     );
+  });
+
+  test('Qaytarish muddati chekda belgilangan kunga bog‘liq', () {
+    SaleResult sale(int daysAgo, String? note) => SaleResult.fromJson({
+          'id': 1,
+          'total': 100,
+          'paid': 100,
+          'debt': 0,
+          'note': note,
+          'created_at':
+              DateTime.now().subtract(Duration(days: daysAgo)).toIso8601String(),
+          'items': const [],
+        });
+
+    for (final n in [3, 14, 30, 45]) {
+      expect(sale(n, '[Qaytarish: $n kun]').returnDays, n);
+      expect(sale(n, '[Qaytarish: $n kun]').isReturnExpired, isFalse);
+      expect(sale(n + 1, '[Qaytarish: $n kun]').isReturnExpired, isTrue);
+    }
+    expect(sale(14, null).isReturnExpired, isFalse);
+    expect(sale(15, null).isReturnExpired, isTrue);
   });
 
   test('Mahsulot sortiga qarab har xil narx, tosh qalinligi va savat dinamikasi', () async {

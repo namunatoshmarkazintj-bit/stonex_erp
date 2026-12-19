@@ -1192,13 +1192,17 @@ class SaleResult {
   /// Bekor qilingan chek: qatorlari saqlanadi, lekin hisob-kitobga kirmaydi.
   bool get isCancelled => status == 'cancelled';
 
+  /// Kassada belgilash mumkin bo'lgan eng uzoq qaytarish muddati.
+  static const maxReturnDays = 365;
+
+  /// Chekda chop etilgan qaytarish muddati (izohda bo'lmasa 14 kun).
   int get returnDays {
     if (note != null && note!.isNotEmpty) {
       final m = RegExp(r'\[Qaytarish:\s*(\d+)\s*kun\]', caseSensitive: false)
           .firstMatch(note!);
       if (m != null) {
         final d = int.tryParse(m.group(1)!);
-        if (d != null && d > 0) return d.clamp(1, 30);
+        if (d != null && d > 0) return d.clamp(1, maxReturnDays);
       }
     }
     return 14;
@@ -1208,6 +1212,18 @@ class SaleResult {
     final base = createdAt ?? DateTime.now();
     return base.add(Duration(days: returnDays));
   }
+
+  /// Savdodan beri o'tgan kalendar kunlar.
+  int get daysSinceSale {
+    final now = DateTime.now();
+    final c = createdAt ?? now;
+    return DateTime.utc(now.year, now.month, now.day)
+        .difference(DateTime.utc(c.year, c.month, c.day))
+        .inDays;
+  }
+
+  /// Chekdagi "... gacha" sanasining oxirigacha qaytarish mumkin.
+  bool get isReturnExpired => daysSinceSale > returnDays;
 
   DateTime? get debtDueDate {
     if (note != null && note!.isNotEmpty) {

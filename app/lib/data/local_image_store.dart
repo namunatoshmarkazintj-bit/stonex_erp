@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'app_data_root.dart';
 import 'api_client.dart';
 import 'local_storage_service.dart';
 
@@ -28,9 +29,7 @@ class LocalImageStore {
         }
         return dir.existsSync() ? dir : Directory.systemTemp;
       }
-      final appData = Platform.environment['APPDATA'] ??
-          Platform.environment['HOME'] ??
-          Directory.systemTemp.path;
+      final appData = appDataRoot();
       final dir = Directory('$appData/stonex_erp');
       if (!dir.existsSync()) {
         try {

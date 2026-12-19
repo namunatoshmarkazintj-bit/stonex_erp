@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'app_data_root.dart';
 import '../domain/models.dart';
 import 'local_storage_service.dart';
 
@@ -13,9 +14,7 @@ class LocalSessionStore {
   static File? _getDesktopFile() {
     if (kIsWeb) return null;
     try {
-      final appData = Platform.environment['APPDATA'] ??
-          Platform.environment['HOME'] ??
-          Directory.systemTemp.path;
+      final appData = appDataRoot();
       final dir = Directory('$appData/stonex_erp');
       if (!dir.existsSync()) {
         dir.createSync(recursive: true);
