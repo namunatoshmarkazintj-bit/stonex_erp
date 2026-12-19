@@ -39342,6 +39342,7 @@ s=A.cm(a5.h(a9,"total"))
 r=A.cm(a5.h(a9,"paid"))
 q=A.cm(a5.h(a9,"debt"))
 p=A.aot(a5.h(a9,"currency_rate"))
+p=p!=null&&p>1?p:a4
 o=A.aot(a5.h(a9,"paid_uzs"))
 n=A.aot(a5.h(a9,"paid_usd"))
 m=A.cE(a5.h(a9,"status"))

@@ -1192,6 +1192,11 @@ class SaleResult {
   /// Bekor qilingan chek: qatorlari saqlanadi, lekin hisob-kitobga kirmaydi.
   bool get isCancelled => status == 'cancelled';
 
+  /// Kurs berilmagan savdolarda server avval 1 yozgan: bu haqiqiy kurs emas,
+  /// chekda dollar qatori chiqmasligi kerak.
+  static double? _realRate(double? rate) =>
+      rate != null && rate > 1 ? rate : null;
+
   /// Kassada belgilash mumkin bo'lgan eng uzoq qaytarish muddati.
   static const maxReturnDays = 365;
 
@@ -1457,7 +1462,7 @@ class SaleResult {
       total: parseNum(j['total']),
       paid: parseNum(j['paid']),
       debt: parseNum(j['debt']),
-      currencyRate: parseNumOrNull(j['currency_rate']),
+      currencyRate: _realRate(parseNumOrNull(j['currency_rate'])),
       paidUzs: parseNumOrNull(j['paid_uzs']),
       paidUsd: parseNumOrNull(j['paid_usd']),
       status: (j['status'] as String?) ?? 'completed',

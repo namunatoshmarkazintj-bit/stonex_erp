@@ -209,6 +209,22 @@ void main() {
     );
   });
 
+  test('Kurs yozilmagan chekda dollar kursi bo‘lmaydi', () {
+    double? rate(Object? v) => SaleResult.fromJson({
+          'id': 1,
+          'total': 240000,
+          'paid': 240000,
+          'debt': 0,
+          'currency_rate': v,
+          'items': const [],
+        }).currencyRate;
+
+    expect(rate(null), isNull);
+    expect(rate(1), isNull);
+    expect(rate('1.00'), isNull);
+    expect(rate(12119), 12119);
+  });
+
   test('Qaytarish muddati chekda belgilangan kunga bog‘liq', () {
     SaleResult sale(int daysAgo, String? note) => SaleResult.fromJson({
           'id': 1,
