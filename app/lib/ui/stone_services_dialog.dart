@@ -716,6 +716,9 @@ class _StoneServicesDialogState extends State<StoneServicesDialog> {
     setState(() {});
   }
 
+  /// Chekdagi izoh uchun metr soni: 3 yoki 3.6
+  static String _meters(double v) => qty(v);
+
   Future<void> _addToCart() async {
     final def = kStoneServices[_selectedServiceIdx];
     final qty = _calculatedTotalMeters;
@@ -841,7 +844,8 @@ class _StoneServicesDialogState extends State<StoneServicesDialog> {
         cutLength: l > 0 ? l : null,
         cutWidth: w > 0 ? w : null,
         cutPieces: pieces > 0 ? pieces : null,
-        cutSpec: ' metr silliqlash ()',
+        cutSpec:
+            '${_meters(pMeters)} metr silliqlash (${_polishStoneType == 'granite' ? 'Marmar' : 'Keramogranit'})',
       );
       if (cart.lines.isNotEmpty) {
         final line = cart.lines.last;
@@ -862,7 +866,7 @@ class _StoneServicesDialogState extends State<StoneServicesDialog> {
         cutLength: l > 0 ? l : null,
         cutWidth: w > 0 ? w : null,
         cutPieces: pieces > 0 ? pieces : null,
-        cutSpec: ' metr faska ochish',
+        cutSpec: '${_meters(cMeters)} metr faska ochish',
       );
       if (cart.lines.isNotEmpty) {
         final line = cart.lines.last;
@@ -883,7 +887,7 @@ class _StoneServicesDialogState extends State<StoneServicesDialog> {
         cutLength: l > 0 ? l : null,
         cutWidth: w > 0 ? w : null,
         cutPieces: pieces > 0 ? pieces : null,
-        cutSpec: ' metr chizish (sirpanishga qarshi)',
+        cutSpec: '${_meters(gMeters)} metr chizish (sirpanishga qarshi)',
       );
       if (cart.lines.isNotEmpty) {
         final line = cart.lines.last;

@@ -1524,7 +1524,7 @@ void main() {
 
     // Daromad manbalari (Nimadan ko\'p pul tushdi)
     expect(find.text('Nimadan ko‘p pul tushdi? (Daromad manbalari)'), findsOneWidget);
-    expect(find.textContaining('Granit plitalar'), findsOneWidget);
+    expect(find.textContaining('Marmar va travertin'), findsOneWidget);
     expect(find.textContaining('Kesish va ishlov berish'), findsOneWidget);
 
     // Tab almashtirish: Kirim-chiqimlar jurnali

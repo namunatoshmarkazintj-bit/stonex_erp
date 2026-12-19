@@ -320,7 +320,7 @@ void main() {
 
       expect(find.text('Razmer kesish (m²)'), findsOneWidget);
 
-      expect(find.text('Silliqlash — Granit'), findsOneWidget);
+      expect(find.text('Silliqlash — Marmar'), findsOneWidget);
 
       expect(find.text('Silliqlash — Keramogranit'), findsOneWidget);
 
@@ -465,6 +465,11 @@ void main() {
       expect(hasCut, isTrue);
 
       expect(hasPolish, isTrue);
+
+      // Chekda metr soni va tosh turi ko'rinishi kerak
+      final polish = cart.lines.firstWhere((item) => item.product.sku.startsWith('SRV-POLISH'));
+      expect(polish.cutSpec, matches(RegExp(r'^[\d.]+ metr silliqlash \((Marmar|Keramogranit)\)$')));
+      expect(double.parse(polish.cutSpec!.split(' ').first), polish.quantity);
 
     });
 
