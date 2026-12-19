@@ -75,6 +75,43 @@ class RefundsAndPriceLogTest(unittest.TestCase):
         with SessionLocal() as db:
             self.assertEqual(db.get(m.Sale, sid).total_cost, Decimal("150.00"))
 
+    def test_cancelled_order_is_not_debt(self):
+        pid = self.make("Ref buyurtma plitka")
+        r = self.c.post("/sales", headers=self.h, json={
+            "items": [{"product_id": pid, "quantity": 5, "unit": "base"}], "paid_amount": 100,
+            "status": "order", "customer_name": "Buyurtma mijozi"})
+        self.assertEqual(r.status_code, 201, r.text)
+        sid, cid = r.json()["id"], r.json()["customer"]["id"]
+
+        def debt():
+            listed = sid in [s["id"] for s in self.c.get("/sales/debts", headers=self.h).json()]
+            customer = self.c.get(f"/customers/{cid}", headers=self.h).json()
+            return listed, float(customer["total_debt"]), customer["sales_count"]
+
+        self.assertEqual(debt(), (True, 400.0, 1))
+
+        def cash():
+            return float(self.c.get("/finance/summary", headers=self.h).json()["cash_collected"])
+
+        with_advance = cash()
+        r = self.c.post(f"/sales/{sid}/cancel", headers=self.h, json={"reason": "mijoz olmadi"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(debt(), (False, 0.0, 0))
+
+        # Avans kassadan chiqim bo'ladi, bekor qilingan buyurtmaga to'lov olinmaydi
+        self.assertEqual([float(a) for a, _ in self.refunds(sid)], [100.0])
+        self.assertAlmostEqual(cash(), with_advance - 100, places=2)
+        r = self.c.post(f"/sales/{sid}/payments", headers=self.h, json={"amount": 50})
+        self.assertEqual(r.status_code, 400)
+
+        # Tiklanganda avans ham qaytadi
+        r = self.c.post(f"/sales/{sid}/restore", headers=self.h)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((r.json()["status"], float(r.json()["paid"])), ("order", 100.0))
+        self.assertEqual(self.refunds(sid), [])
+        self.assertAlmostEqual(cash(), with_advance, places=2)
+        self.assertEqual(debt(), (True, 400.0, 1))
+
     def test_return_records_cash_refund_only(self):
         pid = self.make("Ref qaytarish plitka")
         sid = self.sell(pid, 4, 300)  # 400 so'mlik, 100 qarz

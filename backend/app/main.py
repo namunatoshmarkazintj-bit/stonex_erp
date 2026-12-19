@@ -107,7 +107,7 @@ def root():
         "status": "online",
         "docs": "/docs",
         "ping": "/ping",
-        "version": "2.2-manual-price",
+        "version": "2.3-cancel-refund",
     }
 
 

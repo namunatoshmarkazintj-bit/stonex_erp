@@ -79,7 +79,7 @@ def debts(db: Session = Depends(get_db), _: m.User = Depends(_sellers)):
             selectinload(m.Sale.cashier),
             selectinload(m.Sale.payments),
         )
-        .where(m.Sale.paid < m.Sale.total)
+        .where(m.Sale.paid < m.Sale.total, m.Sale.status != "cancelled")
         .order_by(m.Sale.id)
     )
     return [to_out(s) for s in db.scalars(stmt).all()]

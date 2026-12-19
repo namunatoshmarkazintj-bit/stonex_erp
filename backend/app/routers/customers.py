@@ -29,7 +29,7 @@ def _sales_stats(db: Session, customer_id: int | None = None) -> dict[int, tuple
             func.coalesce(func.sum(m.Sale.total), 0),
             func.coalesce(func.sum(m.Sale.paid), 0),
         )
-        .where(m.Sale.customer_id.is_not(None))
+        .where(m.Sale.customer_id.is_not(None), m.Sale.status != "cancelled")
         .group_by(m.Sale.customer_id)
     )
     if customer_id is not None:
