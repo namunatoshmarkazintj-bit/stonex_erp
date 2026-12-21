@@ -558,3 +558,38 @@ class AiSelfEvaluation(Base):
     score_pct: Mapped[int] = mapped_column(Integer, default=100)
     suggestion: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class AiWorkflow(Base):
+    """Phase 6 Workflow Builder: Trigger -> Condition -> Action -> Result."""
+    __tablename__ = "ai_workflows"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    name: Mapped[str] = mapped_column(String(160))
+    trigger_type: Mapped[str] = mapped_column(String(32), index=True)  # low_stock | overdue_debt | sales_drop | manual | daily
+    condition_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    action_type: Mapped[str] = mapped_column(String(32))  # notify | advisor_brief | prepare_message | propose_reorder
+    action_params_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    run_count: Mapped[int] = mapped_column(Integer, default=0)
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    last_result: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class AiMessageDraft(Base):
+    """Phase 6 AI Communication: SMS / Telegram xabarlar (tasdiqdan keyin yuboriladi)."""
+    __tablename__ = "ai_message_drafts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    customer_id: Mapped[int | None] = mapped_column(ForeignKey("customers.id"), nullable=True, index=True)
+    customer_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    channel: Mapped[str] = mapped_column(String(16), default="sms")  # sms | telegram
+    recipient: Mapped[str] = mapped_column(String(64))
+    message_text: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(24), default="pending", index=True)  # pending | approved | sent | cancelled | failed
+    approved_by_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    approved_by_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

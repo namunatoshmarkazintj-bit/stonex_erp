@@ -10,6 +10,7 @@ from .config import settings
 from .database import Base, engine, ensure_migrations
 from .routers import (
     ai,
+    ai_phase6,
     public,
     attendance,
     auth,
@@ -98,7 +99,7 @@ async def security_headers_middleware(request, call_next):
 
 app.mount("/uploads", StaticFiles(directory=str(uploads_dir)), name="uploads")
 
-for r in (ai, public, auth, users, products, stock, customers, sales, production, finance, notifications, attendance, deliveries, settings_router, backup, maintenance, studio):
+for r in (ai, ai_phase6, public, auth, users, products, stock, customers, sales, production, finance, notifications, attendance, deliveries, settings_router, backup, maintenance, studio):
     app.include_router(r.router)
 
 

@@ -1,6 +1,6 @@
 {
  "schema_version": 2,
- "generated_at": "2026-12-21T18:32:13+00:00",
+ "generated_at": "2026-12-21T18:41:03+00:00",
  "server_version": "3.1-ai-question-log",
  "roles": [
   {
@@ -5610,6 +5610,197 @@
      "fk": []
     }
    ]
+  },
+  {
+   "name": "ai_workflows",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "user_id",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": [
+      "users.id"
+     ]
+    },
+    {
+     "name": "name",
+     "type": "VARCHAR(160)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "trigger_type",
+     "type": "VARCHAR(32)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "condition_json",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "action_type",
+     "type": "VARCHAR(32)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "action_params_json",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "is_active",
+     "type": "BOOLEAN",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "run_count",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "last_run_at",
+     "type": "DATETIME",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "last_result",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "ai_message_drafts",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "user_id",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": [
+      "users.id"
+     ]
+    },
+    {
+     "name": "customer_id",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": [
+      "customers.id"
+     ]
+    },
+    {
+     "name": "customer_name",
+     "type": "VARCHAR(128)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "channel",
+     "type": "VARCHAR(16)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "recipient",
+     "type": "VARCHAR(64)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "message_text",
+     "type": "TEXT",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "status",
+     "type": "VARCHAR(24)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "approved_by_id",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "approved_by_name",
+     "type": "VARCHAR(128)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "error",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "sent_at",
+     "type": "DATETIME",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
   }
  ],
  "known_issues": [
@@ -6233,31 +6424,22 @@
  ],
  "stats": {
   "api": 158,
-  "tables": 30,
+  "tables": 32,
   "modules": 17,
   "domains": 12
  },
- "fingerprint": "168efaa2c14fc31e",
+ "fingerprint": "aa3a65da647461de",
  "unverified": [],
  "previous": {
-  "generated_at": "2026-12-21T18:13:36+00:00",
-  "fingerprint": "ee354dea5f71593c",
+  "generated_at": "2026-12-21T18:32:13+00:00",
+  "fingerprint": "168efaa2c14fc31e",
   "diff": {
-   "api_added": [
-    "DELETE /ai/memory/{mem_id}",
-    "GET /ai/control-center",
-    "GET /ai/evaluation",
-    "GET /ai/memory/all",
-    "GET /ai/models",
-    "POST /ai/memory/business-rule",
-    "PUT /ai/memory/fix",
-    "PUT /ai/models"
-   ],
+   "api_added": [],
    "api_removed": [],
    "access_changed": [],
    "tables_added": [
-    "ai_self_evaluations",
-    "ai_token_usage"
+    "ai_message_drafts",
+    "ai_workflows"
    ],
    "tables_removed": [],
    "columns_changed": []
