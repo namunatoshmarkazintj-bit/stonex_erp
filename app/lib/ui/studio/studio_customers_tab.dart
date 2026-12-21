@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
-import '../../core/theme.dart';
 import '../../data/api_client.dart';
 import '../../data/repositories.dart';
 import '../../data/studio_repository.dart';
@@ -10,6 +9,7 @@ import '../../domain/models.dart';
 import '../../domain/studio_models.dart';
 import '../common.dart';
 import 'studio_widgets.dart';
+import 'studio_theme.dart';
 
 class StudioCustomersTab extends StatefulWidget {
   const StudioCustomersTab({
@@ -146,10 +146,6 @@ class _StudioCustomersTabState extends State<StudioCustomersTab> {
                 child: const Text('Bekor')),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.neonLime,
-                foregroundColor: AppColors.ink,
-              ),
               child: const Text('Saqlash'),
             ),
           ],
@@ -191,8 +187,8 @@ class _StudioCustomersTabState extends State<StudioCustomersTab> {
                     style: const TextStyle(fontWeight: FontWeight.w700)),
                 Text('Mijoz: ${d.customerName ?? 'Noma’lum'}'),
                 Text('Jami summa: ${money(d.estimatedTotal)}',
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w900, color: Color(0xFF10B981))),
+                    style: TextStyle(
+                        fontWeight: FontWeight.w700, color: context.goldInk)),
                 const SizedBox(height: 12),
                 TextField(
                   controller: paidCtrl,
@@ -221,10 +217,6 @@ class _StudioCustomersTabState extends State<StudioCustomersTab> {
                 child: const Text('Bekor')),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.neonLime,
-                foregroundColor: AppColors.ink,
-              ),
               child: const Text('Sotuv yaratish'),
             ),
           ],
@@ -263,7 +255,7 @@ class _StudioCustomersTabState extends State<StudioCustomersTab> {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: context.cardColor,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(2),
             border: Border.all(color: context.borderColor),
           ),
           child: Row(
@@ -322,7 +314,7 @@ class _StudioCustomersTabState extends State<StudioCustomersTab> {
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: context.cardColor,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(2),
                     border: Border.all(color: context.borderColor),
                   ),
                   child: Row(
@@ -331,7 +323,7 @@ class _StudioCustomersTabState extends State<StudioCustomersTab> {
                         onTap: () => showStudioImageZoom(context, thumb,
                             title: d.title),
                         child: ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(2),
                           child: Image.network(thumb,
                               width: 82, height: 82, fit: BoxFit.cover),
                         ),
@@ -344,7 +336,7 @@ class _StudioCustomersTabState extends State<StudioCustomersTab> {
                             Text(
                               d.title,
                               style: const TextStyle(
-                                  fontWeight: FontWeight.w800, fontSize: 14.5),
+                                  fontWeight: FontWeight.w600, fontSize: 14.5),
                             ),
                             const SizedBox(height: 3),
                             Text(
@@ -374,10 +366,10 @@ class _StudioCustomersTabState extends State<StudioCustomersTab> {
                         children: [
                           Text(
                             money(d.estimatedTotal),
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w900,
+                            style: TextStyle(
+                                fontWeight: FontWeight.w700,
                                 fontSize: 15,
-                                color: Color(0xFF10B981)),
+                                color: context.goldInk),
                           ),
                           const SizedBox(height: 6),
                           Row(
@@ -395,16 +387,12 @@ class _StudioCustomersTabState extends State<StudioCustomersTab> {
                                 const SizedBox(width: 8),
                                 FilledButton.icon(
                                   onPressed: () => _createSaleFromDesign(d),
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: AppColors.neonLime,
-                                    foregroundColor: AppColors.ink,
-                                  ),
                                   icon: const Icon(Icons.point_of_sale_rounded,
                                       size: 15),
                                   label: const Text('Sotuv yaratish',
                                       style: TextStyle(
                                           fontSize: 12,
-                                          fontWeight: FontWeight.w800)),
+                                          fontWeight: FontWeight.w600)),
                                 ),
                               ] else if (d.saleId != null) ...[
                                 const SizedBox(width: 8),

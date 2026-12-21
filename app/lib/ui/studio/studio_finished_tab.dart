@@ -2,12 +2,12 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/format.dart';
-import '../../core/theme.dart';
 import '../../data/api_client.dart';
 import '../../data/studio_repository.dart';
 import '../../domain/studio_models.dart';
 import '../common.dart';
 import 'studio_widgets.dart';
+import 'studio_theme.dart';
 
 class StudioFinishedTab extends StatefulWidget {
   const StudioFinishedTab({
@@ -84,7 +84,10 @@ class _StudioFinishedTabState extends State<StudioFinishedTab> {
               child: const Text('Bekor')),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            style: FilledButton.styleFrom(
+                backgroundColor: AppColors.danger,
+                foregroundColor: Colors.white,
+                backgroundBuilder: (_, __, child) => child!),
             child: const Text('O‘chirish'),
           ),
         ],
@@ -120,7 +123,7 @@ class _StudioFinishedTabState extends State<StudioFinishedTab> {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: context.cardColor,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(2),
             border: Border.all(color: context.borderColor),
           ),
           child: Column(
@@ -144,13 +147,9 @@ class _StudioFinishedTabState extends State<StudioFinishedTab> {
                   if (widget.canEdit)
                     FilledButton.icon(
                       onPressed: () => _openForm(),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.neonLime,
-                        foregroundColor: AppColors.ink,
-                      ),
                       icon: const Icon(Icons.add_rounded, size: 18),
                       label: const Text('Yangi tayyor mahsulot',
-                          style: TextStyle(fontWeight: FontWeight.w800)),
+                          style: TextStyle(fontWeight: FontWeight.w600)),
                     ),
                 ],
               ),
@@ -204,7 +203,7 @@ class _StudioFinishedTabState extends State<StudioFinishedTab> {
                 return Container(
                   decoration: BoxDecoration(
                     color: context.cardColor,
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(2),
                     border: Border.all(color: context.borderColor),
                   ),
                   clipBehavior: Clip.antiAlias,
@@ -224,9 +223,7 @@ class _StudioFinishedTabState extends State<StudioFinishedTab> {
                               child: imgUrl.isNotEmpty
                                   ? Image.network(imgUrl, fit: BoxFit.cover)
                                   : Container(
-                                      color: context.isDark
-                                          ? const Color(0xFF1E232B)
-                                          : const Color(0xFFF1F5F9),
+                                      color: context.stageColor,
                                       child: Icon(Icons.architecture_rounded,
                                           size: 44, color: context.mutedColor),
                                     ),
@@ -239,7 +236,7 @@ class _StudioFinishedTabState extends State<StudioFinishedTab> {
                                     horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
                                   color: Colors.black.withValues(alpha: 0.7),
-                                  borderRadius: BorderRadius.circular(8),
+                                  borderRadius: BorderRadius.circular(2),
                                 ),
                                 child: Text(
                                   item.category,
@@ -265,7 +262,7 @@ class _StudioFinishedTabState extends State<StudioFinishedTab> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 14,
                                   color: context.inkColor,
                                 ),
@@ -295,10 +292,10 @@ class _StudioFinishedTabState extends State<StudioFinishedTab> {
                                 children: [
                                   Text(
                                     '${money(item.price)} / ${item.pricingMethod}',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w900,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
                                       fontSize: 14,
-                                      color: Color(0xFF10B981),
+                                      color: context.goldInk,
                                     ),
                                   ),
                                   const Spacer(),
@@ -538,7 +535,7 @@ class _FinishedFormDialogState extends State<_FinishedFormDialog> {
                       Stack(
                         children: [
                           ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(2),
                             child: Image.network(
                               ApiClient.resolveUrl(_images[i]),
                               width: 76,
@@ -578,10 +575,6 @@ class _FinishedFormDialogState extends State<_FinishedFormDialog> {
         ),
         FilledButton(
           onPressed: _busy ? null : _save,
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.neonLime,
-            foregroundColor: AppColors.ink,
-          ),
           child: const Text('Saqlash'),
         ),
       ],

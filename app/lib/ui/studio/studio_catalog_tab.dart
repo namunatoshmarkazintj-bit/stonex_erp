@@ -2,12 +2,12 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/format.dart';
-import '../../core/theme.dart';
 import '../../data/api_client.dart';
 import '../../data/studio_repository.dart';
 import '../../domain/studio_models.dart';
 import '../common.dart';
 import 'studio_widgets.dart';
+import 'studio_theme.dart';
 
 class StudioCatalogTab extends StatefulWidget {
   const StudioCatalogTab({
@@ -112,10 +112,11 @@ class _StudioCatalogTabState extends State<StudioCatalogTab> {
       children: [
         // Filter bar
         Container(
+          width: double.infinity,
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: context.cardColor,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(2),
             border: Border.all(color: context.borderColor),
           ),
           child: Wrap(
@@ -232,7 +233,7 @@ class _CatalogCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: context.cardColor,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(2),
         border: Border.all(color: context.borderColor),
       ),
       clipBehavior: Clip.antiAlias,
@@ -265,7 +266,7 @@ class _CatalogCard extends StatelessWidget {
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
                       color: Colors.black.withValues(alpha: 0.7),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(2),
                     ),
                     child: Text(
                       item.category ?? 'Tovar',
@@ -304,7 +305,7 @@ class _CatalogCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       fontSize: 14,
                       color: context.inkColor,
                     ),
@@ -334,10 +335,10 @@ class _CatalogCard extends StatelessWidget {
                   const Spacer(),
                   Text(
                     '${money(item.price)} / ${item.unit}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w900,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
                       fontSize: 14.5,
-                      color: Color(0xFF10B981),
+                      color: context.goldInk,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -360,14 +361,12 @@ class _CatalogCard extends StatelessWidget {
                         child: FilledButton.icon(
                           onPressed: onUseInDesigner,
                           style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.neonLime,
-                            foregroundColor: AppColors.ink,
                             padding: const EdgeInsets.symmetric(vertical: 8),
                           ),
                           icon: const Icon(Icons.auto_awesome_rounded, size: 15),
                           label: const Text('AI Dizayn',
                               style: TextStyle(
-                                  fontSize: 11.5, fontWeight: FontWeight.w800)),
+                                  fontSize: 11.5, fontWeight: FontWeight.w600)),
                         ),
                       ),
                     ],
@@ -382,9 +381,7 @@ class _CatalogCard extends StatelessWidget {
   }
 
   Widget _emptyThumb(BuildContext context) => Container(
-        color: context.isDark
-            ? const Color(0xFF1E232B)
-            : const Color(0xFFF1F5F9),
+        color: context.stageColor,
         child: Icon(Icons.layers_rounded, size: 44, color: context.mutedColor),
       );
 
@@ -393,15 +390,15 @@ class _CatalogCard extends StatelessWidget {
         height: 22,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: ok ? const Color(0xFF10B981) : Colors.black54,
-          borderRadius: BorderRadius.circular(6),
+          color: ok ? StudioColors.goldDeep : Colors.black54,
+          borderRadius: BorderRadius.circular(2),
         ),
         child: Text(
           label,
           style: const TextStyle(
             color: Colors.white,
             fontSize: 10.5,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w600,
           ),
         ),
       );
@@ -409,10 +406,8 @@ class _CatalogCard extends StatelessWidget {
   Widget _miniChip(BuildContext context, String text) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
         decoration: BoxDecoration(
-          color: context.isDark
-              ? const Color(0xFF21262D)
-              : const Color(0xFFF1F5F9),
-          borderRadius: BorderRadius.circular(6),
+          color: context.stageColor,
+          borderRadius: BorderRadius.circular(2),
         ),
         child: Text(
           text,
@@ -589,7 +584,7 @@ class _CatalogItemViewsDialogState extends State<_CatalogItemViewsDialog> {
                                 context, _extraUrls[i],
                                 title: widget.item.name),
                             child: ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(2),
                               child: Image.network(
                                 ApiClient.resolveUrl(_extraUrls[i]),
                                 width: 84,
@@ -646,10 +641,6 @@ class _CatalogItemViewsDialogState extends State<_CatalogItemViewsDialog> {
         ),
         FilledButton(
           onPressed: _busy ? null : _save,
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.neonLime,
-            foregroundColor: AppColors.ink,
-          ),
           child: _busy
               ? const SizedBox(
                   width: 18,
@@ -674,13 +665,11 @@ class _CatalogItemViewsDialogState extends State<_CatalogItemViewsDialog> {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: context.isDark
-            ? const Color(0xFF161B22)
-            : const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(12),
+        color: context.stageColor,
+        borderRadius: BorderRadius.circular(2),
         border: Border.all(
           color: resolved.isNotEmpty
-              ? const Color(0xFF10B981)
+              ? context.goldInk
               : context.borderColor,
         ),
       ),
@@ -688,7 +677,7 @@ class _CatalogItemViewsDialogState extends State<_CatalogItemViewsDialog> {
         children: [
           Text(title,
               style:
-                  const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                  const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
           Text(subtitle,
               style: TextStyle(fontSize: 11, color: context.mutedColor)),
           const SizedBox(height: 8),
@@ -700,10 +689,8 @@ class _CatalogItemViewsDialogState extends State<_CatalogItemViewsDialog> {
               height: 120,
               width: double.infinity,
               decoration: BoxDecoration(
-                color: context.isDark
-                    ? const Color(0xFF21262D)
-                    : Colors.white,
-                borderRadius: BorderRadius.circular(10),
+                color: context.stageColor,
+                borderRadius: BorderRadius.circular(2),
               ),
               clipBehavior: Clip.antiAlias,
               child: isUploading

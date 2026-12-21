@@ -9,6 +9,7 @@ import '../data/local_security_store.dart';
 import '../domain/models.dart';
 import '../state/app_lock_controller.dart';
 import '../state/auth_controller.dart';
+import 'auth_palette.dart';
 import 'common.dart';
 
 /// Ilova qulfi ekrani (PIN kod so'rash)
@@ -172,18 +173,18 @@ class _PinLockScreenState extends State<PinLockScreen> with SingleTickerProvider
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF161F2E),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
+        backgroundColor: AuthPalette.dialog,
+        shape: RoundedRectangleBorder(borderRadius: AuthPalette.radius(20)),
+        title: Row(
           children: [
-            Icon(Icons.lock_reset_rounded, color: AppColors.neonLime, size: 24),
-            SizedBox(width: 10),
-            Text('PIN kodni unutdingizmi?', style: TextStyle(color: Colors.white, fontSize: 16)),
+            Icon(Icons.lock_reset_rounded, color: AuthPalette.accent, size: 24),
+            const SizedBox(width: 10),
+            const Text('PIN kodni unutdingizmi?', style: TextStyle(color: Colors.white, fontSize: 16)),
           ],
         ),
-        content: const Text(
+        content: Text(
           'PIN kodni unutgan bo‘lsangiz, joriy hisobdan chiqib, asosiy login va parolingiz orqali qayta kirishingiz mumkin. Shundan so‘ng yangi PIN kod o‘rnatib olasiz.',
-          style: TextStyle(color: Color(0xFF94A3B8), fontSize: 13, height: 1.4),
+          style: TextStyle(color: AuthPalette.muted, fontSize: 13, height: 1.4),
         ),
         actions: [
           TextButton(
@@ -217,7 +218,7 @@ class _PinLockScreenState extends State<PinLockScreen> with SingleTickerProvider
         behavior: HitTestBehavior.translucent,
         onTap: () => _focusNode.requestFocus(),
         child: Scaffold(
-          backgroundColor: const Color(0xFF070A0F),
+          backgroundColor: AuthPalette.background,
           body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -229,7 +230,7 @@ class _PinLockScreenState extends State<PinLockScreen> with SingleTickerProvider
                 children: [
                   // Logotip
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: AuthPalette.radius(18),
                     child: Image.asset(
                       'assets/app_icon.png',
                       width: 64,
@@ -239,8 +240,8 @@ class _PinLockScreenState extends State<PinLockScreen> with SingleTickerProvider
                         width: 64,
                         height: 64,
                         decoration: BoxDecoration(
-                          color: AppColors.neonLime,
-                          borderRadius: BorderRadius.circular(18),
+                          color: AuthPalette.accent,
+                          borderRadius: AuthPalette.radius(18),
                         ),
                         child: const Icon(Icons.lock_rounded, color: Color(0xFF090D14), size: 30),
                       ),
@@ -264,13 +265,13 @@ class _PinLockScreenState extends State<PinLockScreen> with SingleTickerProvider
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: AuthPalette.radius(20),
                       border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.person_rounded, size: 14, color: AppColors.neonLime),
+                        Icon(Icons.person_rounded, size: 14, color: AuthPalette.accent),
                         const SizedBox(width: 6),
                         Text(
                           widget.user.fullName,
@@ -279,7 +280,7 @@ class _PinLockScreenState extends State<PinLockScreen> with SingleTickerProvider
                         const SizedBox(width: 4),
                         Text(
                           '(${widget.user.role.label})',
-                          style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
+                          style: TextStyle(fontSize: 11, color: AuthPalette.muted),
                         ),
                       ],
                     ),
@@ -290,7 +291,7 @@ class _PinLockScreenState extends State<PinLockScreen> with SingleTickerProvider
                     LocalSecurityStore.hasCustomPin(widget.user.id)
                         ? 'Davom etish uchun 4 xonali PIN kodni kiriting'
                         : 'Davom etish uchun PIN kodni kiriting (Standart: 1234)',
-                    style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+                    style: TextStyle(color: AuthPalette.muted, fontSize: 13),
                   ),
                   const SizedBox(height: 16),
 
@@ -317,17 +318,17 @@ class _PinLockScreenState extends State<PinLockScreen> with SingleTickerProvider
                             shape: BoxShape.circle,
                             color: isError
                                 ? AppColors.danger
-                                : (filled ? AppColors.neonLime : Colors.white.withValues(alpha: 0.15)),
+                                : (filled ? AuthPalette.accent : Colors.white.withValues(alpha: 0.15)),
                             border: Border.all(
                               color: isError
                                   ? AppColors.danger
-                                  : (filled ? AppColors.neonLime : Colors.white.withValues(alpha: 0.3)),
+                                  : (filled ? AuthPalette.accent : Colors.white.withValues(alpha: 0.3)),
                               width: 2,
                             ),
                             boxShadow: filled && !isError
                                 ? [
                                     BoxShadow(
-                                      color: AppColors.neonLime.withValues(alpha: 0.5),
+                                      color: AuthPalette.accent.withValues(alpha: 0.5),
                                       blurRadius: 10,
                                       spreadRadius: 1,
                                     ),
@@ -358,10 +359,10 @@ class _PinLockScreenState extends State<PinLockScreen> with SingleTickerProvider
                     const SizedBox(height: 14),
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.neonLime,
-                        side: BorderSide(color: AppColors.neonLime.withValues(alpha: 0.5)),
+                        foregroundColor: AuthPalette.accent,
+                        side: BorderSide(color: AuthPalette.accent.withValues(alpha: 0.5)),
                         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        shape: RoundedRectangleBorder(borderRadius: AuthPalette.radius(14)),
                       ),
                       onPressed: _biometricBusy ? null : _unlockWithBiometrics,
                       icon: const Icon(Icons.fingerprint_rounded, size: 22),
@@ -379,7 +380,7 @@ class _PinLockScreenState extends State<PinLockScreen> with SingleTickerProvider
                     runSpacing: 8,
                     children: [
                       TextButton.icon(
-                        style: TextButton.styleFrom(foregroundColor: const Color(0xFF94A3B8)),
+                        style: TextButton.styleFrom(foregroundColor: AuthPalette.muted),
                         icon: const Icon(Icons.help_outline_rounded, size: 15),
                         label: const Text('PIN kodni unutdim', style: TextStyle(fontSize: 11.5)),
                         onPressed: _showForgotPinDialog,
@@ -447,7 +448,7 @@ class _PinLockScreenState extends State<PinLockScreen> with SingleTickerProvider
           width: 68,
           height: 68,
           decoration: BoxDecoration(
-            color: const Color(0xFF131B27),
+            color: AuthPalette.key,
             shape: BoxShape.circle,
             border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
           ),
@@ -483,7 +484,7 @@ class _PinLockScreenState extends State<PinLockScreen> with SingleTickerProvider
             shape: BoxShape.circle,
           ),
           alignment: Alignment.center,
-          child: Icon(icon, color: const Color(0xFF94A3B8), size: 22),
+          child: Icon(icon, color: AuthPalette.muted, size: 22),
         ),
       ),
     );
@@ -584,7 +585,7 @@ class _PinSetupDialogState extends State<PinSetupDialog> {
 
     return Dialog(
       backgroundColor: context.dialogBg,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      shape: RoundedRectangleBorder(borderRadius: AuthPalette.radius(24)),
       child: Container(
         width: 380,
         padding: const EdgeInsets.all(22),
@@ -597,10 +598,10 @@ class _PinSetupDialogState extends State<PinSetupDialog> {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: AppColors.neonLime.withValues(alpha: 0.15),
+                    color: AuthPalette.accent.withValues(alpha: 0.15),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.security_rounded, color: AppColors.neonLime, size: 20),
+                  child: Icon(Icons.security_rounded, color: AuthPalette.accent, size: 20),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -708,9 +709,9 @@ class _PinSetupDialogState extends State<PinSetupDialog> {
                 const SizedBox(width: 8),
                 FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: context.isDark ? AppColors.neonLime : AppColors.darkCard,
+                    backgroundColor: context.isDark ? AuthPalette.accent : AppColors.darkCard,
                     foregroundColor: context.isDark ? AppColors.ink : Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(borderRadius: AuthPalette.radius(10)),
                   ),
                   onPressed: _save,
                   child: const Text('Saqlash', style: TextStyle(fontWeight: FontWeight.w700)),

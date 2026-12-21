@@ -1,0 +1,846 @@
+"""Namuna AI: admin savoliga dasturning o'z bazasidan javob beradi.
+
+Bazani FAQAT O'QIYDI. Ma'lumot tashqi xizmatlarga yuborilmaydi: savol shu yerda,
+kalit so'zlar va nomlar (mijoz, mahsulot, xodim) bo'yicha tushuniladi. Raqamlar
+Moliya bo'limidagi formulalar bilan hisoblanadi, shuning uchun ekrandagilarga mos.
+"""
+from __future__ import annotations
+
+import difflib
+import re
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, selectinload
+
+from .. import models as m
+
+ZERO = Decimal(0)
+LIMIT = 10
+MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust",
+          "sentabr", "oktabr", "noyabr", "dekabr"]
+
+SECTIONS = {
+    "dashboard": "Asosiy oyna", "pos": "Savdo (POS)", "orders": "Buyurtmalar",
+    "deliveries": "Yetkazib berish", "sales": "Savdolar", "customers": "Mijozlar",
+    "debts": "Nasiyalar", "purchases": "Xaridlar", "finance": "Moliya",
+    "products": "Mahsulotlar", "stock": "Ombor", "production": "Ishlab chiqarish",
+    "users": "Xodimlar",
+}
+if hasattr(m, "StudioDesign"):
+    SECTIONS["studio"] = "AI REKLAMA STUDIO"
+
+# Oyna nomlari: birinchi mos kelgani olinadi, shuning uchun aniqroqlari oldinda
+SECTION_WORDS = [
+    ("studio", ("studio", "reklama")),
+    ("production", ("ishlab", "sex")),
+    ("deliveries", ("yetkaz", "dostavka")),
+    ("debts", ("nasiya", "qarz")),
+    ("purchases", ("xarid",)),
+    ("orders", ("buyurtma", "zakaz")),
+    ("pos", ("kassa", "pos")),
+    ("finance", ("moliya", "xarajat", "chiqim", "foyda", "kirim")),
+    ("stock", ("ombor", "sklad", "qoldiq")),
+    ("products", ("mahsulot", "tovar", "narx")),
+    ("customers", ("mijoz", "klient")),
+    ("users", ("xodim", "ishchi", "davomat", "maosh")),
+    ("sales", ("savdo", "sotuv", "chek")),
+    ("dashboard", ("asosiy", "bosh", "dashboard")),
+]
+
+NAV_WORDS = {"och", "ochib", "ochgin", "oching", "ochvor", "ot", "otkaz", "otib", "otamiz", "olib",
+             "kir", "kirgiz", "kiramiz", "otkazib", "oynasini", "oynasiga", "bolimini", "bolimiga"}
+
+EXAMPLES = ["Umumiy hisobot", "Bugungi savdo qancha?", "Kim eng ko‘p qarzdor?",
+            "Shu oydagi foyda", "Eng ko‘p sotilgan mahsulotlar", "Qaysi tovar kam qoldi?",
+            "Omborni och"]
+
+_CYR = {"а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "yo", "ж": "j", "з": "z",
+        "и": "i", "й": "y", "к": "k", "л": "l", "м": "m", "н": "n", "о": "o", "п": "p", "р": "r",
+        "с": "s", "т": "t", "у": "u", "ф": "f", "х": "x", "ц": "ts", "ч": "ch", "ш": "sh", "щ": "sh",
+        "ъ": "", "ь": "", "ы": "i", "э": "e", "ю": "yu", "я": "ya", "ў": "o", "қ": "q", "ғ": "g", "ҳ": "h"}
+
+
+# ---------------------------------------------------------------- yordamchilar
+
+def normalize(text: str) -> str:
+    """Kirill -> lotin, kichik harf, tutuq belgilarisiz: «Ўтган ойда» -> «otgan oyda»."""
+    s = "".join(_CYR.get(ch, ch) for ch in (text or "").lower())
+    s = re.sub(r"[‘’ʻʼ`´'\"“”«»]", "", s)
+    s = re.sub(r"(?<!\d)\.|\.(?!\d)", " ", s)  # nuqta faqat raqam orasida qoladi (15.12.2026)
+    return re.sub(r"\s+", " ", re.sub(r"[^\w.#№ ]", " ", s)).strip()
+
+
+def som(v) -> str:
+    return f"{int(round(Decimal(v or 0))):,}".replace(",", " ") + " so‘m"
+
+
+def qty(v, unit: str | None = None) -> str:
+    s = f"{Decimal(v or 0):,.2f}".replace(",", " ").rstrip("0").rstrip(".")
+    return f"{s} {unit}" if unit else s
+
+
+def day(d) -> str:
+    return d.strftime("%d.%m.%Y") if d else "—"
+
+
+def row(label, value, note=None) -> dict:
+    return {"label": str(label), "value": str(value), "note": note}
+
+
+@dataclass
+class Period:
+    start: date | None = None
+    end: date | None = None
+    label: str = ""
+
+    @property
+    def given(self) -> bool:
+        return self.start is not None
+
+    def conds(self, col) -> list:
+        if self.start is None:
+            return []
+        return [col >= datetime.combine(self.start, time.min), col <= datetime.combine(self.end, time.max)]
+
+
+@dataclass
+class Reply:
+    text: str
+    section: str | None = None
+    rows: list[dict] = field(default_factory=list)
+    understood: bool = True
+    navigate: bool = False
+    suggestions: list[str] = field(default_factory=list)
+
+    def as_dict(self) -> dict:
+        return {"answer": self.text, "rows": self.rows, "section": self.section,
+                "section_label": SECTIONS.get(self.section or ""), "navigate": self.navigate,
+                "understood": self.understood, "suggestions": self.suggestions}
+
+
+def _month_range(y: int, mo: int) -> tuple[date, date]:
+    nxt = date(y + (mo == 12), mo % 12 + 1, 1)
+    return date(y, mo, 1), nxt - timedelta(days=1)
+
+
+def _month_no(token: str) -> int | None:
+    t = token.replace("sentyabr", "sentabr").replace("oktyabr", "oktabr")
+    for i, name in enumerate(MONTHS, 1):
+        if re.fullmatch(name + r"(da|ning|dagi|ni|gi|oyi|oyida)?", t):
+            return i
+    return None
+
+
+def parse_period(text: str, today: date) -> Period:
+    """Savoldagi davr. Topilmasa — dastur ishga tushganidan beri hammasi."""
+    toks = text.split()
+
+    def has(*stems):
+        return any(t.startswith(s) for t in toks for s in stems)
+
+    found = []
+    for d, mo, y in re.findall(r"\b(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?\b", text):
+        try:
+            found.append(date(int(y) if y else today.year, int(mo), int(d)))
+        except ValueError:
+            pass
+    if found:
+        a, b = min(found), max(found)
+        return Period(a, b, day(a) if a == b else f"{day(a)} – {day(b)}")
+
+    year = next((int(y) for y in re.findall(r"\b(20\d\d)\b", text)), None)
+    for i, t in enumerate(toks):
+        mo = _month_no(t)
+        if mo is None:
+            continue
+        y = year or (today.year if mo <= today.month else today.year - 1)
+        name = MONTHS[mo - 1]
+        near = [toks[i - 1]] if i else []
+        near += toks[i + 1:i + 2]
+        for n in near:
+            if re.fullmatch(r"\d{1,2}", n):
+                try:
+                    d = date(y, mo, int(n))
+                    return Period(d, d, f"{int(n)}-{name} {y}")
+                except ValueError:
+                    pass
+        a, b = _month_range(y, mo)
+        return Period(a, b, f"{name.capitalize()} {y}")
+
+    mt = re.search(r"\b(\d{1,3}) ?(kun|hafta|oy|yil)", text)
+    if mt and has("oxirgi", "songgi", "otgan", "ichida"):
+        n = int(mt[1]) * {"kun": 1, "hafta": 7, "oy": 30, "yil": 365}[mt[2]]
+        return Period(today - timedelta(days=max(n, 1) - 1), today, f"Oxirgi {mt[1]} {mt[2]}")
+    if year:
+        return Period(date(year, 1, 1), date(year, 12, 31), f"{year}-yil")
+
+    past = has("otgan", "oldingi", "avvalgi")
+    if has("bugun"):
+        return Period(today, today, "Bugun")
+    if has("kecha"):
+        d = today - timedelta(days=1)
+        return Period(d, d, "Kecha")
+    if has("hafta"):
+        a = today - timedelta(days=today.weekday())
+        if past:
+            return Period(a - timedelta(days=7), a - timedelta(days=1), "O‘tgan hafta")
+        return Period(a, today, "Shu hafta")
+    if any(re.fullmatch(r"oy(da|dagi|ning|gi|lik|i|ni|chi|dachi)?", t) for t in toks):
+        a = today.replace(day=1)
+        if past:
+            e = a - timedelta(days=1)
+            return Period(e.replace(day=1), e, "O‘tgan oy")
+        return Period(a, today, "Shu oy")
+    if any(re.fullmatch(r"yil(da|dagi|ning|gi|lik|i|chi)?", t) for t in toks):
+        if past:
+            return Period(date(today.year - 1, 1, 1), date(today.year - 1, 12, 31), f"{today.year - 1}-yil")
+        return Period(date(today.year, 1, 1), today, "Shu yil")
+    return Period(label="Dastur ishga tushganidan beri")
+
+
+# ---------------------------------------------------------------- asosiy sinf
+
+class NamunaAI:
+    def __init__(self, db: Session, now: datetime | None = None):
+        self.db = db
+        self.today = (now or m.get_server_now()).date()
+
+    # --- tushunish
+    def ask(self, question: str, previous: str | None = None) -> dict:
+        self.text = normalize(question)
+        self.toks = self.text.split()
+        self.p = parse_period(self.text, self.today)
+        self.category = None
+        # Avval aniq so'zlar; topilmasa harf xatolari bilan («forda» -> «foyda»)
+        self.fuzzy = False
+        reply = self._route() if self.toks else None
+        if reply is None and self.toks:
+            self.fuzzy = True
+            reply = self._route()
+            self.fuzzy = False
+        if reply is None and previous and self.p.given:
+            # «O'tgan oychi?» — oldingi savol, yangi davr bilan
+            self.text = normalize(previous)
+            self.toks = self.text.split()
+            reply = self._route()
+        if reply is None:
+            reply = Reply("Bu savolni tushunmadim. Savdo, foyda, qarz, ombor, mahsulot, mijoz, xodim, "
+                          "xarajat, xarid, buyurtma yoki yetkazish haqida so‘rang.",
+                          understood=False, suggestions=EXAMPLES)
+        return reply.as_dict()
+
+    def has(self, *stems: str) -> bool:
+        for t in self.toks:
+            for s in stems:
+                if t.startswith(s):
+                    return True
+                if self.fuzzy and len(s) >= 5 and len(t) >= 5 and difflib.SequenceMatcher(None, t[:len(s)], s).ratio() >= 0.8 \
+                        and t[0] == s[0]:
+                    return True
+        return False
+
+    def word(self, *words: str) -> bool:
+        return any(t in words for t in self.toks)
+
+    def _section(self) -> str | None:
+        for key, stems in SECTION_WORDS:
+            if key in SECTIONS and any(t.startswith(s) for t in self.toks for s in stems):
+                return key
+        return None
+
+    def _route(self) -> Reply | None:
+        # 1. Oynaga o'tish
+        if any(t in NAV_WORDS for t in self.toks):
+            sec = self._section()
+            if sec:
+                return Reply(f"«{SECTIONS[sec]}» oynasini ochyapman.", sec, navigate=True)
+            return Reply("Qaysi oynani ochay?", rows=[], suggestions=[f"{v} och" for v in SECTIONS.values()])
+        if self.word("salom", "assalomu", "assalom", "yordam", "help") and len(self.toks) <= 4:
+            return Reply("Assalomu alaykum! Men Namuna AI. Dasturdagi savdo, qarz, ombor, mijoz va boshqa "
+                         "ma’lumotlarni aytib beraman, kerakli oynani ochaman.", suggestions=EXAMPLES)
+        # 2. Aniq chek
+        mt = (re.search(r"\b(?:chek|check)\w*(?: raqam\w*)? ?[#№]? ?(\d{1,8})\b(?! ?(?:kun|oy|ta|hafta))", self.text)
+              or re.search(r"[#№] ?(\d{1,8})\b", self.text)
+              or re.search(r"\b(\d{1,8}) ?(?:raqamli|sonli)? ?chek", self.text))
+        if mt:
+            return self.receipt(int(mt[1]))
+        # 3. Nomi aytilgan mijoz / mahsulot / xodim
+        self.category = self._category()
+        named = self._named()
+        if named:
+            return named
+        # 4. Mavzular (aniqroqlari oldinda)
+        has, word = self.has, self.word
+        most = word("eng", "top") or has("kop")
+        if has("solishtir", "taqqosla"):
+            return self.compare()
+        if has("oyma") or (has("oylar") or (word("qaysi") and word("oy", "oyda"))):
+            return self.by_month()
+        if has("kurs", "dollar"):
+            return self.currency()
+        if has("qarz", "nasiya"):
+            if has("taminot", "postavshik", "xarid") or "qarzimiz" in self.text or "biz" in self.toks \
+                    or "yetkazib beruvchi" in self.text:
+                return self.supplier_debts()
+            return self.debts()
+        if has("taminot", "postavshik", "xarid") or "yetkazib beruvchi" in self.text or "sotib ol" in self.text:
+            return self.purchases()
+        if has("yetkaz", "dostavka", "haydovchi", "shofyor"):
+            return self.deliveries()
+        if has("davomat") or (has("xodim", "ishchi") and has("keldi", "kelgan", "kelmagan", "kech")):
+            return self.attendance()
+        if has("ishlab", "topshiriq"):
+            return self.production()
+        if has("qaytar"):
+            return self.refunds()
+        if has("bekor"):
+            return self.cancelled()
+        if has("foyda"):
+            return self.profit()
+        if has("xarajat", "chiqim", "rasxod"):
+            return self.expenses()
+        if has("kassa", "naqd", "karta", "tolov"):
+            return self.cash()
+        if has("xizmat"):
+            return self.services()
+        if has("sotilmagan", "sotilmayotgan"):
+            return self.unsold()
+        if word("kam") or has("tuga", "kamay"):
+            if has("sotil"):
+                return self.top_products(least=True)
+            return self.low_stock()
+        if has("xodim", "ishchi", "kassir", "maosh", "sotuvchi") or (word("oylik") and len(self.toks) <= 2):
+            return self.staff()
+        if has("mijoz", "xaridor", "klient"):
+            return self.top_customers() if most else self.customers()
+        if has("mahsulot", "tovar", "tosh", "kafel") or (most and has("sotil")):
+            if has("sotil", "sotuv", "savdo", "sotdik") or most:
+                return self.top_products()
+            return self.stock() if self.category or has("qoldi", "ombor", "qancha") else self.products()
+        if has("ombor", "qoldi", "zaxira", "sklad"):
+            return self.stock()
+        if has("buyurtma", "zakaz"):
+            return self.orders()
+        if has("narx"):
+            return Reply("Qaysi mahsulotning narxi kerak? Nomini yozing.", "products")
+        if self.category:
+            return self.top_products() if has("sotil", "sotuv", "savdo", "sotdik") or most else self.stock()
+        if word("kim", "kimlar", "nima", "nimalar") and has("oldi", "olgan", "sotdik", "sotil", "xarid"):
+            return self.receipts()
+        if has("tushdi", "tushgan") or word("pul", "pulimiz", "pullar"):
+            return self.cash()
+        if has("umumiy", "hisobot", "statistika", "holat", "xulosa", "barcha", "hamma"):
+            return self.summary()
+        if has("savdo", "sotuv", "sotil", "sotdik", "tushum", "daromad", "chek"):
+            return self.sales()
+        if self._section():
+            sec = self._section()
+            return Reply(f"«{SECTIONS[sec]}» oynasini ochyapman.", sec, navigate=True)
+        if has("jami"):
+            return self.summary()
+        return None
+
+    # --- nomlar bo'yicha qidirish
+    GENERIC = {"mijoz", "mahsulot", "tovar", "kafel", "tosh", "granit", "marmar", "kerama", "xodim", "admin",
+               "kassir", "sort", "qora", "savdo", "ombor", "xizmat", "yangi", "katta", "kichik", "dona",
+               "nomsiz", "oddiy", "narx", "qarz", "ishchi", "umumiy", "haydovchi", "usta", "bosh",
+               "kim", "eng", "shu", "bor", "jami", "uchun", "qancha", "necha", "qaysi", "bugun", "kecha",
+               "hafta", "pul", "kop", "kam", "tolov", "karta", "naqd", "foyda", "hisobot", *MONTHS}
+
+    def _match(self, items: list[tuple[int, str]]) -> tuple[int, list[int]]:
+        """Nomi savolda uchragan yozuvlar: (nechta so'z mos, id lar)."""
+        best, ids, best_ratio = 0, [], 0.0
+        for id_, name in items:
+            words = [w for w in normalize(name or "").split() if len(w) >= 3 or w.isdigit()]
+            strong = hits = 0
+            for w in words:
+                if any(t == w or (len(w) >= 3 and not w.isdigit() and t.startswith(w)
+                                  and re.fullmatch(self.SUFFIX, t[len(w):])) for t in self.toks):
+                    hits += 1
+                    strong += not w.isdigit() and w not in self.GENERIC and not any(
+                        w.startswith(s) for _, stems in SECTION_WORDS for s in stems if len(s) >= 4)
+            if not strong:
+                continue
+            ratio = hits / len(words)
+            if (hits, ratio) > (best, best_ratio):
+                best, best_ratio, ids = hits, ratio, [id_]
+            elif (hits, ratio) == (best, best_ratio):
+                ids.append(id_)
+        return best, ids
+
+    # Egalik va kelishik qo'shimchalari: «Valining», «Valida», «kristaldan»
+    SUFFIX = r"(i|si|lar|lari)?(ning|ni|ga|ka|qa|da|dan|dagi|ka|chi|niki)?"
+
+    def _category(self) -> str | None:
+        """Savolda aytilgan mahsulot turi: «marmar qancha qoldi» -> Marmar."""
+        found = None
+        for c in self.db.scalars(select(m.Product.category).where(m.Product.is_active.is_(True)).distinct()):
+            words = normalize(c or "").split()
+            if words and "xizmat" not in words[0] and all(
+                    any(t.startswith(w) and re.fullmatch(self.SUFFIX, t[len(w):]) for t in self.toks) for w in words):
+                if found is None or len(c) > len(found):
+                    found = c
+        return found
+
+    def _named(self) -> Reply | None:
+        db = self.db
+        c_hits, c_ids = self._match(db.execute(select(m.Customer.id, m.Customer.name)).all())
+        p_hits, p_ids = self._match(db.execute(select(m.Product.id, m.Product.name).where(
+            m.Product.is_active.is_(True), m.Product.deleted_at.is_(None))).all())
+        u_hits, u_ids = self._match(db.execute(select(m.User.id, m.User.full_name).where(
+            m.User.is_archived.is_(False), m.User.role != "master")).all())
+        if self.has("mijoz", "qarz", "nasiya", "xaridor") and c_hits:
+            p_hits = u_hits = 0
+        elif self.has("xodim", "kassir", "ishchi", "maosh", "sotuvchi") and u_hits:
+            c_hits = p_hits = 0
+        elif self.has("narx", "qoldi", "ombor", "mahsulot", "tovar") and p_hits:
+            c_hits = u_hits = 0
+        top = max(c_hits, p_hits, u_hits)
+        if not top:
+            return None
+        if p_hits == top:
+            return self.product(p_ids)
+        return self.customer(c_ids) if c_hits == top else self.employee(u_ids)
+
+    def _sum(self, col, *conds) -> Decimal:
+        return Decimal(self.db.scalar(select(func.coalesce(func.sum(col), 0)).where(*conds)) or 0)
+
+    def _live(self) -> list:
+        """Davr ichidagi bekor qilinmagan cheklar."""
+        return [m.Sale.status != "cancelled", *self.p.conds(m.Sale.created_at)]
+
+    def _totals(self, p: Period | None = None) -> dict:
+        """Moliya bo'limidagi /finance/summary bilan bir xil formulalar."""
+        p = p or self.p
+        live = [m.Sale.status != "cancelled", *p.conds(m.Sale.created_at)]
+        e = p.conds(m.Expense.created_at)
+        revenue, cogs = self._sum(m.Sale.total, *live), self._sum(m.Sale.total_cost, *live)
+        expenses = self._sum(m.Expense.amount, m.Expense.type == "expense", *e)
+        refunds = self._sum(m.Expense.amount, m.Expense.type == "refund", *e)
+        paid = self._sum(m.Payment.amount, *p.conds(m.Payment.created_at))
+        count = self.db.scalar(select(func.count(m.Sale.id)).where(*live)) or 0
+        return dict(revenue=revenue, cogs=cogs, expenses=expenses, refunds=refunds, cash=paid - refunds,
+                    net=revenue - cogs - expenses, count=count)
+
+    def _debt_rows(self) -> list:
+        left = func.sum(m.Sale.total - m.Sale.paid)
+        return self.db.execute(
+            select(m.Sale.customer_id, m.Customer.name, m.Customer.phone, left, func.min(m.Sale.created_at))
+            .outerjoin(m.Customer, m.Sale.customer_id == m.Customer.id)
+            .where(m.Sale.status != "cancelled", m.Sale.paid < m.Sale.total)
+            .group_by(m.Sale.customer_id, m.Customer.name, m.Customer.phone).order_by(left.desc())).all()
+
+    # --- javoblar: umumiy
+    def summary(self) -> Reply:
+        t = self._totals()
+        first = self.db.scalar(select(func.min(m.Sale.created_at)))
+        since = f" ({day(first)} dan)" if first and not self.p.given else ""
+        debts = self._debt_rows()
+        n_prod = self.db.scalar(select(func.count(m.Product.id)).where(
+            m.Product.is_active.is_(True), m.Product.deleted_at.is_(None))) or 0
+        n_cust = self.db.scalar(select(func.count(m.Customer.id))) or 0
+        rows = [row("Savdo", som(t["revenue"]), f"{t['count']} ta chek"),
+                row("Kassaga tushgan pul", som(t["cash"])),
+                row("Tannarx", som(t["cogs"])), row("Xarajatlar", som(t["expenses"])),
+                row("Sof foyda", som(t["net"])),
+                row("Hozirgi qarzdorlik", som(sum((d[3] for d in debts), ZERO)), f"{len(debts)} ta mijoz"),
+                row("Mahsulot turlari", f"{n_prod} ta"), row("Mijozlar", f"{n_cust} ta")]
+        return Reply(f"{self.p.label}{since}: savdo {som(t['revenue'])}, sof foyda {som(t['net'])}.",
+                     "finance", rows, suggestions=["Eng ko‘p sotilgan mahsulotlar", "Oyma-oy savdo", "Qarzdorlar"])
+
+    def sales(self) -> Reply:
+        t = self._totals()
+        if not t["count"]:
+            return Reply(f"{self.p.label}: savdo yo‘q.", "sales")
+        return Reply(f"{self.p.label}: {som(t['revenue'])} savdo, {t['count']} ta chek.", "sales", [
+            row("Savdo summasi", som(t["revenue"])), row("Cheklar soni", f"{t['count']} ta"),
+            row("O‘rtacha chek", som(t["revenue"] / t["count"])),
+            row("Kassaga tushgan pul", som(t["cash"]))],
+            suggestions=["Eng ko‘p sotilgan mahsulotlar", "O‘tgan oychi?"])
+
+    def profit(self) -> Reply:
+        t = self._totals()
+        return Reply(f"{self.p.label}: sof foyda {som(t['net'])}.", "finance", [
+            row("Savdo", som(t["revenue"])), row("Tannarx", "− " + som(t["cogs"])),
+            row("Yalpi foyda", som(t["revenue"] - t["cogs"])), row("Xarajatlar", "− " + som(t["expenses"])),
+            row("Sof foyda", som(t["net"]))], suggestions=["Xarajatlar", "O‘tgan oychi?"])
+
+    def compare(self) -> Reply:
+        a = self.today.replace(day=1)
+        e = a - timedelta(days=1)
+        cur = self._totals(Period(a, self.today))
+        # Adolatli solishtirish: o'tgan oyning ham xuddi shu kunigacha
+        prev = self._totals(Period(e.replace(day=1), e.replace(day=min(self.today.day, e.day))))
+
+        def line(label, k):
+            c, o = cur[k], prev[k]
+            diff = f"{(c - o) / abs(o) * 100:+.0f}%" if o else "—"
+            f = (lambda v: f"{v} ta") if k == "count" else som
+            return row(label, f(c), f"o‘tgan oy: {f(o)} ({diff})")
+        return Reply(f"Shu oy va o‘tgan oyning birinchi {self.today.day} kuni solishtirildi.", "finance", [
+            line("Savdo", "revenue"), line("Cheklar", "count"), line("Xarajatlar", "expenses"),
+            line("Sof foyda", "net")])
+
+    def by_month(self) -> Reply:
+        data: dict[tuple, list] = defaultdict(lambda: [ZERO, ZERO, 0])
+        for dt, total, cost in self.db.execute(
+                select(m.Sale.created_at, m.Sale.total, m.Sale.total_cost).where(*self._live())):
+            d = data[(dt.year, dt.month)]
+            d[0] += total or 0
+            d[1] += (total or 0) - (cost or 0)
+            d[2] += 1
+        if not data:
+            return Reply("Hozircha savdo yo‘q.", "finance")
+        rows = [row(f"{MONTHS[mo - 1].capitalize()} {y}", som(v[0]), f"{v[2]} ta chek, yalpi foyda {som(v[1])}")
+                for (y, mo), v in sorted(data.items(), reverse=True)[:12]]
+        (y, mo), v = max(data.items(), key=lambda kv: kv[1][0])
+        return Reply(f"Eng ko‘p savdo {MONTHS[mo - 1]} {y} da bo‘lgan: {som(v[0])}.", "finance", rows)
+
+    # --- pul
+    def debts(self) -> Reply:
+        data = self._debt_rows()
+        if not data:
+            return Reply("Hozir qarzdor mijoz yo‘q.", "debts")
+        total = sum((d[3] for d in data), ZERO)
+        rows = [row(name or "Nomsiz mijoz", som(left), f"{phone or 'telefon yo‘q'}, {day(since)} dan beri")
+                for _, name, phone, left, since in data[:LIMIT]]
+        more = f" Eng kattalari {LIMIT} tasi:" if len(data) > LIMIT else ""
+        return Reply(f"{len(data)} ta mijozning jami qarzi {som(total)}.{more}", "debts", rows)
+
+    def _purchases(self, *conds) -> list:
+        from ..routers.stock import _legacy_supplier, _purchase_view
+        out = []
+        for mv in self.db.scalars(select(m.StockMovement).options(selectinload(m.StockMovement.product)).where(
+                m.StockMovement.kind == m.MV_PURCHASE, *conds).order_by(m.StockMovement.id.desc())):
+            _, total, _, _, debt = _purchase_view(mv)
+            out.append((mv.supplier or _legacy_supplier(mv.note) or "Nomsiz ta’minotchi",
+                        total or ZERO, debt or ZERO, mv))
+        return out
+
+    def supplier_debts(self) -> Reply:
+        by: dict[str, Decimal] = defaultdict(lambda: ZERO)
+        for sup, _, debt, _ in self._purchases():
+            if debt > 0:
+                by[sup] += debt
+        if not by:
+            return Reply("Ta’minotchilarga qarzimiz yo‘q.", "purchases")
+        return Reply(f"Ta’minotchilarga jami qarzimiz {som(sum(by.values(), ZERO))}.", "purchases",
+                     [row(k, som(v)) for k, v in sorted(by.items(), key=lambda x: -x[1])[:LIMIT]])
+
+    def purchases(self) -> Reply:
+        data = self._purchases(*self.p.conds(m.StockMovement.created_at))
+        if not data:
+            return Reply(f"{self.p.label}: xarid yo‘q.", "purchases")
+        total = sum((x[1] for x in data), ZERO)
+        return Reply(f"{self.p.label}: {len(data)} ta xarid, jami {som(total)}. Oxirgilari:", "purchases", [
+            row(mv.product.name if mv.product else "—", som(t),
+                f"{qty(mv.qty_delta, mv.product.unit if mv.product else None)}, {sup}, {day(mv.created_at)}")
+            for sup, t, _, mv in data[:LIMIT]], suggestions=["Ta’minotchilarga qarzimiz"])
+
+    EXPENSE_NAMES = {"salary": "Oylik maosh", "rent": "Ijara", "utilities": "Kommunal", "other": "Boshqa",
+                     "transport": "Transport", "tax": "Soliq"}
+
+    def expenses(self) -> Reply:
+        s = func.sum(m.Expense.amount)
+        data = self.db.execute(select(m.Expense.category, s, func.count()).where(
+            m.Expense.type == "expense", *self.p.conds(m.Expense.created_at))
+            .group_by(m.Expense.category).order_by(s.desc())).all()
+        if not data:
+            return Reply(f"{self.p.label}: xarajat yo‘q.", "finance")
+        return Reply(f"{self.p.label}: jami xarajat {som(sum((d[1] for d in data), ZERO))}.", "finance",
+                     [row(self.EXPENSE_NAMES.get(c, c), som(v), f"{n} ta yozuv") for c, v, n in data[:LIMIT]])
+
+    def cash(self) -> Reply:
+        names = {"cash": "Naqd", "naqd": "Naqd", "card": "Karta", "karta": "Karta", "bank": "Bank",
+                 "transfer": "Bank"}
+        by: dict[str, Decimal] = defaultdict(lambda: ZERO)
+        for method, v in self.db.execute(select(m.Payment.method, func.sum(m.Payment.amount)).where(
+                *self.p.conds(m.Payment.created_at)).group_by(m.Payment.method)):
+            by[names.get((method or "cash").lower(), method)] += v or 0
+        t = self._totals()
+        rows = [row(k, som(v)) for k, v in sorted(by.items(), key=lambda x: -x[1])]
+        if t["refunds"]:
+            rows.append(row("Mijozlarga qaytarilgan", "− " + som(t["refunds"])))
+        return Reply(f"{self.p.label}: mijozlardan kassaga {som(t['cash'])} tushgan (xarajatlar ayirilmagan).",
+                     "finance", rows)
+
+    def refunds(self) -> Reply:
+        conds = [m.Expense.type == "refund", *self.p.conds(m.Expense.created_at)]
+        total = self._sum(m.Expense.amount, *conds)
+        data = self.db.scalars(select(m.Expense).where(*conds).order_by(m.Expense.id.desc()).limit(LIMIT)).all()
+        if not data:
+            return Reply(f"{self.p.label}: mijozga qaytarilgan pul yo‘q.", "finance")
+        return Reply(f"{self.p.label}: mijozlarga jami {som(total)} qaytarilgan.", "finance",
+                     [row(e.note or "Qaytarish", som(e.amount), day(e.created_at)) for e in data])
+
+    def currency(self) -> Reply:
+        from ..routers.finance import get_currency_rate
+        c = get_currency_rate()
+        if not c.get("date"):
+            return Reply("Markaziy bank kursini hozir olib bo‘lmadi. Birozdan keyin qayta so‘rang.")
+        return Reply(f"Markaziy bank kursi: 1 dollar = {som(c['rate'])} ({c['date']}).")
+
+    # --- cheklar
+    def _sale_rows(self, sales) -> list[dict]:
+        return [row(f"Chek #{s.id} — {s.customer.name if s.customer else 'Nomsiz mijoz'}", som(s.total),
+                    f"{day(s.created_at)}, {', '.join(i.product_name for i in s.items[:3])}"
+                    + (f" va yana {len(s.items) - 3} xil" if len(s.items) > 3 else "")
+                    + (f", qarz {som(s.total - s.paid)}" if s.status != "cancelled" and s.paid < s.total else ""))
+                for s in sales]
+
+    def _list_sales(self, *conds) -> tuple[int, Decimal, list]:
+        n = self.db.scalar(select(func.count(m.Sale.id)).where(*conds)) or 0
+        sales = self.db.scalars(select(m.Sale).options(selectinload(m.Sale.customer), selectinload(m.Sale.items)).where(*conds)
+                                .order_by(m.Sale.id.desc()).limit(LIMIT)).all()
+        return n, self._sum(m.Sale.total, *conds), sales
+
+    def receipt(self, sid: int) -> Reply:
+        s = self.db.get(m.Sale, sid)
+        if s is None:
+            return Reply(f"#{sid} raqamli chek topilmadi.", "sales")
+        status = {"cancelled": "bekor qilingan", "order": "buyurtma", "completed": "yakunlangan"}.get(
+            s.status, "qaytarish bo‘lgan" if "return" in s.status else s.status)
+        rows = [row(i.product_name, som(i.line_total), f"{qty(i.quantity)} × {som(i.unit_price)}") for i in s.items]
+        rows += [row("To‘langan", som(s.paid))]
+        if s.status != "cancelled" and s.paid < s.total:
+            rows.append(row("Qarz", som(s.total - s.paid)))
+        return Reply(f"Chek #{s.id}, {day(s.created_at)}: {s.customer.name if s.customer else 'Nomsiz mijoz'}, "
+                     f"{som(s.total)}, {status}.", "sales", rows)
+
+    def receipts(self) -> Reply:
+        n, total, sales = self._list_sales(*self._live())
+        if not n:
+            return Reply(f"{self.p.label}: savdo yo‘q.", "sales")
+        return Reply(f"{self.p.label}: {n} ta chek, jami {som(total)}. Oxirgilari:", "sales", self._sale_rows(sales))
+
+    def orders(self) -> Reply:
+        n, total, sales = self._list_sales(m.Sale.status == "order", *self.p.conds(m.Sale.created_at))
+        if not n:
+            return Reply("Topshirilmagan buyurtma yo‘q.", "orders")
+        return Reply(f"Topshirilmagan {n} ta buyurtma bor, jami {som(total)}.", "orders", self._sale_rows(sales))
+
+    def cancelled(self) -> Reply:
+        n, total, sales = self._list_sales(m.Sale.status == "cancelled", *self.p.conds(m.Sale.created_at))
+        if not n:
+            return Reply(f"{self.p.label}: bekor qilingan chek yo‘q.", "sales")
+        return Reply(f"{self.p.label}: {n} ta chek bekor qilingan, jami {som(total)}.", "sales",
+                     self._sale_rows(sales))
+
+    # --- mahsulot va ombor
+    def _is_service(self, category, name="") -> bool:
+        return "xizmat" in (category or "").lower() or (name or "").lower().startswith(
+            ("razmer kesish", "faska ochish", "silliqlash", "chizish"))
+
+    def _goods(self) -> list:
+        return [p for p in self.db.scalars(select(m.Product).where(
+            m.Product.is_active.is_(True), m.Product.deleted_at.is_(None)).order_by(m.Product.name))
+            if not self._is_service(p.category, p.name) and self.category in (None, p.category)]
+
+    def _sold(self) -> list:
+        """(id, nomi, kategoriya, birlik, miqdor, summa) — davrda sotilganlar, summa bo'yicha."""
+        s = func.sum(m.SaleItem.line_total)
+        return self.db.execute(
+            select(m.Product.id, m.Product.name, m.Product.category, m.Product.unit,
+                   func.sum(m.SaleItem.quantity), s)
+            .join(m.Sale, m.SaleItem.sale_id == m.Sale.id).join(m.Product, m.SaleItem.product_id == m.Product.id)
+            .where(*self._live()).group_by(m.Product.id, m.Product.name, m.Product.category, m.Product.unit)
+            .order_by(s.desc())).all()
+
+    def top_products(self, least: bool = False) -> Reply:
+        data = [d for d in self._sold() if not self._is_service(d[2], d[1]) and self.category in (None, d[2])]
+        if not data:
+            return Reply(f"{self.p.label}: sotilgan mahsulot yo‘q.", "sales")
+        if least:
+            data = data[::-1]
+        kind = f" ({self.category})" if self.category else ""
+        return Reply(f"{self.p.label}{kind}: summa bo‘yicha eng {'kam' if least else 'ko‘p'} sotilgani — {data[0][1]}, "
+                     f"{som(data[0][5])}.", "products",
+                     [row(f"{i}. {d[1]}", som(d[5]), qty(d[4], d[3])) for i, d in enumerate(data[:LIMIT], 1)])
+
+    def services(self) -> Reply:
+        data = [d for d in self._sold() if self._is_service(d[2], d[1])]
+        if not data:
+            return Reply(f"{self.p.label}: xizmat sotilmagan.", "finance")
+        return Reply(f"{self.p.label}: xizmatlardan {som(sum((d[5] for d in data), ZERO))}.", "finance",
+                     [row(d[1], som(d[5]), qty(d[4], d[3])) for d in data[:LIMIT]])
+
+    def unsold(self) -> Reply:
+        sold = {d[0] for d in self._sold()}
+        data = [p for p in self._goods() if p.id not in sold and (p.stock or 0) > 0]
+        data.sort(key=lambda p: -(p.stock * (p.cost_price or 0)))
+        if not data:
+            return Reply(f"{self.p.label}: ombordagi hamma mahsulotdan sotilgan.", "stock")
+        return Reply(f"{self.p.label}: omborda bor, lekin sotilmagan {len(data)} ta mahsulot.", "stock",
+                     [row(p.name, qty(p.stock, p.unit), f"tannarxi {som(p.stock * (p.cost_price or 0))}")
+                      for p in data[:LIMIT]])
+
+    def low_stock(self) -> Reply:
+        data = sorted((p for p in self._goods() if (p.stock or 0) <= (p.min_stock if p.min_stock is not None
+                                                                     else 15)), key=lambda p: p.stock or 0)
+        if not data:
+            return Reply("Kam qolgan mahsulot yo‘q.", "stock")
+        out = sum(1 for p in data if (p.stock or 0) <= 0)
+        return Reply(f"{len(data)} ta mahsulot kam qolgan, shundan {out} tasi tugagan.", "stock",
+                     [row(p.name, qty(p.stock, p.unit), f"eng kam miqdor: {qty(p.min_stock)}" if p.min_stock else None)
+                      for p in data[:LIMIT]])
+
+    def stock(self) -> Reply:
+        data = [p for p in self._goods() if (p.stock or 0) > 0]
+        cost = sum((p.stock * (p.cost_price or 0) for p in data), ZERO)
+        price = sum((p.stock * (p.price or 0) for p in data), ZERO)
+        top = sorted(data, key=lambda p: -(p.stock * (p.cost_price or 0)))[:LIMIT]
+        where = f"Omborda «{self.category}» bo‘yicha" if self.category else "Omborda"
+        return Reply(f"{where} {len(data)} xil mahsulot bor: tannarxda {som(cost)}, sotuv narxida {som(price)}.",
+                     "stock", [row(p.name, qty(p.stock, p.unit), som(p.stock * (p.cost_price or 0))) for p in top],
+                     suggestions=["Qaysi tovar kam qoldi?", "Sotilmagan mahsulotlar"])
+
+    def products(self) -> Reply:
+        by: dict[str, int] = defaultdict(int)
+        goods = self._goods()
+        for p in goods:
+            by[p.category or "Kategoriyasiz"] += 1
+        return Reply(f"Dasturda {len(goods)} xil mahsulot bor.", "products",
+                     [row(k, f"{v} ta") for k, v in sorted(by.items(), key=lambda x: -x[1])[:LIMIT]],
+                     suggestions=["Eng ko‘p sotilgan mahsulotlar", "Qaysi tovar kam qoldi?"])
+
+    def product(self, ids: list[int]) -> Reply:
+        items = self.db.scalars(select(m.Product).where(m.Product.id.in_(ids)).order_by(m.Product.name)).all()
+        sold = {d[0]: d for d in self._sold() if d[0] in set(ids)}
+        if len(items) > 1:
+            return Reply(f"{len(items)} ta mahsulot topildi.", "products",
+                         [row(p.name, qty(p.stock, p.unit), f"narxi {som(p.price)}") for p in items[:LIMIT]],
+                         suggestions=[p.name for p in items[:4]])
+        p = items[0]
+        d = sold.get(p.id)
+        rows = [row("Omborda", qty(p.stock, p.unit)), row("Sotuv narxi", som(p.price)),
+                row("Tannarxi", som(p.cost_price)),
+                row(f"Sotilgan ({self.p.label.lower()})", qty(d[4] if d else 0, p.unit), som(d[5] if d else 0))]
+        for label, v in (("1-sort narxi", p.price_sort1), ("1.5-sort narxi", p.price_sort1_5),
+                         ("2-sort narxi", p.price_sort2)):
+            if p.has_sorts and v:
+                rows.append(row(label, som(v)))
+        return Reply(f"{p.name}: omborda {qty(p.stock, p.unit)}, narxi {som(p.price)}.", "products", rows)
+
+    # --- odamlar
+    def customer(self, ids: list[int]) -> Reply:
+        if len(ids) > 1:
+            debts = {d[0]: d[3] for d in self._debt_rows()}
+            items = self.db.scalars(select(m.Customer).where(m.Customer.id.in_(ids)).order_by(m.Customer.name)).all()
+            items.sort(key=lambda c: -debts.get(c.id, ZERO))
+            return Reply(f"{len(items)} ta mijoz topildi. To‘liq ismini yozsangiz, batafsil aytaman.", "customers",
+                         [row(c.name, "qarz " + som(debts[c.id]) if c.id in debts else "qarzi yo‘q", c.phone)
+                          for c in items[:LIMIT]])
+        c = self.db.get(m.Customer, ids[0])
+        mine = [m.Sale.customer_id == c.id, *self._live()]
+        bought = self._sum(m.Sale.total, *mine)
+        debt = self._sum(m.Sale.total - m.Sale.paid, m.Sale.customer_id == c.id, m.Sale.status != "cancelled",
+                         m.Sale.paid < m.Sale.total)
+        n, _, last = self._list_sales(*mine)
+        rows = [row("Telefon", c.phone or "yo‘q"), row(f"Xaridi ({self.p.label.lower()})", som(bought), f"{n} ta chek"),
+                row("Hozirgi qarzi", som(debt))] + self._sale_rows(last[:5])
+        text = f"{c.name}: qarzi {som(debt)}." if debt else f"{c.name}: qarzi yo‘q."
+        return Reply(text, "debts" if debt else "customers", rows)
+
+    def customers(self) -> Reply:
+        total = self.db.scalar(select(func.count(m.Customer.id))) or 0
+        rows = [row("Jami mijozlar", f"{total} ta"), row("Qarzdorlar", f"{len(self._debt_rows())} ta")]
+        if self.p.given:
+            n = self.db.scalar(select(func.count(m.Customer.id)).where(*self.p.conds(m.Customer.created_at))) or 0
+            rows.insert(1, row(f"Yangi ({self.p.label.lower()})", f"{n} ta"))
+        return Reply(f"Dasturda {total} ta mijoz bor.", "customers", rows, suggestions=["Eng yaxshi mijozlar", "Qarzdorlar"])
+
+    def top_customers(self) -> Reply:
+        s = func.sum(m.Sale.total)
+        data = self.db.execute(select(m.Customer.name, s, func.count(m.Sale.id)).join(
+            m.Customer, m.Sale.customer_id == m.Customer.id).where(*self._live())
+            .group_by(m.Customer.id, m.Customer.name).order_by(s.desc()).limit(LIMIT)).all()
+        if not data:
+            return Reply(f"{self.p.label}: mijozlarga savdo yo‘q.", "customers")
+        return Reply(f"{self.p.label}: eng ko‘p xarid qilgan mijoz — {data[0][0]}, {som(data[0][1])}.", "customers",
+                     [row(f"{i}. {d[0]}", som(d[1]), f"{d[2]} ta chek") for i, d in enumerate(data, 1)])
+
+    ROLES = {"admin": "Admin", "boshliq": "Boshliq", "kassir": "Kassir", "ishchi": "Ishchi",
+             "haydovchi": "Haydovchi", "ish_boshqaruvchi": "Ish boshqaruvchi", "studio": "Reklama Studio"}
+    SALARY = {"monthly": "oyiga", "daily": "kuniga", "hourly": "soatiga", "trip": "reysiga"}
+
+    def _staff_list(self) -> list:
+        return self.db.scalars(select(m.User).where(m.User.is_archived.is_(False), m.User.is_active.is_(True),
+                                                    m.User.role != "master").order_by(m.User.full_name)).all()
+
+    def _cashier(self) -> dict:
+        return {uid: (v, n) for uid, v, n in self.db.execute(
+            select(m.Sale.cashier_id, func.sum(m.Sale.total), func.count(m.Sale.id)).where(*self._live())
+            .group_by(m.Sale.cashier_id))}
+
+    def staff(self) -> Reply:
+        people, sold = self._staff_list(), self._cashier()
+        if self.has("savdo", "sotuv", "sotgan", "sotdi", "sotuvchi", "kassir"):
+            people = sorted((u for u in people if u.id in sold), key=lambda u: -sold[u.id][0])
+            return Reply(f"{self.p.label}: xodimlar bo‘yicha savdo.", "users",
+                         [row(u.full_name, som(sold[u.id][0]), f"{sold[u.id][1]} ta chek") for u in people[:LIMIT]])
+        return Reply(f"Dasturda {len(people)} ta faol xodim bor.", "users",
+                     [row(u.full_name, self.ROLES.get(u.role, u.role),
+                          f"{self.SALARY.get(u.salary_type, '')} {som(u.salary)}".strip() if u.salary else None)
+                      for u in people])
+
+    def employee(self, ids: list[int]) -> Reply:
+        users = [u for u in self._staff_list() if u.id in ids]
+        if not users:
+            return Reply("Bu xodim hozir faol emas.", "users")
+        if len(users) > 1:
+            return Reply(f"{len(users)} ta xodim topildi.", "users",
+                         [row(u.full_name, self.ROLES.get(u.role, u.role)) for u in users[:LIMIT]])
+        u = users[0]
+        v, n = self._cashier().get(u.id, (ZERO, 0))
+        days = self.db.scalar(select(func.count(m.Attendance.id)).where(
+            m.Attendance.user_id == u.id, m.Attendance.status != "absent",
+            *([m.Attendance.date >= self.p.start.isoformat(), m.Attendance.date <= self.p.end.isoformat()]
+              if self.p.given else []))) or 0
+        return Reply(f"{u.full_name} — {self.ROLES.get(u.role, u.role)}. {self.p.label}:", "users", [
+            row("Maoshi", som(u.salary) if u.salary else "kiritilmagan", self.SALARY.get(u.salary_type)),
+            row("Qilgan savdosi", som(v), f"{n} ta chek"), row("Ishga kelgan kunlari", f"{days} kun")])
+
+    def attendance(self) -> Reply:
+        d = self.p.start if self.p.given and self.p.start == self.p.end else self.today
+        marks = {a.user_id: a for a in self.db.scalars(select(m.Attendance).where(m.Attendance.date == d.isoformat()))}
+        names = {"present": "keldi", "late": "kech keldi", "absent": "kelmadi", "half_day": "yarim kun"}
+        people = self._staff_list()
+        came = sum(1 for u in people if u.id in marks and marks[u.id].status != "absent")
+        return Reply(f"{day(d)}: {len(people)} ta xodimdan {came} tasi kelgan.", "users",
+                     [row(u.full_name, names.get(marks[u.id].status, marks[u.id].status) if u.id in marks
+                          else "belgilanmagan",
+                          marks[u.id].check_in.strftime("%H:%M") if u.id in marks and marks[u.id].check_in else None)
+                      for u in people])
+
+    # --- yetkazish va ishlab chiqarish
+    def deliveries(self) -> Reply:
+        names = {"loading": "yuklanmoqda", "on_the_way": "yo‘lda", "delivered": "yetkazilgan",
+                 "cancelled": "bekor qilingan"}
+        conds = [m.Delivery.is_deleted.is_(False), *self.p.conds(m.Delivery.created_at)]
+        counts = dict(self.db.execute(select(m.Delivery.status, func.count()).where(*conds)
+                                      .group_by(m.Delivery.status)).all())
+        if not counts:
+            return Reply(f"{self.p.label}: yetkazish yo‘q.", "deliveries")
+        rows = [row(names.get(k, k).capitalize(), f"{v} ta") for k, v in counts.items()]
+        rows += [row(d.recipient_name, names.get(d.status, d.status), f"{d.driver_name}, {d.vehicle_number}")
+                 for d in self.db.scalars(select(m.Delivery).where(
+                     *conds, m.Delivery.status.in_(("loading", "on_the_way"))).order_by(m.Delivery.id.desc()).limit(LIMIT))]
+        return Reply(f"{self.p.label}: {sum(counts.values())} ta yetkazish, hozir yo‘lda "
+                     f"{counts.get('on_the_way', 0)} ta.", "deliveries", rows)
+
+    def production(self) -> Reply:
+        names = {"open": "bajarilmoqda", "pending_approval": "tasdiq kutmoqda", "done": "tayyor",
+                 "rejected": "qaytarilgan"}
+        conds = self.p.conds(m.ProductionTask.created_at)
+        counts = dict(self.db.execute(select(m.ProductionTask.status, func.count()).where(*conds)
+                                      .group_by(m.ProductionTask.status)).all())
+        if not counts:
+            return Reply(f"{self.p.label}: ishlab chiqarish topshirig‘i yo‘q.", "production")
+        waste = self._sum(m.ProductionTask.waste_qty, *conds)
+        return Reply(f"{self.p.label}: {sum(counts.values())} ta topshiriq, {counts.get('done', 0)} tasi tayyor.",
+                     "production", [row(names.get(k, k).capitalize(), f"{v} ta") for k, v in counts.items()]
+                     + [row("Chiqindi", qty(waste))])

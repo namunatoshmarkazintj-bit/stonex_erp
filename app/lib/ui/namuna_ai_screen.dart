@@ -1,0 +1,389 @@
+import 'package:flutter/material.dart';
+
+import '../core/theme.dart';
+import '../data/api_client.dart';
+import '../data/repository_factory.dart';
+
+typedef AskNamunaAi = Future<Map<String, dynamic>> Function(
+    String question, String? previous);
+
+class _Message {
+  _Message.user(this.text)
+      : isUser = true,
+        isError = false,
+        data = const {};
+  _Message.ai(this.data)
+      : isUser = false,
+        isError = false,
+        text = data['answer'] as String? ?? '';
+  _Message.error(this.text)
+      : isUser = false,
+        isError = true,
+        data = const {};
+
+  final String text;
+  final bool isUser;
+  final bool isError;
+  final Map<String, dynamic> data;
+
+  String? get section => data['section'] as String?;
+  String? get sectionLabel => data['section_label'] as String?;
+  List<Map<String, dynamic>> get rows =>
+      ((data['rows'] as List?) ?? const []).cast<Map<String, dynamic>>();
+  List<String> get suggestions =>
+      ((data['suggestions'] as List?) ?? const []).cast<String>();
+}
+
+/// Namuna AI: admin savoliga dastur ma'lumotlaridan javob beradi va oynalarni ochadi.
+class NamunaAiScreen extends StatefulWidget {
+  const NamunaAiScreen(
+      {super.key, required this.userId, required this.onOpen, this.ask});
+
+  final int userId;
+
+  /// Bo'limni ochadi ('debts', 'stock' ...). Bunday bo'lim bo'lmasa `false`.
+  final bool Function(String section) onOpen;
+  final AskNamunaAi? ask;
+
+  @override
+  State<NamunaAiScreen> createState() => _NamunaAiScreenState();
+}
+
+class _NamunaAiScreenState extends State<NamunaAiScreen> {
+  // Boshqa oynaga o'tib qaytganda suhbat saqlanib turadi (faqat xotirada)
+  static final Map<int, List<_Message>> _history = {};
+
+  static const _starters = [
+    'Umumiy hisobot',
+    'Bugungi savdo qancha?',
+    'Shu oydagi foyda',
+    'Kim eng ko‘p qarzdor?',
+    'Qaysi tovar kam qoldi?',
+    'Eng ko‘p sotilgan mahsulotlar',
+    'Eng yaxshi mijozlar',
+    'Omborni och',
+  ];
+
+  final _input = TextEditingController();
+  final _scroll = ScrollController();
+  final _focus = FocusNode();
+  bool _busy = false;
+
+  List<_Message> get _messages => _history.putIfAbsent(widget.userId, () => []);
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollDown(animate: false);
+  }
+
+  @override
+  void dispose() {
+    _input.dispose();
+    _scroll.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  Future<Map<String, dynamic>> _askServer(
+      String question, String? previous) async {
+    final res = await appApiClient.post('/ai/ask',
+        body: {'question': question, 'previous': previous});
+    return Map<String, dynamic>.from(res as Map);
+  }
+
+  void _scrollDown({bool animate = true}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final end = _scroll.position.maxScrollExtent;
+      animate
+          ? _scroll.animateTo(end,
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeOut)
+          : _scroll.jumpTo(end);
+    });
+  }
+
+  /// Davr aytilgan oxirgi tushunilgan savol: «o'tgan oychi?» shunga bog'lanadi.
+  String? get _previousQuestion {
+    final list = _messages;
+    for (var i = list.length - 1; i > 0; i--) {
+      if (list[i].data['understood'] == true &&
+          list[i].data['navigate'] != true &&
+          list[i - 1].isUser &&
+          !list[i - 1].text.trim().endsWith('chi?')) {
+        return list[i - 1].text;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _send(String raw) async {
+    final question = raw.trim();
+    if (question.isEmpty || _busy) return;
+    final messages = _messages;
+    final previous = _previousQuestion;
+    _input.clear();
+    setState(() {
+      _busy = true;
+      messages.add(_Message.user(question));
+    });
+    _scrollDown();
+
+    _Message reply;
+    try {
+      reply = _Message.ai(
+          await (widget.ask ?? _askServer)(question, previous));
+    } on ApiException catch (e) {
+      reply = _Message.error(e.status == 404
+          ? 'Server hali yangilanmagan. Birozdan keyin qayta urinib ko‘ring.'
+          : e.message);
+    } catch (_) {
+      reply = _Message.error('Javob olib bo‘lmadi. Internetni tekshiring.');
+    }
+    messages.add(reply);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    _scrollDown();
+    if (reply.data['navigate'] == true && reply.section != null) {
+      _open(reply.section!);
+    } else {
+      _focus.requestFocus();
+    }
+  }
+
+  void _open(String section) {
+    if (widget.onOpen(section)) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Bu bo‘lim sizning menyuingizda yo‘q.')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final messages = _messages;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 860),
+        child: Column(
+          children: [
+            Expanded(
+              child: messages.isEmpty
+                  ? _buildEmpty(context)
+                  : ListView.builder(
+                      controller: _scroll,
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                      itemCount: messages.length + (_busy ? 1 : 0),
+                      itemBuilder: (context, i) => i == messages.length
+                          ? _buildTyping(context)
+                          : _buildMessage(context, messages[i],
+                              last: i == messages.length - 1),
+                    ),
+            ),
+            _buildInput(context),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmpty(BuildContext context) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            Icon(Icons.psychology_alt_rounded,
+                size: 48, color: context.inkColor),
+            const SizedBox(height: 12),
+            Text('Nimani bilmoqchisiz?',
+                style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    color: context.inkColor)),
+            const SizedBox(height: 6),
+            Text(
+              'Savdo, foyda, qarz, ombor, mijoz va xodimlar haqida so‘rang. '
+              'Davr aytmasangiz, dastur ishga tushganidan beri hisoblanadi.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13.5, color: context.mutedColor),
+            ),
+            const SizedBox(height: 20),
+            _buildChips(context, _starters, center: true),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildChips(BuildContext context, List<String> items,
+      {bool center = false}) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      alignment: center ? WrapAlignment.center : WrapAlignment.start,
+      children: [
+        for (final s in items)
+          ActionChip(
+            label: Text(s),
+            labelStyle: TextStyle(fontSize: 12.5, color: context.inkColor),
+            backgroundColor: context.cardColor,
+            side: BorderSide(color: context.borderColor),
+            onPressed: _busy ? null : () => _send(s),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildTyping(BuildContext context) => Align(
+        alignment: Alignment.centerLeft,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(
+                strokeWidth: 2.2, color: context.inkColor),
+          ),
+        ),
+      );
+
+  Widget _buildMessage(BuildContext context, _Message msg,
+      {required bool last}) {
+    if (msg.isUser) {
+      final bg = Theme.of(context).colorScheme.primary;
+      final fg = ThemeData.estimateBrightnessForColor(bg) == Brightness.dark
+          ? Colors.white
+          : AppColors.ink;
+      return Align(
+        alignment: Alignment.centerRight,
+        child: Container(
+          margin: const EdgeInsets.only(left: 48, bottom: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+              color: bg, borderRadius: BorderRadius.circular(16)),
+          child: Text(msg.text, style: TextStyle(color: fg, fontSize: 14)),
+        ),
+      );
+    }
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(14),
+        constraints: const BoxConstraints(maxWidth: 640),
+        decoration: BoxDecoration(
+          color: context.cardColor,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+              color: msg.isError ? AppColors.danger : context.borderColor),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SelectableText(
+              msg.text,
+              style: TextStyle(
+                  fontSize: 14.5,
+                  height: 1.35,
+                  fontWeight: FontWeight.w600,
+                  color: msg.isError ? AppColors.danger : context.inkColor),
+            ),
+            if (msg.rows.isNotEmpty) const SizedBox(height: 8),
+            for (final r in msg.rows) _buildRow(context, r),
+            if (msg.section != null && msg.sectionLabel != null) ...[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: () => _open(msg.section!),
+                icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                label: Text('${msg.sectionLabel} oynasini ochish'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: context.inkColor,
+                  side: BorderSide(color: context.borderColor),
+                ),
+              ),
+            ],
+            if (last && msg.suggestions.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _buildChips(context, msg.suggestions),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRow(BuildContext context, Map<String, dynamic> r) {
+    final note = r['note'] as String?;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: context.borderColor))),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${r['label']}',
+                    style: TextStyle(fontSize: 13.5, color: context.inkColor)),
+                if (note != null && note.isNotEmpty)
+                  Text(note,
+                      style:
+                          TextStyle(fontSize: 12, color: context.mutedColor)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 180),
+            child: Text('${r['value']}',
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: context.inkColor)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInput(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      child: Row(
+        children: [
+          if (_messages.isNotEmpty)
+            IconButton(
+              tooltip: 'Suhbatni tozalash',
+              onPressed: _busy ? null : () => setState(_messages.clear),
+              icon: Icon(Icons.delete_sweep_outlined,
+                  color: context.mutedColor),
+            ),
+          Expanded(
+            child: TextField(
+              controller: _input,
+              focusNode: _focus,
+              maxLength: 300,
+              textInputAction: TextInputAction.send,
+              onSubmitted: _send,
+              style: TextStyle(fontSize: 14, color: context.inkColor),
+              decoration: InputDecoration(
+                counterText: '',
+                hintText: 'Savol yozing, masalan: Valining qarzi qancha?',
+                filled: true,
+                fillColor: context.cardColor,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton.filled(
+            tooltip: 'Yuborish',
+            onPressed: _busy ? null : () => _send(_input.text),
+            icon: const Icon(Icons.arrow_upward_rounded),
+          ),
+        ],
+      ),
+    );
+  }
+}

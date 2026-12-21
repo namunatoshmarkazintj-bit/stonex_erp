@@ -12,6 +12,7 @@ import 'state/auth_controller.dart';
 import 'state/cart_controller.dart';
 import 'state/currency_controller.dart';
 import 'state/theme_controller.dart';
+import 'ui/auth_palette.dart';
 import 'ui/home_shell.dart';
 import 'ui/login_screen.dart';
 import 'ui/pin_lock_screen.dart';
@@ -27,6 +28,7 @@ void main(List<String> args) async {
   _syncCompanyInfo();
   final repos = buildRepositories();
   final studioOnly = args.contains('--studio');
+  AuthPalette.studio = studioOnly;
   runApp(StonexApp(repos: repos, studioOnly: studioOnly));
 }
 
@@ -92,11 +94,13 @@ class StonexApp extends StatelessWidget {
               home: Consumer<AuthController>(
                 builder: (ctx, auth, _) {
                   if (auth.loading && auth.user == null) {
-                    return const Scaffold(
-                      backgroundColor: AppColors.panel,
+                    return Scaffold(
+                      backgroundColor: AuthPalette.studio
+                          ? AuthPalette.background
+                          : AppColors.panel,
                       body: Center(
                         child: CircularProgressIndicator(
-                            color: AppColors.neonLime),
+                            color: AuthPalette.accent),
                       ),
                     );
                   }

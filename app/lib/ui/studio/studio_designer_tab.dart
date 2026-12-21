@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
-import '../../core/theme.dart';
 import '../../data/api_client.dart';
 import '../../data/repositories.dart';
 import '../../data/studio_repository.dart';
@@ -11,6 +10,7 @@ import '../../domain/models.dart';
 import '../../domain/studio_models.dart';
 import '../common.dart';
 import 'studio_widgets.dart';
+import 'studio_theme.dart';
 
 class StudioDesignerTab extends StatefulWidget {
   const StudioDesignerTab({
@@ -267,7 +267,7 @@ class _StudioDesignerTabState extends State<StudioDesignerTab> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: context.cardColor,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(2),
         border: Border.all(color: context.borderColor),
       ),
       child: Column(
@@ -276,7 +276,7 @@ class _StudioDesignerTabState extends State<StudioDesignerTab> {
           Text(
             '1. Xona rasmi va joy turi',
             style: TextStyle(
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 fontSize: 15,
                 color: context.inkColor),
           ),
@@ -297,18 +297,16 @@ class _StudioDesignerTabState extends State<StudioDesignerTab> {
           // Large Upload Area
           InkWell(
             onTap: _uploadingRoom ? null : _pickRoomImage,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(2),
             child: Container(
               height: 200,
               width: double.infinity,
               decoration: BoxDecoration(
-                color: context.isDark
-                    ? const Color(0xFF161B22)
-                    : const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(14),
+                color: context.stageColor,
+                borderRadius: BorderRadius.circular(2),
                 border: Border.all(
                   color: _roomImageUrl != null
-                      ? const Color(0xFF10B981)
+                      ? context.goldInk
                       : context.borderColor,
                   width: 1.5,
                 ),
@@ -365,21 +363,17 @@ class _StudioDesignerTabState extends State<StudioDesignerTab> {
                 child: Text(
                   '2. Mahsulotlar va joylashuv (${_placements.length})',
                   style: TextStyle(
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       fontSize: 15,
                       color: context.inkColor),
                 ),
               ),
               FilledButton.icon(
                 onPressed: () => _pickProduct(),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.neonLime,
-                  foregroundColor: AppColors.ink,
-                ),
                 icon: const Icon(Icons.add_rounded, size: 17),
                 label: const Text('Mahsulot qo‘shish',
                     style:
-                        TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                        TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
               ),
             ],
           ),
@@ -388,10 +382,8 @@ class _StudioDesignerTabState extends State<StudioDesignerTab> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: context.isDark
-                    ? const Color(0xFF161B22)
-                    : const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(12),
+                color: context.stageColor,
+                borderRadius: BorderRadius.circular(2),
               ),
               child: Text(
                 'Masalan: Polga oq marmar, Devorga kulrang marmar, Dekorga qora tosh tanlang.',
@@ -410,15 +402,15 @@ class _StudioDesignerTabState extends State<StudioDesignerTab> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFF10B981).withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
+              color: context.goldWash,
+              borderRadius: BorderRadius.circular(2),
               border: Border.all(
-                  color: const Color(0xFF10B981).withValues(alpha: 0.35)),
+                  color: context.goldBorder),
             ),
             child: Row(
               children: [
-                const Icon(Icons.calculate_rounded,
-                    color: Color(0xFF10B981), size: 22),
+                Icon(Icons.calculate_rounded,
+                    color: context.goldInk, size: 22),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -431,10 +423,10 @@ class _StudioDesignerTabState extends State<StudioDesignerTab> {
                       ),
                       Text(
                         money(totalEstimate),
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 17,
-                            fontWeight: FontWeight.w900,
-                            color: Color(0xFF10B981)),
+                            fontWeight: FontWeight.w700,
+                            color: context.goldInk),
                       ),
                     ],
                   ),
@@ -483,8 +475,6 @@ class _StudioDesignerTabState extends State<StudioDesignerTab> {
             child: FilledButton.icon(
               onPressed: _generating ? null : () => _generate(),
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.neonLime,
-                foregroundColor: AppColors.ink,
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
               icon: _generating
@@ -499,7 +489,7 @@ class _StudioDesignerTabState extends State<StudioDesignerTab> {
                     ? 'AI dizayn yaratmoqda...'
                     : 'AI Interyer Dizayn Yaratish',
                 style:
-                    const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                    const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
               ),
             ),
           ),
@@ -515,10 +505,8 @@ class _StudioDesignerTabState extends State<StudioDesignerTab> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: context.isDark
-            ? const Color(0xFF161B22)
-            : const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(12),
+        color: context.stageColor,
+        borderRadius: BorderRadius.circular(2),
         border: Border.all(color: context.borderColor),
       ),
       child: Column(
@@ -526,7 +514,7 @@ class _StudioDesignerTabState extends State<StudioDesignerTab> {
           Row(
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(2),
                 child: imgUrl.isNotEmpty
                     ? Image.network(imgUrl,
                         width: 44, height: 44, fit: BoxFit.cover)
@@ -544,7 +532,7 @@ class _StudioDesignerTabState extends State<StudioDesignerTab> {
                   children: [
                     Text(p.item.name,
                         style: const TextStyle(
-                            fontWeight: FontWeight.w800, fontSize: 13)),
+                            fontWeight: FontWeight.w600, fontSize: 13)),
                     Text(
                       '${money(p.item.price)} / ${p.item.unit} • Jami: ${money(p.subtotal)}',
                       style: TextStyle(fontSize: 11.5, color: context.mutedColor),
@@ -626,7 +614,7 @@ class _StudioDesignerTabState extends State<StudioDesignerTab> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: context.cardColor,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(2),
         border: Border.all(color: context.borderColor),
       ),
       child: Column(
@@ -637,7 +625,7 @@ class _StudioDesignerTabState extends State<StudioDesignerTab> {
               Text(
                 'Before / After Natija',
                 style: TextStyle(
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     fontSize: 15,
                     color: context.inkColor),
               ),
@@ -680,10 +668,8 @@ class _StudioDesignerTabState extends State<StudioDesignerTab> {
               height: 360,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: context.isDark
-                    ? const Color(0xFF161B22)
-                    : const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(14),
+                color: context.stageColor,
+                borderRadius: BorderRadius.circular(2),
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -706,7 +692,7 @@ class _StudioDesignerTabState extends State<StudioDesignerTab> {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF59E0B).withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(2),
                   border: Border.all(
                       color: const Color(0xFFF59E0B).withValues(alpha: 0.4)),
                 ),
@@ -752,7 +738,7 @@ class _StudioDesignerTabState extends State<StudioDesignerTab> {
               ),
             ] else
               ClipRRect(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(2),
                 child: Image.network(
                   ApiClient.resolveUrl(d.originalImageUrl),
                   height: 300,
@@ -772,10 +758,8 @@ class _StudioDesignerTabState extends State<StudioDesignerTab> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: context.isDark
-                          ? const Color(0xFF161B22)
-                          : const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(10),
+                      color: context.stageColor,
+                      borderRadius: BorderRadius.circular(2),
                     ),
                     child: SelectableText(
                       d.promptUsed!,
@@ -877,7 +861,7 @@ class _StudioProductPickerDialogState
                   final img = ApiClient.resolveUrl(item.primaryImage);
                   return ListTile(
                     leading: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(2),
                       child: img.isNotEmpty
                           ? Image.network(img,
                               width: 44, height: 44, fit: BoxFit.cover)

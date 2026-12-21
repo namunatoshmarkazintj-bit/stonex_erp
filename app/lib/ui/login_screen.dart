@@ -2,8 +2,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../core/theme.dart';
 import '../state/auth_controller.dart';
+import 'auth_palette.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -63,7 +63,7 @@ class _LoginScreenState extends State<LoginScreen>
     final auth = context.watch<AuthController>();
 
     return Scaffold(
-      backgroundColor: const Color(0xFF070A0F),
+      backgroundColor: AuthPalette.background,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -83,7 +83,7 @@ class _LoginScreenState extends State<LoginScreen>
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    AppColors.neonLime.withValues(alpha: 0.09),
+                    AuthPalette.accent.withValues(alpha: 0.09),
                     Colors.transparent,
                   ],
                 ),
@@ -100,7 +100,7 @@ class _LoginScreenState extends State<LoginScreen>
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    const Color(0xFF0284C7).withValues(alpha: 0.08),
+                    AuthPalette.glow.withValues(alpha: 0.08),
                     Colors.transparent,
                   ],
                 ),
@@ -144,7 +144,7 @@ class _LoginScreenState extends State<LoginScreen>
     return Column(
       children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: AuthPalette.radius(20),
           child: Image.asset(
             'assets/app_icon.png',
             width: 72,
@@ -154,8 +154,8 @@ class _LoginScreenState extends State<LoginScreen>
               width: 72,
               height: 72,
               decoration: BoxDecoration(
-                color: AppColors.neonLime,
-                borderRadius: BorderRadius.circular(20),
+                color: AuthPalette.accent,
+                borderRadius: AuthPalette.radius(20),
               ),
               child: const Icon(Icons.token_rounded, color: Color(0xFF090D14), size: 36),
             ),
@@ -178,7 +178,7 @@ class _LoginScreenState extends State<LoginScreen>
             fontSize: 12.5,
             letterSpacing: 1.6,
             fontWeight: FontWeight.w700,
-            color: AppColors.neonLime.withValues(alpha: 0.9),
+            color: AuthPalette.accent.withValues(alpha: 0.9),
           ),
         ),
       ],
@@ -191,14 +191,14 @@ class _LoginScreenState extends State<LoginScreen>
 
   Widget _buildAuthCard(AuthController auth) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(28),
+      borderRadius: AuthPalette.radius(28),
       child: BackdropFilter(
         filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
         child: Container(
           padding: const EdgeInsets.all(28),
           decoration: BoxDecoration(
-            color: const Color(0xFF0D121B).withValues(alpha: 0.88),
-            borderRadius: BorderRadius.circular(28),
+            color: AuthPalette.panel.withValues(alpha: 0.88),
+            borderRadius: AuthPalette.radius(28),
             border: Border.all(
               color: Colors.white.withValues(alpha: 0.14),
               width: 1.2,
@@ -210,7 +210,7 @@ class _LoginScreenState extends State<LoginScreen>
                 offset: const Offset(0, 16),
               ),
               BoxShadow(
-                color: AppColors.neonLime.withValues(alpha: 0.08),
+                color: AuthPalette.accent.withValues(alpha: 0.08),
                 blurRadius: 24,
                 spreadRadius: -4,
               ),
@@ -232,10 +232,10 @@ class _LoginScreenState extends State<LoginScreen>
                   ),
                 ),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   'Ish faoliyatingizni davom ettirish uchun hisobingizga kiring.',
                   style: TextStyle(
-                    color: Color(0xFF94A3B8),
+                    color: AuthPalette.muted,
                     fontSize: 12.5,
                     height: 1.4,
                   ),
@@ -244,12 +244,12 @@ class _LoginScreenState extends State<LoginScreen>
                 const SizedBox(height: 20),
 
                 // Login maydoni
-                const Text(
+                Text(
                   'Foydalanuvchi nomi yoki Kod',
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 12,
-                    color: Color(0xFFCBD5E1),
+                    color: AuthPalette.label,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -258,19 +258,19 @@ class _LoginScreenState extends State<LoginScreen>
                   style: const TextStyle(color: Colors.white, fontSize: 13.5),
                   decoration: InputDecoration(
                     filled: true,
-                    fillColor: const Color(0xFF141B26),
+                    fillColor: AuthPalette.field,
                     hintText: 'Login yoki kodingizni kiriting',
-                    hintStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 13),
-                    prefixIcon: const Icon(Icons.person_outline_rounded, size: 19, color: Color(0xFF94A3B8)),
+                    hintStyle: TextStyle(color: AuthPalette.hint, fontSize: 13),
+                    prefixIcon: Icon(Icons.person_outline_rounded, size: 19, color: AuthPalette.muted),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                    border: OutlineInputBorder(borderRadius: AuthPalette.radius(14)),
                     enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: AuthPalette.radius(14),
                       borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
                     ),
                     focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: AppColors.neonLime, width: 1.5),
+                      borderRadius: AuthPalette.radius(14),
+                      borderSide: BorderSide(color: AuthPalette.accent, width: 1.5),
                     ),
                   ),
                   validator: (v) => (v == null || v.trim().isEmpty) ? 'Login yoki kodni kiriting' : null,
@@ -279,12 +279,12 @@ class _LoginScreenState extends State<LoginScreen>
                 const SizedBox(height: 16),
 
                 // Parol maydoni
-                const Text(
+                Text(
                   'Maxfiy parol / Kod',
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 12,
-                    color: Color(0xFFCBD5E1),
+                    color: AuthPalette.label,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -295,27 +295,27 @@ class _LoginScreenState extends State<LoginScreen>
                   style: const TextStyle(color: Colors.white, fontSize: 13.5),
                   decoration: InputDecoration(
                     filled: true,
-                    fillColor: const Color(0xFF141B26),
+                    fillColor: AuthPalette.field,
                     hintText: 'Parol yoki kodni kiriting',
-                    hintStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 13),
-                    prefixIcon: const Icon(Icons.lock_outline_rounded, size: 19, color: Color(0xFF94A3B8)),
+                    hintStyle: TextStyle(color: AuthPalette.hint, fontSize: 13),
+                    prefixIcon: Icon(Icons.lock_outline_rounded, size: 19, color: AuthPalette.muted),
                     suffixIcon: IconButton(
                       icon: Icon(
                         _hidePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
                         size: 19,
-                        color: const Color(0xFF94A3B8),
+                        color: AuthPalette.muted,
                       ),
                       onPressed: () => setState(() => _hidePassword = !_hidePassword),
                     ),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                    border: OutlineInputBorder(borderRadius: AuthPalette.radius(14)),
                     enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: AuthPalette.radius(14),
                       borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
                     ),
                     focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: AppColors.neonLime, width: 1.5),
+                      borderRadius: AuthPalette.radius(14),
+                      borderSide: BorderSide(color: AuthPalette.accent, width: 1.5),
                     ),
                   ),
                   validator: (v) => (v == null || v.isEmpty) ? 'Parolni kiriting' : null,
@@ -328,7 +328,7 @@ class _LoginScreenState extends State<LoginScreen>
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
                       color: const Color(0xFF2E1315),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: AuthPalette.radius(12),
                       border: Border.all(color: const Color(0xFF632128)),
                     ),
                     child: Row(
@@ -358,11 +358,11 @@ class _LoginScreenState extends State<LoginScreen>
                   child: ElevatedButton(
                     onPressed: (auth.loading || _isSurging) ? null : _login,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.neonLime,
+                      backgroundColor: AuthPalette.accent,
                       foregroundColor: const Color(0xFF0A0E13),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      shape: RoundedRectangleBorder(borderRadius: AuthPalette.radius(14)),
                       elevation: 4,
-                      shadowColor: AppColors.neonLime.withValues(alpha: 0.35),
+                      shadowColor: AuthPalette.accent.withValues(alpha: 0.35),
                     ),
                     child: (auth.loading || _isSurging)
                         ? const SizedBox(
@@ -405,11 +405,11 @@ class _ArchitecturalPatternPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final gridPaint = Paint()
-      ..color = const Color(0xFF131924).withValues(alpha: 0.55)
+      ..color = AuthPalette.gridLine.withValues(alpha: 0.55)
       ..strokeWidth = 0.8;
 
     final dotPaint = Paint()
-      ..color = const Color(0xFF1E2838)
+      ..color = AuthPalette.gridDot
       ..strokeWidth = 1.6
       ..strokeCap = StrokeCap.round;
 

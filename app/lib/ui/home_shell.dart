@@ -28,6 +28,7 @@ import 'dashboard_screen.dart';
 import 'debts_screen.dart';
 import 'deliveries_screen.dart';
 import 'finance_screen.dart';
+import 'namuna_ai_screen.dart';
 import 'orders_screen.dart';
 import 'pos_screen.dart';
 import 'production_screen.dart';
@@ -52,6 +53,24 @@ class _Dest {
       {this.isGeneral = false, this.actionLabel = 'Qo‘shish'});
 }
 
+/// Namuna AI bo'lim kalitlari -> menyudagi nomlar
+const _aiSections = {
+  'dashboard': 'Asosiy oyna',
+  'pos': 'Savdo (POS)',
+  'orders': 'Buyurtmalar',
+  'deliveries': 'Yetkazib berish',
+  'sales': 'Savdolar',
+  'customers': 'Mijozlar',
+  'debts': 'Nasiyalar',
+  'purchases': 'Xaridlar',
+  'finance': 'Moliya',
+  'products': 'Mahsulotlar',
+  'studio': 'AI REKLAMA STUDIO',
+  'stock': 'Ombor',
+  'production': 'Ishlab chiqarish',
+  'users': 'Xodimlar',
+};
+
 List<_Dest> _destinationsFor(Role role,
     {void Function(int index)? onNavigate, AppUser? currentUser}) {
   final isHead = role == Role.boshliq;
@@ -72,8 +91,8 @@ List<_Dest> _destinationsFor(Role role,
     'Buyurtmalar',
     Icons.assignment_rounded,
     () => OrdersScreen(onNewOrder: () {
-      final posIdx = (role == Role.admin || role == Role.boshliq) ? 1 : 0;
-      onNavigate?.call(posIdx);
+      final posIdx = list.indexWhere((d) => d.label == pos.label);
+      if (posIdx >= 0) onNavigate?.call(posIdx);
     }),
     actionLabel: '',
   );
@@ -153,6 +172,23 @@ List<_Dest> _destinationsFor(Role role,
   bool can(String key) => RolePermissionsStore.instance.can(role, key);
 
   if (can('dashboard')) list.add(dash);
+  // Namuna AI faqat adminga: ruxsatlar jadvalidan ham yoqib bo'lmaydi
+  if (role == Role.admin && currentUser != null) {
+    list.add(_Dest(
+      'Namuna AI',
+      Icons.psychology_alt_rounded,
+      () => NamunaAiScreen(
+        userId: currentUser.id,
+        onOpen: (section) {
+          final i = list.indexWhere((d) => d.label == _aiSections[section]);
+          if (i < 0 || onNavigate == null) return false;
+          onNavigate(i);
+          return true;
+        },
+      ),
+      actionLabel: '',
+    ));
+  }
   if (can('pos')) list.add(pos);
   if (can('orders')) list.add(orders);
   if (can('deliveries')) list.add(deliveries);

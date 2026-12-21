@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../core/format.dart';
-import '../../core/theme.dart';
 import '../../data/api_client.dart';
 import '../../data/studio_repository.dart';
 import '../../domain/studio_models.dart';
 import '../common.dart';
 import 'studio_widgets.dart';
+import 'studio_theme.dart';
 
 class StudioGalleryTab extends StatefulWidget {
   const StudioGalleryTab({
@@ -106,7 +106,7 @@ class _StudioGalleryTabState extends State<StudioGalleryTab> {
                   )
                 else
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(2),
                     child: Image.network(
                       ApiClient.resolveUrl(d.originalImageUrl),
                       height: 360,
@@ -117,13 +117,13 @@ class _StudioGalleryTabState extends State<StudioGalleryTab> {
                 if (d.adPosterUrl != null && d.adPosterUrl!.isNotEmpty) ...[
                   const SizedBox(height: 14),
                   const Text('Saqlangan Reklama Posteri:',
-                      style: TextStyle(fontWeight: FontWeight.w800)),
+                      style: TextStyle(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 8),
                   InkWell(
                     onTap: () => showStudioImageZoom(context, d.adPosterUrl!,
                         title: '${d.title} — Reklama posteri'),
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(2),
                       child: Image.network(
                         ApiClient.resolveUrl(d.adPosterUrl!),
                         height: 220,
@@ -182,7 +182,10 @@ class _StudioGalleryTabState extends State<StudioGalleryTab> {
               child: const Text('Bekor')),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            style: FilledButton.styleFrom(
+                backgroundColor: AppColors.danger,
+                foregroundColor: Colors.white,
+                backgroundBuilder: (_, __, child) => child!),
             child: const Text('O‘chirish'),
           ),
         ],
@@ -211,10 +214,11 @@ class _StudioGalleryTabState extends State<StudioGalleryTab> {
     return Column(
       children: [
         Container(
+          width: double.infinity,
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: context.cardColor,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(2),
             border: Border.all(color: context.borderColor),
           ),
           child: Wrap(
@@ -286,7 +290,7 @@ class _StudioGalleryTabState extends State<StudioGalleryTab> {
                 return Container(
                   decoration: BoxDecoration(
                     color: context.cardColor,
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(2),
                     border: Border.all(color: context.borderColor),
                   ),
                   clipBehavior: Clip.antiAlias,
@@ -310,7 +314,7 @@ class _StudioGalleryTabState extends State<StudioGalleryTab> {
                                     horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
                                   color: Colors.black.withValues(alpha: 0.72),
-                                  borderRadius: BorderRadius.circular(8),
+                                  borderRadius: BorderRadius.circular(2),
                                 ),
                                 child: Text(
                                   d.roomType,
@@ -329,9 +333,9 @@ class _StudioGalleryTabState extends State<StudioGalleryTab> {
                                     horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
                                   color: d.aiStatus == 'completed'
-                                      ? const Color(0xFF10B981)
+                                      ? context.goldInk
                                       : const Color(0xFFF59E0B),
-                                  borderRadius: BorderRadius.circular(8),
+                                  borderRadius: BorderRadius.circular(2),
                                 ),
                                 child: Text(
                                   d.aiStatus == 'completed'
@@ -340,7 +344,7 @@ class _StudioGalleryTabState extends State<StudioGalleryTab> {
                                   style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 10.5,
-                                      fontWeight: FontWeight.w800),
+                                      fontWeight: FontWeight.w600),
                                 ),
                               ),
                             ),
@@ -352,15 +356,15 @@ class _StudioGalleryTabState extends State<StudioGalleryTab> {
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 8, vertical: 3),
                                   decoration: BoxDecoration(
-                                    color: AppColors.neonLime,
-                                    borderRadius: BorderRadius.circular(8),
+                                    color: StudioColors.gold,
+                                    borderRadius: BorderRadius.circular(2),
                                   ),
                                   child: const Text(
                                     'Reklama posteri bor',
                                     style: TextStyle(
-                                        color: AppColors.ink,
+                                        color: StudioColors.onGoldDark,
                                         fontSize: 10,
-                                        fontWeight: FontWeight.w900),
+                                        fontWeight: FontWeight.w700),
                                   ),
                                 ),
                               ),
@@ -378,7 +382,7 @@ class _StudioGalleryTabState extends State<StudioGalleryTab> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                    fontWeight: FontWeight.w800, fontSize: 14),
+                                    fontWeight: FontWeight.w600, fontSize: 14),
                               ),
                               const SizedBox(height: 3),
                               Text(
@@ -398,10 +402,10 @@ class _StudioGalleryTabState extends State<StudioGalleryTab> {
                               const Spacer(),
                               Text(
                                 money(d.estimatedTotal),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w900,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
                                   fontSize: 14.5,
-                                  color: Color(0xFF10B981),
+                                  color: context.goldInk,
                                 ),
                               ),
                               const SizedBox(height: 8),
@@ -421,16 +425,12 @@ class _StudioGalleryTabState extends State<StudioGalleryTab> {
                                     Expanded(
                                       child: FilledButton.icon(
                                         onPressed: () => _openPosterBuilder(d),
-                                        style: FilledButton.styleFrom(
-                                          backgroundColor: AppColors.neonLime,
-                                          foregroundColor: AppColors.ink,
-                                        ),
                                         icon: const Icon(Icons.campaign_rounded,
                                             size: 15),
                                         label: const Text('Reklama',
                                             style: TextStyle(
                                                 fontSize: 11.5,
-                                                fontWeight: FontWeight.w800)),
+                                                fontWeight: FontWeight.w600)),
                                       ),
                                     ),
                                   ],

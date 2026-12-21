@@ -7,11 +7,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../../core/format.dart';
-import '../../core/theme.dart';
 import '../../data/api_client.dart';
 import '../../data/studio_repository.dart';
 import '../../domain/studio_models.dart';
 import '../common.dart';
+import 'studio_theme.dart';
 
 /// Rasmni kattalashtirib ko'rish dialogi
 void showStudioImageZoom(BuildContext context, String imageUrl, {String? title}) {
@@ -147,7 +147,7 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
             });
           },
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(2),
             child: SizedBox(
               width: width,
               height: widget.height,
@@ -176,7 +176,7 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
                     left: handleX - 1.5,
                     top: 0,
                     bottom: 0,
-                    child: Container(width: 3, color: AppColors.neonLime),
+                    child: Container(width: 3, color: StudioColors.gold),
                   ),
                   Positioned(
                     left: handleX - 18,
@@ -185,7 +185,7 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
                       width: 36,
                       height: 36,
                       decoration: BoxDecoration(
-                        color: AppColors.neonLime,
+                        color: StudioColors.gold,
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
@@ -196,7 +196,7 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
                       ),
                       child: const Icon(
                         Icons.compare_arrows_rounded,
-                        color: AppColors.ink,
+                        color: StudioColors.onGoldDark,
                         size: 20,
                       ),
                     ),
@@ -224,16 +224,16 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: highlight
-              ? AppColors.neonLime.withValues(alpha: 0.92)
+              ? StudioColors.gold.withValues(alpha: 0.92)
               : Colors.black.withValues(alpha: 0.65),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(2),
         ),
         child: Text(
           text,
           style: TextStyle(
             fontSize: 11.5,
-            fontWeight: FontWeight.w800,
-            color: highlight ? AppColors.ink : Colors.white,
+            fontWeight: FontWeight.w600,
+            color: highlight ? StudioColors.onGoldDark : Colors.white,
           ),
         ),
       );
@@ -366,7 +366,7 @@ class _AdPosterBuilderDialogState extends State<AdPosterBuilderDialog> {
       backgroundColor: context.cardColor,
       title: const Row(
         children: [
-          Icon(Icons.campaign_rounded, color: AppColors.neonLime),
+          Icon(Icons.campaign_rounded, color: StudioColors.gold),
           SizedBox(width: 8),
           Text('Reklama posteri yaratish'),
         ],
@@ -385,8 +385,8 @@ class _AdPosterBuilderDialogState extends State<AdPosterBuilderDialog> {
                   key: _posterKey,
                   child: Container(
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0F172A),
-                      borderRadius: BorderRadius.circular(18),
+                      color: StudioColors.night,
+                      borderRadius: BorderRadius.circular(2),
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: Column(
@@ -396,7 +396,7 @@ class _AdPosterBuilderDialogState extends State<AdPosterBuilderDialog> {
                         Container(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 16, vertical: 12),
-                          color: const Color(0xFF111827),
+                          color: StudioColors.night,
                           child: Row(
                             children: [
                               Image.asset(
@@ -405,7 +405,7 @@ class _AdPosterBuilderDialogState extends State<AdPosterBuilderDialog> {
                                 height: 32,
                                 errorBuilder: (_, __, ___) => const Icon(
                                   Icons.diamond_rounded,
-                                  color: AppColors.neonLime,
+                                  color: StudioColors.gold,
                                   size: 28,
                                 ),
                               ),
@@ -417,7 +417,7 @@ class _AdPosterBuilderDialogState extends State<AdPosterBuilderDialog> {
                                       : _companyCtrl.text.trim(),
                                   style: const TextStyle(
                                     color: Colors.white,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w600,
                                     fontSize: 15,
                                   ),
                                 ),
@@ -426,14 +426,14 @@ class _AdPosterBuilderDialogState extends State<AdPosterBuilderDialog> {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 8, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: AppColors.neonLime,
-                                  borderRadius: BorderRadius.circular(6),
+                                  color: StudioColors.gold,
+                                  borderRadius: BorderRadius.circular(2),
                                 ),
                                 child: Text(
                                   widget.design.roomType.toUpperCase(),
                                   style: const TextStyle(
-                                    color: AppColors.ink,
-                                    fontWeight: FontWeight.w900,
+                                    color: StudioColors.onGoldDark,
+                                    fontWeight: FontWeight.w700,
                                     fontSize: 10,
                                   ),
                                 ),
@@ -460,7 +460,7 @@ class _AdPosterBuilderDialogState extends State<AdPosterBuilderDialog> {
                           padding: const EdgeInsets.all(16),
                           decoration: const BoxDecoration(
                             gradient: LinearGradient(
-                              colors: [Color(0xFF111827), Color(0xFF1E293B)],
+                              colors: [StudioColors.night, StudioColors.nightCard],
                             ),
                           ),
                           child: Column(
@@ -470,7 +470,7 @@ class _AdPosterBuilderDialogState extends State<AdPosterBuilderDialog> {
                                 _productNameCtrl.text.trim(),
                                 style: const TextStyle(
                                   color: Colors.white,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 16,
                                 ),
                               ),
@@ -479,7 +479,7 @@ class _AdPosterBuilderDialogState extends State<AdPosterBuilderDialog> {
                                 Text(
                                   'Kod: ${_productCodeCtrl.text.trim()}',
                                   style: const TextStyle(
-                                    color: AppColors.neonLime,
+                                    color: StudioColors.gold,
                                     fontWeight: FontWeight.w700,
                                     fontSize: 12.5,
                                   ),
@@ -500,20 +500,20 @@ class _AdPosterBuilderDialogState extends State<AdPosterBuilderDialog> {
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 10, vertical: 6),
                                     decoration: BoxDecoration(
-                                      color: AppColors.neonLime,
-                                      borderRadius: BorderRadius.circular(8),
+                                      color: StudioColors.gold,
+                                      borderRadius: BorderRadius.circular(2),
                                     ),
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         const Icon(Icons.phone_rounded,
-                                            size: 14, color: AppColors.ink),
+                                            size: 14, color: StudioColors.onGoldDark),
                                         const SizedBox(width: 6),
                                         Text(
                                           _phoneCtrl.text.trim(),
                                           style: const TextStyle(
-                                            color: AppColors.ink,
-                                            fontWeight: FontWeight.w900,
+                                            color: StudioColors.onGoldDark,
+                                            fontWeight: FontWeight.w700,
                                             fontSize: 13,
                                           ),
                                         ),
@@ -527,7 +527,7 @@ class _AdPosterBuilderDialogState extends State<AdPosterBuilderDialog> {
                                       money(widget.design.estimatedTotal),
                                       style: const TextStyle(
                                         color: Colors.white,
-                                        fontWeight: FontWeight.w900,
+                                        fontWeight: FontWeight.w700,
                                         fontSize: 14,
                                       ),
                                     ),
@@ -613,10 +613,6 @@ class _AdPosterBuilderDialogState extends State<AdPosterBuilderDialog> {
         ),
         FilledButton.icon(
           onPressed: _busy ? null : _savePosterToStudio,
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.neonLime,
-            foregroundColor: AppColors.ink,
-          ),
           icon: _busy
               ? const SizedBox(
                   width: 16,

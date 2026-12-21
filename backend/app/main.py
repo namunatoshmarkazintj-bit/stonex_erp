@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from .config import settings
 from .database import Base, engine, ensure_migrations
 from .routers import (
+    ai,
     attendance,
     auth,
     backup,
@@ -96,7 +97,7 @@ async def security_headers_middleware(request, call_next):
 
 app.mount("/uploads", StaticFiles(directory=str(uploads_dir)), name="uploads")
 
-for r in (auth, users, products, stock, customers, sales, production, finance, notifications, attendance, deliveries, settings_router, backup, maintenance, studio):
+for r in (ai, auth, users, products, stock, customers, sales, production, finance, notifications, attendance, deliveries, settings_router, backup, maintenance, studio):
     app.include_router(r.router)
 
 
@@ -107,7 +108,7 @@ def root():
         "status": "online",
         "docs": "/docs",
         "ping": "/ping",
-        "version": "2.6-no-fake-rate",
+        "version": "2.7-namuna-ai",
     }
 
 
