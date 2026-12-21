@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -143,9 +142,13 @@ class _CustomersScreenState extends State<CustomersScreen> {
                 builder: (context) {
                   Role? currentRole;
                   try {
-                    currentRole = Provider.of<AuthController?>(context, listen: true)?.user?.role;
+                    currentRole =
+                        Provider.of<AuthController?>(context, listen: true)
+                            ?.user
+                            ?.role;
                   } catch (_) {}
-                  if (currentRole == Role.boshliq) return const SizedBox.shrink();
+                  if (currentRole == Role.boshliq)
+                    return const SizedBox.shrink();
                   return Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -154,7 +157,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
                         height: 44,
                         child: FilledButton.icon(
                           onPressed: () => _openCustomerDialog(),
-                          icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                          icon: const Icon(Icons.person_add_alt_1_rounded,
+                              size: 18),
                           label: Text(wide ? 'Yangi Mijoz' : '+',
                               style: const TextStyle(
                                   fontWeight: FontWeight.w700, fontSize: 13)),
@@ -166,7 +170,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
                                 context.isDark ? AppColors.ink : Colors.white,
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(30)),
-                            padding: EdgeInsets.symmetric(horizontal: wide ? 18 : 14),
+                            padding: EdgeInsets.symmetric(
+                                horizontal: wide ? 18 : 14),
                           ),
                         ),
                       ),
@@ -282,7 +287,10 @@ class _CustomersScreenState extends State<CustomersScreen> {
                 // Statistika hisoblash
                 Role? currentRole;
                 try {
-                  currentRole = Provider.of<AuthController?>(context, listen: true)?.user?.role;
+                  currentRole =
+                      Provider.of<AuthController?>(context, listen: true)
+                          ?.user
+                          ?.role;
                 } catch (_) {}
                 final isCashier = currentRole == Role.kassir;
 
@@ -314,7 +322,9 @@ class _CustomersScreenState extends State<CustomersScreen> {
                           ),
                           if (!isCashier) ...[
                             Container(
-                                width: 1, height: 28, color: context.borderColor),
+                                width: 1,
+                                height: 28,
+                                color: context.borderColor),
                             Expanded(
                               child: _StatMini(
                                 label: 'Umumiy xarid',
@@ -323,7 +333,9 @@ class _CustomersScreenState extends State<CustomersScreen> {
                               ),
                             ),
                             Container(
-                                width: 1, height: 28, color: context.borderColor),
+                                width: 1,
+                                height: 28,
+                                color: context.borderColor),
                             Expanded(
                               child: _StatMini(
                                 label: 'Umumiy nasiya',
@@ -1695,8 +1707,7 @@ class _CustomerStatementDialogState extends State<_CustomerStatementDialog> {
                       '${CompanyInfo.businessType} • Manzil: ${CompanyInfo.address}',
                       style: pw.TextStyle(font: font, fontSize: 10)),
                   pw.SizedBox(height: 2),
-                  pw.Text(
-                      'Tel: ${CompanyInfo.phonesInline}',
+                  pw.Text('Tel: ${CompanyInfo.phonesInline}',
                       style: pw.TextStyle(font: font, fontSize: 9.5)),
                   pw.SizedBox(height: 6),
                   pw.Text('MIJOZ SAVDOLARI VA TO‘LOVLAR HISOBOTI (AKT-SVERKA)',

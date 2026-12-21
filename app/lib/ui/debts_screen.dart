@@ -81,7 +81,9 @@ class _DebtsScreenState extends State<DebtsScreen> {
   }
 
   void _copyReminderText(SaleResult sale) {
-    final name = sale.customerName?.isNotEmpty == true ? sale.customerName! : 'Hurmatli mijoz';
+    final name = sale.customerName?.isNotEmpty == true
+        ? sale.customerName!
+        : 'Hurmatli mijoz';
     final text = SmsReminder.saleLetter(sale, _units);
 
     Clipboard.setData(ClipboardData(text: text));
@@ -91,9 +93,12 @@ class _DebtsScreenState extends State<DebtsScreen> {
         backgroundColor: const Color(0xFF10B981),
         content: Row(
           children: [
-            const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+            const Icon(Icons.check_circle_rounded,
+                color: Colors.white, size: 20),
             const SizedBox(width: 8),
-            Expanded(child: Text('$name uchun eslatma xati nusxalandi (SMS / Telegramga tashlashingiz mumkin)!')),
+            Expanded(
+                child: Text(
+                    '$name uchun eslatma xati nusxalandi (SMS / Telegramga tashlashingiz mumkin)!')),
           ],
         ),
       ),
@@ -124,7 +129,8 @@ class _DebtsScreenState extends State<DebtsScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
           backgroundColor: context.cardColor,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
           title: Text(
             'Qarz to‘lovi — Chek #${sale.id}',
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
@@ -135,7 +141,8 @@ class _DebtsScreenState extends State<DebtsScreen> {
               final diff = entered - sale.debt;
               final isOverpaid = diff > 0.5;
               final change = isOverpaid ? diff : 0.0;
-              final remAfter = (sale.debt - entered).clamp(0, double.infinity).toDouble();
+              final remAfter =
+                  (sale.debt - entered).clamp(0, double.infinity).toDouble();
               return SizedBox(
                 width: 380,
                 child: Column(
@@ -145,27 +152,36 @@ class _DebtsScreenState extends State<DebtsScreen> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEF4444).withOpacity(0.12),
+                        color: const Color(0xFFEF4444).withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.pending_actions_rounded, color: Color(0xFFEF4444), size: 24),
+                          const Icon(Icons.pending_actions_rounded,
+                              color: Color(0xFFEF4444), size: 24),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  sale.customerName?.isNotEmpty == true ? sale.customerName! : 'Noma‘lum mijoz',
-                                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: context.inkColor),
+                                  sale.customerName?.isNotEmpty == true
+                                      ? sale.customerName!
+                                      : 'Noma‘lum mijoz',
+                                  style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: context.inkColor),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   'Qoldiq qarz: ${money(sale.debt)}',
-                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFFEF4444)),
+                                  style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w900,
+                                      color: Color(0xFFEF4444)),
                                 ),
                               ],
                             ),
@@ -179,7 +195,8 @@ class _DebtsScreenState extends State<DebtsScreen> {
                       autofocus: true,
                       keyboardType: TextInputType.number,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: const InputDecoration(labelText: 'To‘lanayotgan summa'),
+                      decoration: const InputDecoration(
+                          labelText: 'To‘lanayotgan summa'),
                       onChanged: (_) {
                         setS(() {
                           error = null;
@@ -214,20 +231,30 @@ class _DebtsScreenState extends State<DebtsScreen> {
                     if (entered > 0) ...[
                       const SizedBox(height: 10),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
                         decoration: BoxDecoration(
-                          color: isOverpaid ? const Color(0xFFE8F5E9) : AppColors.greenSoft,
+                          color: isOverpaid
+                              ? const Color(0xFFE8F5E9)
+                              : AppColors.greenSoft,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: isOverpaid ? const Color(0xFF4CAF50).withOpacity(0.35) : Colors.transparent,
+                            color: isOverpaid
+                                ? const Color(0xFF4CAF50)
+                                    .withValues(alpha: 0.35)
+                                : Colors.transparent,
                           ),
                         ),
                         child: Row(
                           children: [
                             Icon(
-                              isOverpaid ? Icons.price_check_rounded : Icons.check_circle_outline_rounded,
+                              isOverpaid
+                                  ? Icons.price_check_rounded
+                                  : Icons.check_circle_outline_rounded,
                               size: 18,
-                              color: isOverpaid ? const Color(0xFF2E7D32) : AppColors.green,
+                              color: isOverpaid
+                                  ? const Color(0xFF2E7D32)
+                                  : AppColors.green,
                             ),
                             const SizedBox(width: 8),
                             Expanded(
@@ -240,7 +267,9 @@ class _DebtsScreenState extends State<DebtsScreen> {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w800,
-                                  color: isOverpaid ? const Color(0xFF1B5E20) : AppColors.ink,
+                                  color: isOverpaid
+                                      ? const Color(0xFF1B5E20)
+                                      : AppColors.ink,
                                 ),
                               ),
                             ),
@@ -250,12 +279,16 @@ class _DebtsScreenState extends State<DebtsScreen> {
                     ],
                     const SizedBox(height: 14),
                     DropdownButtonFormField<String>(
-                      value: method,
-                      decoration: const InputDecoration(labelText: 'To‘lov usuli'),
+                      initialValue: method,
+                      decoration:
+                          const InputDecoration(labelText: 'To‘lov usuli'),
                       items: const [
-                        DropdownMenuItem(value: 'cash', child: Text('Naqd pul')),
-                        DropdownMenuItem(value: 'card', child: Text('Bank kartasi')),
-                        DropdownMenuItem(value: 'transfer', child: Text('Hisob / O‘tkazma')),
+                        DropdownMenuItem(
+                            value: 'cash', child: Text('Naqd pul')),
+                        DropdownMenuItem(
+                            value: 'card', child: Text('Bank kartasi')),
+                        DropdownMenuItem(
+                            value: 'transfer', child: Text('Hisob / O‘tkazma')),
                       ],
                       onChanged: (v) {
                         setS(() {
@@ -266,7 +299,9 @@ class _DebtsScreenState extends State<DebtsScreen> {
                     if (error != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 10),
-                        child: Text(error!, style: const TextStyle(color: AppColors.danger, fontSize: 12)),
+                        child: Text(error!,
+                            style: const TextStyle(
+                                color: AppColors.danger, fontSize: 12)),
                       ),
                   ],
                 ),
@@ -294,7 +329,8 @@ class _DebtsScreenState extends State<DebtsScreen> {
                         error = null;
                       });
                       try {
-                        final updated = await _repo.payDebt(sale.id, val, method: method);
+                        final updated =
+                            await _repo.payDebt(sale.id, val, method: method);
                         if (ctx.mounted) {
                           Navigator.pop(ctx, true);
                           ReceiptDialog.show(context, updated);
@@ -309,11 +345,17 @@ class _DebtsScreenState extends State<DebtsScreen> {
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.neonLime,
                 foregroundColor: AppColors.ink,
-                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
               ),
               child: busy
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.ink))
-                  : const Text('Qabul qilish', style: TextStyle(fontWeight: FontWeight.w800)),
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: AppColors.ink))
+                  : const Text('Qabul qilish',
+                      style: TextStyle(fontWeight: FontWeight.w800)),
             ),
           ],
         ),
@@ -338,7 +380,10 @@ class _DebtsScreenState extends State<DebtsScreen> {
         final phone = (s.customerPhone ?? '').toLowerCase();
         final idStr = '#${s.id}';
         final items = s.items.map((i) => i.productName.toLowerCase()).join(' ');
-        return name.contains(q) || phone.contains(q) || idStr.contains(q) || items.contains(q);
+        return name.contains(q) ||
+            phone.contains(q) ||
+            idStr.contains(q) ||
+            items.contains(q);
       }).toList();
     }
 
@@ -368,9 +413,11 @@ class _DebtsScreenState extends State<DebtsScreen> {
     if (_sort == 'qarz_desc') {
       list.sort((a, b) => b.debt.compareTo(a.debt));
     } else if (_sort == 'sana_desc') {
-      list.sort((a, b) => (b.createdAt ?? DateTime(2000)).compareTo(a.createdAt ?? DateTime(2000)));
+      list.sort((a, b) => (b.createdAt ?? DateTime(2000))
+          .compareTo(a.createdAt ?? DateTime(2000)));
     } else if (_sort == 'sana_asc') {
-      list.sort((a, b) => (a.createdAt ?? DateTime(2000)).compareTo(b.createdAt ?? DateTime(2000)));
+      list.sort((a, b) => (a.createdAt ?? DateTime(2000))
+          .compareTo(b.createdAt ?? DateTime(2000)));
     }
 
     return list;
@@ -384,7 +431,8 @@ class _DebtsScreenState extends State<DebtsScreen> {
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator(color: AppColors.neonLime));
+            return const Center(
+                child: CircularProgressIndicator(color: AppColors.neonLime));
           }
           if (snap.hasError) {
             return ErrorView(message: snap.error.toString(), onRetry: _reload);
@@ -411,7 +459,10 @@ class _DebtsScreenState extends State<DebtsScreen> {
                 Builder(builder: (context) {
                   Role? currentRole;
                   try {
-                    currentRole = Provider.of<AuthController?>(context, listen: true)?.user?.role;
+                    currentRole =
+                        Provider.of<AuthController?>(context, listen: true)
+                            ?.user
+                            ?.role;
                   } catch (_) {}
                   final isCashier = currentRole == Role.kassir;
 
@@ -421,7 +472,8 @@ class _DebtsScreenState extends State<DebtsScreen> {
                       final cardCount = isCashier ? 2 : 3;
                       final cardWidth = isNarrow
                           ? (constraints.maxWidth - 12) / 2
-                          : (constraints.maxWidth - (12 * (cardCount - 1))) / cardCount;
+                          : (constraints.maxWidth - (12 * (cardCount - 1))) /
+                              cardCount;
                       return Wrap(
                         spacing: 12,
                         runSpacing: 12,
@@ -433,7 +485,8 @@ class _DebtsScreenState extends State<DebtsScreen> {
                               icon: Icons.pending_actions_rounded,
                               color: const Color(0xFFEF4444),
                               // Telefonda: ustki qatorda bitta, pastda ikkita kartochka
-                              width: isNarrow ? constraints.maxWidth : cardWidth,
+                              width:
+                                  isNarrow ? constraints.maxWidth : cardWidth,
                             ),
                           _DebtsKpiCard(
                             title: 'Qarzdor Mijozlar',
@@ -473,7 +526,8 @@ class _DebtsScreenState extends State<DebtsScreen> {
                               controller: _search,
                               decoration: InputDecoration(
                                 prefixIcon: const Icon(Icons.search_rounded),
-                                hintText: 'Mijoz ismi, telefon raqami yoki chek #...',
+                                hintText:
+                                    'Mijoz ismi, telefon raqami yoki chek #...',
                                 suffixIcon: _search.text.isEmpty
                                     ? null
                                     : IconButton(
@@ -492,14 +546,18 @@ class _DebtsScreenState extends State<DebtsScreen> {
                           // View Switcher (Cheklar vs Mijozlar)
                           Container(
                             decoration: BoxDecoration(
-                              color: context.isDark ? const Color(0xFF21262D) : const Color(0xFFEFF2F6),
+                              color: context.isDark
+                                  ? const Color(0xFF21262D)
+                                  : const Color(0xFFEFF2F6),
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                _viewToggleBtn('Cheklar', 0, Icons.receipt_outlined),
-                                _viewToggleBtn('Mijozlar', 1, Icons.group_outlined),
+                                _viewToggleBtn(
+                                    'Cheklar', 0, Icons.receipt_outlined),
+                                _viewToggleBtn(
+                                    'Mijozlar', 1, Icons.group_outlined),
                               ],
                             ),
                           ),
@@ -513,14 +571,22 @@ class _DebtsScreenState extends State<DebtsScreen> {
                               scrollDirection: Axis.horizontal,
                               child: Row(
                                 children: [
-                                  for (final f in ['Barchasi', 'Bugun', 'Shu hafta', 'Shu oy'])
+                                  for (final f in [
+                                    'Barchasi',
+                                    'Bugun',
+                                    'Shu hafta',
+                                    'Shu oy'
+                                  ])
                                     Padding(
                                       padding: const EdgeInsets.only(right: 6),
                                       child: ChoiceChip(
-                                        label: Text(f, style: const TextStyle(fontSize: 12)),
+                                        label: Text(f,
+                                            style:
+                                                const TextStyle(fontSize: 12)),
                                         selected: _dateFilter == f,
                                         onSelected: (sel) {
-                                          if (sel) setState(() => _dateFilter = f);
+                                          if (sel)
+                                            setState(() => _dateFilter = f);
                                         },
                                       ),
                                     ),
@@ -535,12 +601,19 @@ class _DebtsScreenState extends State<DebtsScreen> {
                             initialValue: _sort,
                             onSelected: (v) => setState(() => _sort = v),
                             itemBuilder: (ctx) => const [
-                              PopupMenuItem(value: 'qarz_desc', child: Text('Qarz: Kattadan kichikka')),
-                              PopupMenuItem(value: 'sana_desc', child: Text('Sana: Yangidan eskiga')),
-                              PopupMenuItem(value: 'sana_asc', child: Text('Sana: Eskidan yangiga')),
+                              PopupMenuItem(
+                                  value: 'qarz_desc',
+                                  child: Text('Qarz: Kattadan kichikka')),
+                              PopupMenuItem(
+                                  value: 'sana_desc',
+                                  child: Text('Sana: Yangidan eskiga')),
+                              PopupMenuItem(
+                                  value: 'sana_asc',
+                                  child: Text('Sana: Eskidan yangiga')),
                             ],
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 7),
                               decoration: BoxDecoration(
                                 border: Border.all(color: context.borderColor),
                                 borderRadius: BorderRadius.circular(12),
@@ -551,8 +624,14 @@ class _DebtsScreenState extends State<DebtsScreen> {
                                   const Icon(Icons.sort_rounded, size: 16),
                                   const SizedBox(width: 4),
                                   Text(
-                                    _sort == 'qarz_desc' ? 'Qarz bo‘yicha' : (_sort == 'sana_desc' ? 'Eng yangi' : 'Eng eski'),
-                                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                                    _sort == 'qarz_desc'
+                                        ? 'Qarz bo‘yicha'
+                                        : (_sort == 'sana_desc'
+                                            ? 'Eng yangi'
+                                            : 'Eng eski'),
+                                    style: const TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700),
                                   ),
                                 ],
                               ),
@@ -580,18 +659,25 @@ class _DebtsScreenState extends State<DebtsScreen> {
                         Container(
                           width: 68,
                           height: 68,
-                          decoration: const BoxDecoration(color: AppColors.greenSoft, shape: BoxShape.circle),
-                          child: const Icon(Icons.check_circle_outline_rounded, color: AppColors.green, size: 38),
+                          decoration: const BoxDecoration(
+                              color: AppColors.greenSoft,
+                              shape: BoxShape.circle),
+                          child: const Icon(Icons.check_circle_outline_rounded,
+                              color: AppColors.green, size: 38),
                         ),
                         const SizedBox(height: 14),
                         Text(
                           'Qarzdorliklar yo‘q',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: context.inkColor),
+                          style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: context.inkColor),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           'Barcha nasiyalar to‘liq to‘langan yoki qidiruv bo‘yicha topilmadi.',
-                          style: TextStyle(color: context.subtextColor, fontSize: 12.5),
+                          style: TextStyle(
+                              color: context.subtextColor, fontSize: 12.5),
                         ),
                       ],
                     ),
@@ -605,8 +691,11 @@ class _DebtsScreenState extends State<DebtsScreen> {
                         sale: s,
                         onPay: () => _pay(s),
                         onReceipt: () => ReceiptDialog.show(context, s),
-                        onReminder: () => _remind(s.customerPhone,
-                            SmsReminder.plain(SmsReminder.saleLetter(s, _units)), () => _copyReminderText(s)),
+                        onReminder: () => _remind(
+                            s.customerPhone,
+                            SmsReminder.plain(
+                                SmsReminder.saleLetter(s, _units)),
+                            () => _copyReminderText(s)),
                       ),
                     )
                 else
@@ -628,20 +717,28 @@ class _DebtsScreenState extends State<DebtsScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         decoration: BoxDecoration(
-          color: sel ? (context.isDark ? AppColors.neonLime : AppColors.darkCard) : Colors.transparent,
+          color: sel
+              ? (context.isDark ? AppColors.neonLime : AppColors.darkCard)
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(20),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 14, color: sel ? (context.isDark ? AppColors.ink : Colors.white) : context.subtextColor),
+            Icon(icon,
+                size: 14,
+                color: sel
+                    ? (context.isDark ? AppColors.ink : Colors.white)
+                    : context.subtextColor),
             const SizedBox(width: 4),
             Text(
               label,
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
-                color: sel ? (context.isDark ? AppColors.ink : Colors.white) : context.inkColor,
+                color: sel
+                    ? (context.isDark ? AppColors.ink : Colors.white)
+                    : context.inkColor,
               ),
             ),
           ],
@@ -653,7 +750,9 @@ class _DebtsScreenState extends State<DebtsScreen> {
   List<Widget> _buildGroupedByCustomer(List<SaleResult> list) {
     final map = <String, List<SaleResult>>{};
     for (final s in list) {
-      final key = s.customerName?.isNotEmpty == true ? s.customerName! : 'Nomsiz Mijozlar';
+      final key = s.customerName?.isNotEmpty == true
+          ? s.customerName!
+          : 'Nomsiz Mijozlar';
       map.putIfAbsent(key, () => []).add(s);
     }
 
@@ -673,10 +772,14 @@ class _DebtsScreenState extends State<DebtsScreen> {
           onPay: (s) => _pay(s),
           onReceipt: (s) => ReceiptDialog.show(context, s),
           onSendGroupReminder: () {
-            final phone = g.value.firstWhere((s) => s.customerPhone?.isNotEmpty == true, orElse: () => g.value.first).customerPhone;
+            final phone = g.value
+                .firstWhere((s) => s.customerPhone?.isNotEmpty == true,
+                    orElse: () => g.value.first)
+                .customerPhone;
             _remind(
               phone,
-              SmsReminder.plain(SmsReminder.totalLetter(g.key, g.value, _units)),
+              SmsReminder.plain(
+                  SmsReminder.totalLetter(g.key, g.value, _units)),
               () => _copyCustomerTotalReminder(g.key, g.value),
             );
           },
@@ -717,7 +820,7 @@ class _DebtsKpiCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: color.withOpacity(0.12),
+              color: color.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(icon, color: color, size: 19),
@@ -730,7 +833,10 @@ class _DebtsKpiCard extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: TextStyle(fontSize: 10.5, color: context.subtextColor, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                      fontSize: 10.5,
+                      color: context.subtextColor,
+                      fontWeight: FontWeight.w600),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -740,7 +846,10 @@ class _DebtsKpiCard extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     value,
-                    style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: context.inkColor),
+                    style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w900,
+                        color: context.inkColor),
                   ),
                 ),
               ],
@@ -767,14 +876,18 @@ class _DebtCheckCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final paidPercent = (sale.total > 0 ? (sale.paid / sale.total) : 0.0).clamp(0.0, 1.0);
-    final itemsSummary = sale.items.map((i) => '${i.productName} (${qty(i.quantity)})').join(', ');
+    final paidPercent =
+        (sale.total > 0 ? (sale.paid / sale.total) : 0.0).clamp(0.0, 1.0);
+    final itemsSummary = sale.items
+        .map((i) => '${i.productName} (${qty(i.quantity)})')
+        .join(', ');
 
     return Container(
       decoration: BoxDecoration(
         color: context.cardBg,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFEF4444).withOpacity(0.28)),
+        border:
+            Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.28)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -786,10 +899,16 @@ class _DebtCheckCard extends StatelessWidget {
               children: [
                 CircleAvatar(
                   radius: 20,
-                  backgroundColor: const Color(0xFFEF4444).withOpacity(0.12),
+                  backgroundColor:
+                      const Color(0xFFEF4444).withValues(alpha: 0.12),
                   child: Text(
-                    sale.customerName?.isNotEmpty == true ? sale.customerName![0].toUpperCase() : '#',
-                    style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFFEF4444), fontSize: 16),
+                    sale.customerName?.isNotEmpty == true
+                        ? sale.customerName![0].toUpperCase()
+                        : '#',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFFEF4444),
+                        fontSize: 16),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -801,22 +920,29 @@ class _DebtCheckCard extends StatelessWidget {
                         children: [
                           Flexible(
                             child: Text(
-                              sale.customerName?.isNotEmpty == true ? sale.customerName! : 'Nomsiz mijoz',
-                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                              sale.customerName?.isNotEmpty == true
+                                  ? sale.customerName!
+                                  : 'Nomsiz mijoz',
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w800, fontSize: 15),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           const SizedBox(width: 6),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
-                              color: context.borderColor.withOpacity(0.5),
+                              color: context.borderColor.withValues(alpha: 0.5),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
                               'Chek #${sale.id}',
-                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: context.subtextColor),
+                              style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: context.subtextColor),
                             ),
                           ),
                         ],
@@ -824,7 +950,8 @@ class _DebtCheckCard extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         '${sale.customerPhone ?? 'Tel yo‘q'} · ${formatDateTime(sale.createdAt ?? DateTime.now())}',
-                        style: TextStyle(fontSize: 11.5, color: context.subtextColor),
+                        style: TextStyle(
+                            fontSize: 11.5, color: context.subtextColor),
                       ),
                     ],
                   ),
@@ -834,11 +961,15 @@ class _DebtCheckCard extends StatelessWidget {
                   children: [
                     Text(
                       money(sale.debt),
-                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Color(0xFFEF4444)),
+                      style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFFEF4444)),
                     ),
                     Text(
                       'Jami: ${money(sale.total)}',
-                      style: TextStyle(fontSize: 11, color: context.subtextColor),
+                      style:
+                          TextStyle(fontSize: 11, color: context.subtextColor),
                     ),
                   ],
                 ),
@@ -851,19 +982,24 @@ class _DebtCheckCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: context.isDark ? const Color(0xFF1B2129) : const Color(0xFFF8FAFC),
+                  color: context.isDark
+                      ? const Color(0xFF1B2129)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.inventory_2_outlined, size: 14, color: AppColors.muted),
+                    const Icon(Icons.inventory_2_outlined,
+                        size: 14, color: AppColors.muted),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         itemsSummary,
-                        style: TextStyle(fontSize: 11.5, color: context.inkColor),
+                        style:
+                            TextStyle(fontSize: 11.5, color: context.inkColor),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -884,11 +1020,15 @@ class _DebtCheckCard extends StatelessWidget {
                   children: [
                     Text(
                       'To‘langan: ${money(sale.paid)} (${(paidPercent * 100).toStringAsFixed(0)}%)',
-                      style: TextStyle(fontSize: 11, color: context.subtextColor),
+                      style:
+                          TextStyle(fontSize: 11, color: context.subtextColor),
                     ),
                     Text(
                       'Qarz: ${money(sale.debt)}',
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFFEF4444)),
+                      style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFFEF4444)),
                     ),
                   ],
                 ),
@@ -897,7 +1037,8 @@ class _DebtCheckCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(4),
                   child: LinearProgressIndicator(
                     value: paidPercent,
-                    backgroundColor: const Color(0xFFEF4444).withOpacity(0.2),
+                    backgroundColor:
+                        const Color(0xFFEF4444).withValues(alpha: 0.2),
                     color: const Color(0xFF10B981),
                     minHeight: 6,
                   ),
@@ -918,10 +1059,19 @@ class _DebtCheckCard extends StatelessWidget {
               children: [
                 OutlinedButton.icon(
                   onPressed: onReminder,
-                  icon: Icon(SmsReminder.isSupported ? Icons.sms_rounded : Icons.send_rounded, size: 14),
-                  label: Text(SmsReminder.isSupported ? 'SMS yozish' : 'Eslatma xati (SMS)', style: const TextStyle(fontSize: 11.5)),
+                  icon: Icon(
+                      SmsReminder.isSupported
+                          ? Icons.sms_rounded
+                          : Icons.send_rounded,
+                      size: 14),
+                  label: Text(
+                      SmsReminder.isSupported
+                          ? 'SMS yozish'
+                          : 'Eslatma xati (SMS)',
+                      style: const TextStyle(fontSize: 11.5)),
                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                     visualDensity: VisualDensity.compact,
                   ),
                 ),
@@ -930,18 +1080,22 @@ class _DebtCheckCard extends StatelessWidget {
                   icon: const Icon(Icons.receipt_long_rounded, size: 14),
                   label: const Text('Chek', style: TextStyle(fontSize: 11.5)),
                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                     visualDensity: VisualDensity.compact,
                   ),
                 ),
                 FilledButton.icon(
                   onPressed: onPay,
                   icon: const Icon(Icons.payment_rounded, size: 15),
-                  label: const Text('Qarzni to‘lash', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                  label: const Text('Qarzni to‘lash',
+                      style:
+                          TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.neonLime,
                     foregroundColor: AppColors.ink,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     visualDensity: VisualDensity.compact,
                   ),
                 ),
@@ -980,7 +1134,10 @@ class _CustomerDebtGroupCardState extends State<_CustomerDebtGroupCard> {
   Widget build(BuildContext context) {
     final totalDebt = widget.sales.fold<double>(0, (a, b) => a + b.debt);
     final totalSum = widget.sales.fold<double>(0, (a, b) => a + b.total);
-    final phone = widget.sales.firstWhere((s) => s.customerPhone?.isNotEmpty == true, orElse: () => widget.sales.first).customerPhone;
+    final phone = widget.sales
+        .firstWhere((s) => s.customerPhone?.isNotEmpty == true,
+            orElse: () => widget.sales.first)
+        .customerPhone;
 
     return Container(
       decoration: BoxDecoration(
@@ -994,10 +1151,15 @@ class _CustomerDebtGroupCardState extends State<_CustomerDebtGroupCard> {
             onTap: () => setState(() => _expanded = !_expanded),
             leading: CircleAvatar(
               radius: 22,
-              backgroundColor: const Color(0xFFEF4444).withOpacity(0.12),
+              backgroundColor: const Color(0xFFEF4444).withValues(alpha: 0.12),
               child: Text(
-                widget.customerName.isNotEmpty ? widget.customerName[0].toUpperCase() : '#',
-                style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFFEF4444), fontSize: 18),
+                widget.customerName.isNotEmpty
+                    ? widget.customerName[0].toUpperCase()
+                    : '#',
+                style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFFEF4444),
+                    fontSize: 18),
               ),
             ),
             title: Row(
@@ -1005,7 +1167,8 @@ class _CustomerDebtGroupCardState extends State<_CustomerDebtGroupCard> {
                 Expanded(
                   child: Text(
                     widget.customerName,
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 15),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -1013,7 +1176,10 @@ class _CustomerDebtGroupCardState extends State<_CustomerDebtGroupCard> {
                 const SizedBox(width: 8),
                 Text(
                   money(totalDebt),
-                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFFEF4444)),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 16,
+                      color: Color(0xFFEF4444)),
                 ),
               ],
             ),
@@ -1024,26 +1190,34 @@ class _CustomerDebtGroupCardState extends State<_CustomerDebtGroupCard> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    phone != null && phone.isNotEmpty ? phone : 'Telefon raqamsiz',
-                    style: TextStyle(fontSize: 12, color: context.subtextColor, fontWeight: FontWeight.w500),
+                    phone != null && phone.isNotEmpty
+                        ? phone
+                        : 'Telefon raqamsiz',
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: context.subtextColor,
+                        fontWeight: FontWeight.w500),
                   ),
                   const SizedBox(height: 2),
                   Row(
                     children: [
                       Text(
                         '${widget.sales.length} ta chek',
-                        style: TextStyle(fontSize: 11, color: context.subtextColor),
+                        style: TextStyle(
+                            fontSize: 11, color: context.subtextColor),
                       ),
                       const SizedBox(width: 6),
                       Text(
                         '•',
-                        style: TextStyle(fontSize: 11, color: context.subtextColor),
+                        style: TextStyle(
+                            fontSize: 11, color: context.subtextColor),
                       ),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
                           'Jami xarid: ${money(totalSum)}',
-                          style: TextStyle(fontSize: 11, color: context.subtextColor),
+                          style: TextStyle(
+                              fontSize: 11, color: context.subtextColor),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -1054,7 +1228,9 @@ class _CustomerDebtGroupCardState extends State<_CustomerDebtGroupCard> {
               ),
             ),
             trailing: Icon(
-              _expanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+              _expanded
+                  ? Icons.keyboard_arrow_up_rounded
+                  : Icons.keyboard_arrow_down_rounded,
               color: context.subtextColor,
             ),
           ),
@@ -1065,10 +1241,19 @@ class _CustomerDebtGroupCardState extends State<_CustomerDebtGroupCard> {
               children: [
                 OutlinedButton.icon(
                   onPressed: widget.onSendGroupReminder,
-                  icon: Icon(SmsReminder.isSupported ? Icons.sms_rounded : Icons.send_rounded, size: 14),
-                  label: Text(SmsReminder.isSupported ? 'Umumiy SMS yozish' : 'Umumiy eslatma (SMS)', style: const TextStyle(fontSize: 11)),
+                  icon: Icon(
+                      SmsReminder.isSupported
+                          ? Icons.sms_rounded
+                          : Icons.send_rounded,
+                      size: 14),
+                  label: Text(
+                      SmsReminder.isSupported
+                          ? 'Umumiy SMS yozish'
+                          : 'Umumiy eslatma (SMS)',
+                      style: const TextStyle(fontSize: 11)),
                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     visualDensity: VisualDensity.compact,
                   ),
                 ),
@@ -1079,29 +1264,43 @@ class _CustomerDebtGroupCardState extends State<_CustomerDebtGroupCard> {
             const Divider(height: 1),
             for (final s in widget.sales)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 child: Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: context.isDark ? const Color(0xFF161B22) : const Color(0xFFF9FAFB),
+                    color: context.isDark
+                        ? const Color(0xFF161B22)
+                        : const Color(0xFFF9FAFB),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: context.borderColor.withOpacity(0.5)),
+                    border: Border.all(
+                        color: context.borderColor.withValues(alpha: 0.5)),
                   ),
                   child: Row(
                     children: [
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Chek #${s.id}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                          Text(formatDateTime(s.createdAt ?? DateTime.now()), style: TextStyle(fontSize: 11, color: context.subtextColor)),
+                          Text('Chek #${s.id}',
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w800, fontSize: 13)),
+                          Text(formatDateTime(s.createdAt ?? DateTime.now()),
+                              style: TextStyle(
+                                  fontSize: 11, color: context.subtextColor)),
                         ],
                       ),
                       const Spacer(),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text(money(s.debt), style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFEF4444), fontSize: 14)),
-                          Text('Jami: ${money(s.total)}', style: TextStyle(fontSize: 11, color: context.subtextColor)),
+                          Text(money(s.debt),
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFFEF4444),
+                                  fontSize: 14)),
+                          Text('Jami: ${money(s.total)}',
+                              style: TextStyle(
+                                  fontSize: 11, color: context.subtextColor)),
                         ],
                       ),
                       const SizedBox(width: 10),
@@ -1115,10 +1314,13 @@ class _CustomerDebtGroupCardState extends State<_CustomerDebtGroupCard> {
                         style: FilledButton.styleFrom(
                           backgroundColor: AppColors.neonLime,
                           foregroundColor: AppColors.ink,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 6),
                           visualDensity: VisualDensity.compact,
                         ),
-                        child: const Text('To‘lash', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                        child: const Text('To‘lash',
+                            style: TextStyle(
+                                fontSize: 11.5, fontWeight: FontWeight.w800)),
                       ),
                     ],
                   ),
