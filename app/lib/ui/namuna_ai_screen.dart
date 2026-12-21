@@ -6,6 +6,10 @@ import '../data/app_updater.dart';
 import 'namuna_ai_history.dart';
 import '../data/repository_factory.dart';
 
+/// Rejani tasdiqlash (confirm=true) yoki bekor qilish: server javobi {status, message, ...}.
+typedef ResolveAiAction = Future<Map<String, dynamic>> Function(
+    int actionId, bool confirm);
+
 typedef AskNamunaAi = Future<Map<String, dynamic>> Function(
     String question, String? previous);
 
@@ -39,13 +43,18 @@ class _Message {
 /// Namuna AI: admin savoliga dastur ma'lumotlaridan javob beradi va oynalarni ochadi.
 class NamunaAiScreen extends StatefulWidget {
   const NamunaAiScreen(
-      {super.key, required this.userId, required this.onOpen, this.ask});
+      {super.key,
+      required this.userId,
+      required this.onOpen,
+      this.ask,
+      this.resolveAction});
 
   final int userId;
 
   /// Bo'limni ochadi ('debts', 'stock' ...). Bunday bo'lim bo'lmasa `false`.
   final bool Function(String section) onOpen;
   final AskNamunaAi? ask;
+  final ResolveAiAction? resolveAction;
 
   @override
   State<NamunaAiScreen> createState() => _NamunaAiScreenState();
@@ -56,6 +65,8 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
   static final Map<int, List<_Message>> _history = {};
   // «Javob noto'g'ri» deb belgilangan savollar (qayta bosilmasin)
   static final Set<int> _markedWrong = {};
+  // Tasdiqlangan / bekor qilingan rejalar (tugmalar qayta bosilmasin)
+  static final Map<int, String> _resolved = {};
 
   static const _starters = [
     'Umumiy hisobot',
@@ -321,6 +332,7 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
                 ),
               ),
             ],
+            if (msg.data['action'] is Map) _buildActionCard(context, msg),
             if (msg.data['log_id'] is int) ...[
               const SizedBox(height: 4),
               Align(
@@ -352,6 +364,84 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
             ],
           ],
         ),
+      ),
+    );
+  }
+
+  Future<Map<String, dynamic>> _resolveOnServer(int id, bool confirm) async {
+    final res = await appApiClient
+        .post('/ai/actions/$id/${confirm ? 'confirm' : 'cancel'}');
+    return Map<String, dynamic>.from(res as Map);
+  }
+
+  Future<void> _resolve(int id, bool confirm) async {
+    setState(() => _resolved[id] = 'busy');
+    _Message reply;
+    try {
+      final out = await (widget.resolveAction ?? _resolveOnServer)(id, confirm);
+      final status = '${out['status']}';
+      _resolved[id] = status;
+      final text = '${out['message'] ?? status}';
+      reply = status == 'failed'
+          ? _Message.error(text)
+          : _Message.ai({'answer': text, 'understood': true});
+    } on ApiException catch (e) {
+      _resolved.remove(id);
+      reply = _Message.error('Bajarilmadi: ${e.message}');
+    } catch (_) {
+      _resolved.remove(id);
+      reply = _Message.error('Bajarilmadi: serverga ulanib bo‘lmadi.');
+    }
+    if (!mounted) return;
+    setState(() => _messages.add(reply));
+    _scrollDown();
+  }
+
+  Widget _buildActionCard(BuildContext context, _Message msg) {
+    final a = Map<String, dynamic>.from(msg.data['action'] as Map);
+    final id = a['id'] as int;
+    final state = _resolved[id];
+    final destructive = a['kind'] == 'destructive';
+    if (state != null && state != 'busy') {
+      final label = switch (state) {
+        'executed' => 'Bajarildi',
+        'cancelled' => 'Bekor qilindi',
+        'failed' => 'Bajarilmadi',
+        _ => state,
+      };
+      return Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Text('Holati: $label',
+            style: TextStyle(fontSize: 12.5, color: context.mutedColor)),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          FilledButton.icon(
+            onPressed: state == 'busy' ? null : () => _resolve(id, true),
+            style: destructive
+                ? FilledButton.styleFrom(
+                    backgroundColor: AppColors.danger,
+                    foregroundColor: Colors.white)
+                : null,
+            icon: Icon(
+                destructive ? Icons.warning_amber_rounded : Icons.check_rounded,
+                size: 18),
+            label: Text(destructive ? 'Ha, bekor qilinsin' : 'Tasdiqlash'),
+          ),
+          OutlinedButton(
+            onPressed: state == 'busy' ? null : () => _resolve(id, false),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: context.inkColor,
+              side: BorderSide(color: context.borderColor),
+            ),
+            child: Text(destructive ? 'Yo‘q, kerak emas' : 'Bekor qilish'),
+          ),
+        ],
       ),
     );
   }

@@ -177,11 +177,15 @@ class Reply:
     understood: bool = True
     navigate: bool = False
     suggestions: list[str] = field(default_factory=list)
+    tool: str | None = None  # qaysi vosita (function) ishlatildi — app/services/ai_tools.py
+    action: dict | None = None  # tasdiq kutayotgan amal (savdo, to'lov ...)
+    clarify: bool = False  # aniqlashtiruvchi savol
 
     def as_dict(self) -> dict:
         return {"answer": self.text, "rows": self.rows, "section": self.section,
                 "section_label": SECTIONS.get(self.section or ""), "navigate": self.navigate,
-                "understood": self.understood, "suggestions": self.suggestions}
+                "understood": self.understood, "suggestions": self.suggestions, "tool": self.tool,
+                "action": self.action, "clarify": self.clarify}
 
 
 def _month_range(y: int, mo: int) -> tuple[date, date]:
@@ -269,9 +273,10 @@ def parse_period(text: str, today: date) -> Period:
 # ---------------------------------------------------------------- asosiy sinf
 
 class NamunaAI:
-    def __init__(self, db: Session, now: datetime | None = None):
+    def __init__(self, db: Session, now: datetime | None = None, user: m.User | None = None):
         self.db = db
         self.today = (now or m.get_server_now()).date()
+        self.user = user  # amal rejalari shu foydalanuvchi nomidan (huquqi bilan) tuziladi
 
     # --- tushunish
     def ask(self, question: str, previous: str | None = None) -> dict:
@@ -281,7 +286,10 @@ class NamunaAI:
         self.category = None
         # Avval aniq so'zlar; topilmasa harf xatolari bilan («forda» -> «foyda»)
         self.fuzzy = False
-        reply = self._route() if self.toks else None
+        self.raw = question
+        reply = self._plan_action() if self.toks else None
+        if reply is None and self.toks:
+            reply = self._route()
         if reply is None and self.toks:
             self.fuzzy = True
             reply = self._route()
@@ -291,6 +299,8 @@ class NamunaAI:
             self.text = normalize(previous)
             self.toks = self.text.split()
             reply = self._route()
+        if reply is not None and reply.tool is None and reply.navigate:
+            reply.tool = "open_section"
         if reply is None:
             reply = Reply("Bu savolni tushunmadim. Savdo, foyda, qarz, ombor, mahsulot, mijoz, xodim, "
                           "xarajat, xarid, buyurtma yoki yetkazish haqida so‘rang.",
@@ -326,6 +336,11 @@ class NamunaAI:
         if self.word("salom", "assalomu", "assalom", "yordam", "help") and len(self.toks) <= 4:
             return Reply("Assalomu alaykum! Men Namuna AI. Dasturdagi savdo, qarz, ombor, mijoz va boshqa "
                          "ma’lumotlarni aytib beraman, kerakli oynani ochaman.", suggestions=EXAMPLES)
+        # O'chirish AI orqali qilinmaydi (nom aytilgan bo'lsa ham)
+        if self.has("ochir", "udali"):
+            return Reply("AI orqali hech narsa o‘chirilmaydi (mahsulot, mijoz, chek, xodim). Buni tegishli "
+                         "bo‘limda ruxsatingiz bo‘lsa o‘zingiz qilasiz. Chekni bekor qilish kerak bo‘lsa: "
+                         "«#12 chekni bekor qil, sabab: …» deb yozing.", tool="refused_delete")
         # 2. Aniq chek
         mt = (re.search(r"\b(?:chek|check)\w*(?: raqam\w*)? ?[#№]? ?(\d{1,8})\b(?! ?(?:kun|oy|ta|hafta))", self.text)
               or re.search(r"[#№] ?(\d{1,8})\b", self.text)
@@ -345,6 +360,8 @@ class NamunaAI:
         # 4. Mavzular (aniqroqlari oldinda)
         has, word = self.has, self.word
         most = word("eng", "top") or has("kop")
+        if has("mijoz", "klient", "xaridor") and (has("oxirgi", "songgi") or word("yangi")):
+            return self.recent_customers()
         if has("takror", "dublikat") or "ikki marta yozilgan" in self.text:
             return self.duplicate_customers()
         if has("qisman"):
@@ -424,6 +441,11 @@ class NamunaAI:
         if has("jami"):
             return self.summary()
         return None
+
+    def _plan_action(self) -> Reply | None:
+        """Savdo, to'lov, mijozni tahrirlash, chekni bekor qilish — faqat reja (ai_planner)."""
+        from .ai_planner import plan
+        return plan(self)
 
     # --- dastur haqida (app/ai_knowledge)
     ROLE_WORDS = {"admin": ("admin", "xojayin"), "boshliq": ("boshliq",), "kassir": ("kassir",),
@@ -1120,6 +1142,18 @@ class NamunaAI:
         text = f"{c.name}: qarzi {som(debt)}." if debt else f"{c.name}: qarzi yo‘q."
         return Reply(text, "debts" if debt else "customers", rows)
 
+    def recent_customers(self) -> Reply:
+        mt = re.search(r"\b(\d{1,3})\s*(ta)?\b", self.text)
+        n = min(int(mt[1]), 50) if mt and int(mt[1]) > 0 else LIMIT
+        items = self.db.scalars(select(m.Customer).order_by(m.Customer.created_at.desc(), m.Customer.id.desc())
+                                .limit(n)).all()
+        if not items:
+            return Reply("Hali mijoz qo‘shilmagan.", "customers")
+        debts = {d[0]: d[3] for d in self._debt_rows()}
+        return Reply(f"Oxirgi qo‘shilgan {len(items)} ta mijoz:", "customers",
+                     [row(c.name, "qarz " + som(debts[c.id]) if c.id in debts else "qarzi yo‘q",
+                          f"{c.phone or 'telefon yo‘q'}, {day(c.created_at)}") for c in items])
+
     def customers(self) -> Reply:
         total = self.db.scalar(select(func.count(m.Customer.id))) or 0
         rows = [row("Jami mijozlar", f"{total} ta"), row("Qarzdorlar", f"{len(self._debt_rows())} ta")]
@@ -1219,3 +1253,37 @@ class NamunaAI:
         return Reply(f"{self.p.label}: {sum(counts.values())} ta topshiriq, {counts.get('done', 0)} tasi tayyor.",
                      "production", [row(names.get(k, k).capitalize(), f"{v} ta") for k, v in counts.items()]
                      + [row("Chiqindi", qty(waste))])
+
+
+# Har bir javobga qaysi vosita (function) ishlatilgani yoziladi: ai_tools.TOOLS bilan bir xil nomlar
+_METHOD_TOOLS = {
+    "summary": "get_finance_summary", "sales": "get_sales", "receipt": "get_receipt", "receipts": "get_receipts_list",
+    "cash": "get_cash_in", "profit": "get_profit", "product_profit": "get_product_profit",
+    "compare": "compare_periods", "by_month": "get_sales_by_month", "expenses": "get_expenses",
+    "refunds": "get_refunds", "debts": "get_customer_debts", "overdue_debts": "get_overdue_debts",
+    "partial_payments": "get_partial_payments", "payment_history": "get_payment_history",
+    "supplier_debts": "get_supplier_debts", "purchases": "get_purchases", "stock": "get_warehouse_stock",
+    "low_stock": "get_low_stock", "unsold": "get_unsold_products", "stale_products": "get_stale_products",
+    "products": "get_products", "product": "get_product", "top_products": "get_top_products",
+    "services": "get_services", "customer": "search_customer", "customers": "get_customers",
+    "recent_customers": "get_recent_customers", "top_customers": "get_top_customers",
+    "duplicate_customers": "find_duplicate_customers", "staff": "get_employees", "employee": "get_employee",
+    "attendance": "get_attendance", "orders": "get_orders", "cancelled": "get_cancelled_sales",
+    "deliveries": "get_deliveries", "production": "get_production_status", "currency": "get_currency_rate",
+    "_about_program": "explain_program",
+}
+
+
+def _tag(fn, tool):
+    def wrapper(self, *a, **kw):
+        res = fn(self, *a, **kw)
+        if isinstance(res, Reply) and res.tool is None:
+            res.tool = tool
+        return res
+    wrapper.__name__ = fn.__name__
+    wrapper.__doc__ = fn.__doc__
+    return wrapper
+
+
+for _name, _tool in _METHOD_TOOLS.items():
+    setattr(NamunaAI, _name, _tag(getattr(NamunaAI, _name), _tool))

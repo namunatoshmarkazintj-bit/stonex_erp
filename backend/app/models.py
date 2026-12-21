@@ -409,3 +409,22 @@ class AiQuestionLog(Base):
     marked_wrong: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     feedback: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class AiAction(Base):
+    """Namuna AI taklif qilgan amal va uning auditi: AI faqat rejani yozadi, amal foydalanuvchi
+    tasdiqlagandan keyin oddiy server funksiyalari orqali bajariladi."""
+    __tablename__ = "ai_actions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    user_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    tool: Mapped[str] = mapped_column(String(48), index=True)
+    question: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    params_json: Mapped[str] = mapped_column(Text)
+    summary: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16), default="pending", index=True)  # pending | executed | failed | cancelled | expired
+    result_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    executed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

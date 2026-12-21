@@ -18,6 +18,7 @@ from .. import roles
 from ..database import get_db
 from ..deps import get_current_user
 from ..ai_knowledge import builder as knowledge
+from ..services import ai_tools
 from ..services.namuna_ai import NamunaAI
 
 router = APIRouter(prefix="/ai", tags=["ai"])
@@ -50,6 +51,9 @@ class AskOut(BaseModel):
     understood: bool = True
     suggestions: list[str] = []
     log_id: int | None = None
+    tool: str | None = None  # AI qaysi vositani (function) ishlatdi
+    action: dict | None = None  # tasdiq kutayotgan amal: POST /ai/actions/{id}/confirm
+    clarify: bool = False  # aniqlashtiruvchi savol
 
 
 class LogOut(BaseModel):
@@ -73,7 +77,7 @@ class FeedbackIn(BaseModel):
 
 @router.post("/ask", response_model=AskOut)
 def ask(data: AskIn, db: Session = Depends(get_db), user: m.User = Depends(_only_admin)):
-    out = NamunaAI(db).ask(data.question, data.previous)
+    out = NamunaAI(db, user=user).ask(data.question, data.previous)
     try:
         log = m.AiQuestionLog(
             user_id=user.id, user_name=user.full_name or user.username,
@@ -124,6 +128,43 @@ def feedback(log_id: int, data: FeedbackIn, db: Session = Depends(get_db), _: m.
     x.feedback = (data.comment or "").strip() or None
     db.commit()
     return _log_out(x)
+
+
+@router.get("/actions")
+def list_actions(limit: int = 100, db: Session = Depends(get_db), _: m.User = Depends(_only_admin)):
+    """AI taklif qilgan va bajargan amallar jurnali (audit): kim, qachon, nima, natija yoki xato."""
+    rows = db.scalars(select(m.AiAction).order_by(m.AiAction.id.desc()).limit(min(max(limit, 1), 1000))).all()
+    return [ai_tools.action_out(a) for a in rows]
+
+
+@router.post("/actions/{action_id}/confirm")
+def confirm_action(action_id: int, db: Session = Depends(get_db), user: m.User = Depends(_only_admin)):
+    """Foydalanuvchi tasdiqlagan rejani bajaradi (oddiy server funksiyalari va ularning tekshiruvlari bilan)."""
+    a = ai_tools.execute(db, user, action_id)
+    out = ai_tools.action_out(a)
+    out["message"] = (_done_text(out) if a.status == "executed" else f"Bajarilmadi: {a.error}")
+    return out
+
+
+@router.post("/actions/{action_id}/cancel")
+def cancel_action(action_id: int, db: Session = Depends(get_db), user: m.User = Depends(_only_admin)):
+    out = ai_tools.action_out(ai_tools.cancel(db, user, action_id))
+    out["message"] = "Amal bekor qilindi, hech narsa o'zgarmadi." if out["status"] == "cancelled" else \
+        f"Amal {out['status']} holatida."
+    return out
+
+
+def _done_text(a: dict) -> str:
+    res = a.get("result") or {}
+    if a["tool"] == "create_sale":
+        return f"Bajarildi: chek #{res.get('sale_id')} yaratildi."
+    if a["tool"] == "register_payment":
+        return "Bajarildi: to'lov kiritildi (" + ", ".join(f"chek #{p['sale_id']}" for p in res.get("payments", [])) + ")."
+    if a["tool"] == "update_customer":
+        return f"Bajarildi: mijoz #{res.get('customer_id')} yangilandi."
+    if a["tool"] == "cancel_sale":
+        return f"Bajarildi: chek #{res.get('sale_id')} bekor qilindi."
+    return "Bajarildi."
 
 
 @router.get("/knowledge")

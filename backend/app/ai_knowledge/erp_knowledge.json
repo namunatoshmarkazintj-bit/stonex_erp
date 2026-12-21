@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "generated_at": "2026-12-21T14:47:00+00:00",
+ "generated_at": "2026-12-21T15:01:03+00:00",
  "server_version": "3.1-ai-question-log",
  "roles": [
   {
@@ -542,6 +542,9 @@
     "POST /ai/ask",
     "GET /ai/log",
     "POST /ai/log/{log_id}/feedback",
+    "GET /ai/actions",
+    "POST /ai/actions/{action_id}/confirm",
+    "POST /ai/actions/{action_id}/cancel",
     "GET /ai/knowledge",
     "POST /ai/knowledge/refresh",
     "GET /ai/log/export"
@@ -846,7 +849,8 @@
     "ai"
    ],
    "tables": [
-    "ai_question_logs"
+    "ai_question_logs",
+    "ai_actions"
    ],
    "links": [
     "dashboard",
@@ -855,13 +859,18 @@
     "stock"
    ],
    "notes": [
-    "Faqat admin rolida ishlaydi (master ham kira olmaydi)."
+    "Faqat admin rolida ishlaydi (master ham kira olmaydi).",
+    "Vositalar ro'yxati: backend/app/services/ai_tools.py (TOOLS). O'qish, hisobot va oyna ochish bevosita; savdo yaratish, to'lov kiritish, mijozni tahrirlash va chekni bekor qilish faqat reja bo'lib ai_actions ga yoziladi va foydalanuvchi tasdiqlagandan keyin oddiy server funksiyalari bilan bajariladi.",
+    "Har bir vosita tegishli API yo'lining ruxsatiga bog'langan; o'chirish AI orqali qilinmaydi."
    ],
    "source": "backend/app/routers/ai.py, backend/app/services/namuna_ai.py",
    "api": [
     "POST /ai/ask",
     "GET /ai/log",
     "POST /ai/log/{log_id}/feedback",
+    "GET /ai/actions",
+    "POST /ai/actions/{action_id}/confirm",
+    "POST /ai/actions/{action_id}/cancel",
     "GET /ai/knowledge",
     "POST /ai/knowledge/refresh",
     "GET /ai/log/export"
@@ -2366,6 +2375,45 @@
    "module": "ai",
    "method": "POST",
    "path": "/ai/log/{log_id}/feedback",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "GET",
+   "path": "/ai/actions",
+   "summary": "AI taklif qilgan va bajargan amallar jurnali (audit): kim, qachon, nima, natija yoki xato.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "POST",
+   "path": "/ai/actions/{action_id}/confirm",
+   "summary": "Foydalanuvchi tasdiqlagan rejani bajaradi (oddiy server funksiyalari va ularning tekshiruvlari bilan).",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "POST",
+   "path": "/ai/actions/{action_id}/cancel",
    "summary": "",
    "access": {
     "level": "roles",
@@ -4248,6 +4296,104 @@
      "fk": []
     }
    ]
+  },
+  {
+   "name": "ai_actions",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "user_id",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": [
+      "users.id"
+     ]
+    },
+    {
+     "name": "user_name",
+     "type": "VARCHAR(128)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "tool",
+     "type": "VARCHAR(48)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "question",
+     "type": "VARCHAR(300)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "params_json",
+     "type": "TEXT",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "summary",
+     "type": "TEXT",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "status",
+     "type": "VARCHAR(16)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "result_json",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "error",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "expires_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "executed_at",
+     "type": "DATETIME",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
   }
  ],
  "known_issues": [
@@ -4438,8 +4584,8 @@
   ]
  },
  "stats": {
-  "api": 118,
-  "tables": 21,
+  "api": 121,
+  "tables": 22,
   "modules": 17
  }
 }

@@ -61,4 +61,61 @@ void main() {
     expect(opened, ['sales', 'stock']);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Amal rejasi: tasdiqlash natijani ko‘rsatadi, xato yashirilmaydi',
+      (tester) async {
+    final resolved = <List<Object>>[];
+    var nextId = 1;
+    Future<Map<String, dynamic>> ask(String q, String? prev) async => {
+          'answer': 'Savdo tayyor. Tasdiqlang.',
+          'rows': [
+            {'label': 'Chek summasi', 'value': '200 000 so‘m', 'note': null}
+          ],
+          'section': null,
+          'navigate': false,
+          'understood': true,
+          'suggestions': <String>[],
+          'tool': 'create_sale',
+          'action': {'id': nextId++, 'kind': 'write', 'status': 'pending'},
+        };
+    Future<Map<String, dynamic>> resolve(int id, bool confirm) async {
+      resolved.add([id, confirm]);
+      return id == 1
+          ? {'status': 'executed', 'message': 'Bajarildi: chek #9 yaratildi.'}
+          : {'status': 'failed', 'message': 'Bajarilmadi: omborda yetarli emas'};
+    }
+
+    tester.view.physicalSize = const Size(420, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: NamunaAiScreen(
+                userId: 77,
+                ask: ask,
+                resolveAction: resolve,
+                onOpen: (_) => true))));
+
+    await tester.enterText(find.byType(TextField), 'Krea dan 2 kv sot');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pumpAndSettle();
+    expect(find.text('Tasdiqlash'), findsOneWidget);
+    await tester.tap(find.text('Tasdiqlash'));
+    await tester.pumpAndSettle();
+    expect(resolved, [
+      [1, true]
+    ]);
+    expect(find.text('Bajarildi: chek #9 yaratildi.'), findsOneWidget);
+    expect(find.text('Holati: Bajarildi'), findsOneWidget);
+    expect(find.text('Tasdiqlash'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'yana sot');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tasdiqlash'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bajarilmadi: omborda yetarli emas'), findsOneWidget);
+    expect(find.text('Holati: Bajarilmadi'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

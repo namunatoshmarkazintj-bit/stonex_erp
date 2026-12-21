@@ -279,9 +279,15 @@ MODULES: list[dict] = [
         "menu_key": None,
         "screens": ["app/lib/ui/namuna_ai_screen.dart", "app/lib/ui/namuna_ai_history.dart"],
         "routers": ["ai"],
-        "tables": ["ai_question_logs"],
+        "tables": ["ai_question_logs", "ai_actions"],
         "links": ["dashboard", "finance", "sales", "stock"],
-        "notes": ["Faqat admin rolida ishlaydi (master ham kira olmaydi)."],
+        "notes": [
+            "Faqat admin rolida ishlaydi (master ham kira olmaydi).",
+            "Vositalar ro'yxati: backend/app/services/ai_tools.py (TOOLS). O'qish, hisobot va oyna ochish bevosita; "
+            "savdo yaratish, to'lov kiritish, mijozni tahrirlash va chekni bekor qilish faqat reja bo'lib "
+            "ai_actions ga yoziladi va foydalanuvchi tasdiqlagandan keyin oddiy server funksiyalari bilan bajariladi.",
+            "Har bir vosita tegishli API yo'lining ruxsatiga bog'langan; o'chirish AI orqali qilinmaydi.",
+        ],
         "source": "backend/app/routers/ai.py, backend/app/services/namuna_ai.py",
     },
 ]

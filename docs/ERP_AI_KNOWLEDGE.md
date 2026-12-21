@@ -87,6 +87,13 @@ Manba: `backend/app/services/namuna_ai.py`, `backend/app/routers/ai.py`.
 - **Dastur haqidagi savollar** (shu bilimlar bazasidan): «Qanday bo'limlar bor?», «Ombor bo'limi nima
   qiladi?», «Kassir nimalar qila oladi?».
 - **Buyruqlar:** «X oynasini och», «dasturni yangila».
+- **Amallar (3-bosqich, `backend/app/services/ai_tools.py`, `ai_planner.py`):** «Aliga Krea 044 dan
+  2 kv sot, to'liq naqd», «Validan 200 ming qarz to'lovi qabul qil», «Alining telefonini … ga
+  o'zgartir», «#12 chekni bekor qil, sabab: …». AI faqat reja tuzadi (`ai_actions`, holati
+  `pending`); amal **faqat foydalanuvchi «Tasdiqlash»ni bosgandan keyin** (`POST /ai/actions/{id}/confirm`)
+  ilova ishlatadigan server funksiyalari bilan bajariladi. Reja 15 daqiqada eskiradi, ikki marta
+  bajarilmaydi, xato bo'lsa «Bajarilmadi: sababi» deyiladi. O'chirish AI orqali qilinmaydi.
+  Jurnal: `GET /ai/actions`. Testlar: `backend/tests/test_ai_agent.py`.
 - **Xotira:** savollar va javoblar `ai_question_logs`ga yoziladi; admin «Javob noto'g'ri» deb belgilaydi
   va tarixni CSV qilib oladi.
 
@@ -105,7 +112,7 @@ Manba: `backend/app/services/namuna_ai.py`, `backend/app/routers/ai.py`.
 
 <!-- AVTOMATIK QISM: BOSHI -->
 
-_Koddan avtomatik yig'ildi: 2026-12-21T14:47:00+00:00 (server versiyasi 3.1-ai-question-log). Qo'lda tahrirlamang — `python scripts/build_ai_knowledge.py` qayta yozadi._
+_Koddan avtomatik yig'ildi: 2026-12-21T15:01:03+00:00 (server versiyasi 3.1-ai-question-log). Qo'lda tahrirlamang — `python scripts/build_ai_knowledge.py` qayta yozadi._
 
 ### Modullar (17 ta)
 
@@ -233,7 +240,7 @@ Alohida analitika bo'limi YO'Q. Tahliliy ma'lumotlar: Asosiy oyna (kartalar, gra
 
 - **Menyu ruxsat kaliti:** yo‘q
 - **Ekranlar:** —
-- **Server routerlari:** finance, ai (15 ta yo'l)
+- **Server routerlari:** finance, ai (18 ta yo'l)
 - **Jadvallar:** —
 - **Bog'liq bo'limlar:** Asosiy oyna (Dashboard), Moliya, Namuna AI
 - _Manba: app/lib/ui/home_shell.dart (_destinationsFor)_
@@ -319,10 +326,12 @@ Admin savollariga dastur ma'lumotlaridan javob beradi (bazani faqat o'qiydi) va 
 
 - **Menyu ruxsat kaliti:** yo‘q
 - **Ekranlar:** `app/lib/ui/namuna_ai_screen.dart`, `app/lib/ui/namuna_ai_history.dart`
-- **Server routerlari:** ai (6 ta yo'l)
-- **Jadvallar:** ai_question_logs
+- **Server routerlari:** ai (9 ta yo'l)
+- **Jadvallar:** ai_question_logs, ai_actions
 - **Bog'liq bo'limlar:** Asosiy oyna (Dashboard), Moliya, Savdolar (cheklar tarixi), Ombor
 - Faqat admin rolida ishlaydi (master ham kira olmaydi).
+- Vositalar ro'yxati: backend/app/services/ai_tools.py (TOOLS). O'qish, hisobot va oyna ochish bevosita; savdo yaratish, to'lov kiritish, mijozni tahrirlash va chekni bekor qilish faqat reja bo'lib ai_actions ga yoziladi va foydalanuvchi tasdiqlagandan keyin oddiy server funksiyalari bilan bajariladi.
+- Har bir vosita tegishli API yo'lining ruxsatiga bog'langan; o'chirish AI orqali qilinmaydi.
 - _Manba: backend/app/routers/ai.py, backend/app/services/namuna_ai.py_
 
 ### Rollar
@@ -380,7 +389,7 @@ Admin savollariga dastur ma'lumotlaridan javob beradi (bazani faqat o'qiydi) va 
 - **Uzoq sotilmagan:** omborda bor (stock > 0) mahsulotning oxirgi bekor qilinmagan sotuv sanasi; hech sotilmaganlar birinchi
 - **Haftalik:** «haftalik» = oxirgi 7 kun (Asosiy oyna kabi); «shu hafta» = dushanbadan bugungacha
 
-### API yo'llari (118 ta)
+### API yo'llari (121 ta)
 
 
 **auth**
@@ -575,6 +584,9 @@ Admin savollariga dastur ma'lumotlaridan javob beradi (bazani faqat o'qiydi) va 
 | POST | `/ai/ask` | admin — faqat admin (master ham emas) |  |
 | GET | `/ai/log` | admin — faqat admin (master ham emas) |  |
 | POST | `/ai/log/{log_id}/feedback` | admin — faqat admin (master ham emas) |  |
+| GET | `/ai/actions` | admin — faqat admin (master ham emas) | AI taklif qilgan va bajargan amallar jurnali (audit): kim, qachon, nima, natija yoki xato. |
+| POST | `/ai/actions/{action_id}/confirm` | admin — faqat admin (master ham emas) | Foydalanuvchi tasdiqlagan rejani bajaradi (oddiy server funksiyalari va ularning tekshiruvlari bilan). |
+| POST | `/ai/actions/{action_id}/cancel` | admin — faqat admin (master ham emas) |  |
 | GET | `/ai/knowledge` | admin — faqat admin (master ham emas) | AI bilimlar bazasi: modullar, rollar, ma'lum kamchiliklar va statistika (API/jadval ro'yxatisiz). |
 | POST | `/ai/knowledge/refresh` | admin — faqat admin (master ham emas) | Bilimlar bazasini ishlab turgan koddan qayta quradi (bazadagi ma'lumotga tegmaydi). |
 | GET | `/ai/log/export` | admin — faqat admin (master ham emas) |  |
@@ -586,7 +598,7 @@ Admin savollariga dastur ma'lumotlaridan javob beradi (bazani faqat o'qiydi) va 
 | GET | `/public/catalog` | ochiq (loginsiz) |  |
 | GET | `/public/catalog/{product_id}` | ochiq (loginsiz) |  |
 
-### Ma'lumotlar bazasi jadvallari (21 ta)
+### Ma'lumotlar bazasi jadvallari (22 ta)
 
 - **users** (14 ustun): id, username, full_name, password_hash, role, salary, salary_type, is_active, can_login, is_on_shift, is_archived, archived_at, archived_by_name, created_at
 - **attendance** (9 ustun): id, user_id →users.id, date, check_in, check_out, worked_hours, status, note, created_at
@@ -609,5 +621,6 @@ Admin savollariga dastur ma'lumotlaridan javob beradi (bazani faqat o'qiydi) va 
 - **studio_finished_products** (13 ustun): id, name, category, material_used, images_json, description, price, pricing_method, production_info, is_active, created_by →users.id, created_at, updated_at
 - **studio_designs** (22 ustun): id, title, room_type, original_image_url, result_image_url, ad_poster_url, prompt_used, ai_provider, ai_status, ai_message, placements_json, estimated_total, customer_id →customers.id, customer_name, customer_phone, notes, order_status, sale_id →sales.id, created_by →users.id, created_by_name, created_at, updated_at
 - **ai_question_logs** (12 ustun): id, user_id →users.id, user_name, question, previous, answer, rows_json, section, understood, marked_wrong, feedback, created_at
+- **ai_actions** (13 ustun): id, user_id →users.id, user_name, tool, question, params_json, summary, status, result_json, error, created_at, expires_at, executed_at
 
 <!-- AVTOMATIK QISM: OXIRI -->
