@@ -10,6 +10,7 @@ from .config import settings
 from .database import Base, engine, ensure_migrations
 from .routers import (
     ai,
+    public,
     attendance,
     auth,
     backup,
@@ -97,7 +98,7 @@ async def security_headers_middleware(request, call_next):
 
 app.mount("/uploads", StaticFiles(directory=str(uploads_dir)), name="uploads")
 
-for r in (ai, auth, users, products, stock, customers, sales, production, finance, notifications, attendance, deliveries, settings_router, backup, maintenance, studio):
+for r in (ai, public, auth, users, products, stock, customers, sales, production, finance, notifications, attendance, deliveries, settings_router, backup, maintenance, studio):
     app.include_router(r.router)
 
 
@@ -108,7 +109,7 @@ def root():
         "status": "online",
         "docs": "/docs",
         "ping": "/ping",
-        "version": "2.8-stay-signed-in",
+        "version": "2.9-public-catalog",
     }
 
 
