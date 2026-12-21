@@ -12,10 +12,30 @@ class ApiException implements Exception {
 }
 
 class ApiClient {
-  ApiClient(this.baseUrl) : _client = http.Client();
+  ApiClient(this.baseUrl, {http.Client? client}) : _client = client ?? http.Client();
   String baseUrl;
   String? token;
+
+  /// 30 kunlik kalit: access token eskirsa, login so'ramasdan yangisini oladi.
+  String? refreshToken;
+  Future<bool> Function()? onRefreshSession;
+  Future<bool>? _refreshInFlight;
   final http.Client _client;
+
+  /// Bir vaqtda kelgan bir nechta 401 uchun faqat bitta yangilash so'rovi.
+  Future<bool> _tryRefreshOnce() async {
+    final cb = onRefreshSession;
+    if (cb == null) return false;
+    final running = _refreshInFlight;
+    if (running != null) return running;
+    final fut = cb();
+    _refreshInFlight = fut;
+    try {
+      return await fut;
+    } finally {
+      if (identical(_refreshInFlight, fut)) _refreshInFlight = null;
+    }
+  }
 
   Future<dynamic> get(String path, {Map<String, String>? query}) => _send('GET', path, query: query);
   Future<dynamic> post(String path, {Object? body, Duration timeout = const Duration(seconds: 35)}) =>
@@ -97,7 +117,10 @@ class ApiClient {
   }
 
   Future<dynamic> _send(String method, String path,
-      {Map<String, String>? query, Object? body, Duration timeout = const Duration(seconds: 35)}) async {
+      {Map<String, String>? query,
+      Object? body,
+      Duration timeout = const Duration(seconds: 35),
+      bool retriedAfterRefresh = false}) async {
     baseUrl = AppConfig.apiBaseUrl;
     final uri = Uri.parse('$baseUrl$path').replace(queryParameters: query);
     final req = http.Request(method, uri)
@@ -111,6 +134,17 @@ class ApiClient {
       res = await http.Response.fromStream(await _client.send(req).timeout(timeout));
     } on Exception {
       throw ApiException('Serverga ulanib bo‘lmadi. Internet va server manzilini tekshiring.');
+    }
+
+    if (res.statusCode == 401 &&
+        !retriedAfterRefresh &&
+        token != null &&
+        !path.startsWith('/auth/login') &&
+        !path.startsWith('/auth/refresh')) {
+      if (await _tryRefreshOnce()) {
+        return _send(method, path,
+            query: query, body: body, timeout: timeout, retriedAfterRefresh: true);
+      }
     }
 
     final text = utf8.decode(res.bodyBytes);

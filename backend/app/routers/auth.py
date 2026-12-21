@@ -8,8 +8,14 @@ from ..config import settings
 from ..database import get_db
 from ..deps import get_current_user
 from ..models import Notification, User
-from ..schemas import LoginIn, LoginOut, UserOut
-from ..security import create_token, verify_password
+from ..schemas import LoginIn, LoginOut, RefreshIn, UserOut
+from ..security import (
+    create_refresh_token,
+    create_token,
+    decode_refresh_token,
+    password_stamp,
+    verify_password,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -88,12 +94,44 @@ def login(data: LoginIn, request: Request, db: Session = Depends(get_db)):
             raise HTTPException(403, "Bu akkaunt tanlangan rol uchun emas")
         _FAILED_ATTEMPTS.pop(rate_key, None)
         _BLOCKED_UNTIL.pop(rate_key, None)
-        token = create_token(str(user.id), settings.secret_key, settings.token_minutes)
-        return LoginOut(access_token=token, user=UserOut.model_validate(user))
+        return _issue_tokens(user)
     except HTTPException:
         raise
     except Exception:
         raise HTTPException(500, "Kirish jarayonida ichki xatolik yuz berdi")
+
+
+def _issue_tokens(user: User) -> LoginOut:
+    sub = str(user.id)
+    return LoginOut(
+        access_token=create_token(sub, settings.secret_key, settings.token_minutes),
+        refresh_token=create_refresh_token(sub, settings.secret_key, settings.refresh_minutes,
+                                           password_stamp(user.password_hash, settings.secret_key)),
+        user=UserOut.model_validate(user),
+    )
+
+
+@router.post("/refresh", response_model=LoginOut)
+def refresh_tokens(data: RefreshIn, db: Session = Depends(get_db)):
+    """Ilova login so'ramasdan sessiyani uzaytiradi. Bloklangan xodim yoki parol
+    almashtirilgan bo'lsa ishlamaydi — u holda qayta login kerak."""
+    unauth = HTTPException(401, "Sessiya muddati tugagan. Qayta kiring.")
+    claims = decode_refresh_token(data.refresh_token, settings.secret_key)
+    if claims is None:
+        raise unauth
+    try:
+        user = db.get(User, int(claims["sub"]))
+    except (KeyError, TypeError, ValueError):
+        raise unauth
+    if (
+        user is None
+        or not user.is_active
+        or not getattr(user, "can_login", True)
+        or getattr(user, "is_archived", False)
+        or claims.get("pw") != password_stamp(user.password_hash, settings.secret_key)
+    ):
+        raise unauth
+    return _issue_tokens(user)
 
 
 @router.get("/me", response_model=UserOut)

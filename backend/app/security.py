@@ -37,15 +37,42 @@ def verify_password(password: str, stored: str) -> bool:
         return False
 
 
-def create_token(subject: str, secret: str, minutes: int) -> str:
+def _sign(claims: dict, secret: str) -> str:
     header = _b64e(json.dumps({"alg": "HS256", "typ": "JWT"}).encode())
-    payload = _b64e(json.dumps({"sub": subject, "exp": int(time.time()) + minutes * 60}).encode())
+    payload = _b64e(json.dumps(claims).encode())
     sig = hmac.new(secret.encode(), f"{header}.{payload}".encode(), hashlib.sha256).digest()
     return f"{header}.{payload}.{_b64e(sig)}"
 
 
+def create_token(subject: str, secret: str, minutes: int) -> str:
+    return _sign({"sub": subject, "exp": int(time.time()) + minutes * 60}, secret)
+
+
+def password_stamp(password_hash: str, secret: str) -> str:
+    """Parol xeshining qisqa izi: parol almashsa, eski refresh tokenlar yaroqsiz bo'ladi."""
+    return _b64e(hmac.new(secret.encode(), (password_hash or "").encode(), hashlib.sha256).digest()[:12])
+
+
+def create_refresh_token(subject: str, secret: str, minutes: int, stamp: str) -> str:
+    """Uzoq muddatli token: faqat /auth/refresh da yangi access token olish uchun."""
+    return _sign({"sub": subject, "exp": int(time.time()) + minutes * 60, "typ": "refresh", "pw": stamp}, secret)
+
+
+def decode_refresh_token(token: str, secret: str) -> dict | None:
+    data = _claims(token, secret)
+    return data if data and data.get("typ") == "refresh" else None
+
+
 def decode_token(token: str, secret: str) -> str | None:
-    """Yaroqli bo'lsa subject (user id) qaytaradi, aks holda None."""
+    """Yaroqli access token bo'lsa subject (user id) qaytaradi, aks holda None."""
+    data = _claims(token, secret)
+    # Refresh token oddiy so'rovlar uchun kalit sifatida ishlamaydi
+    if data is None or data.get("typ", "access") != "access":
+        return None
+    return str(data["sub"])
+
+
+def _claims(token: str, secret: str) -> dict | None:
     try:
         header, payload, sig = token.split(".")
         expected = hmac.new(secret.encode(), f"{header}.{payload}".encode(), hashlib.sha256).digest()
@@ -54,6 +81,6 @@ def decode_token(token: str, secret: str) -> str | None:
         data = json.loads(_b64d(payload))
         if data["exp"] < time.time():
             return None
-        return str(data["sub"])
+        return data
     except Exception:
         return None

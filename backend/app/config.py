@@ -34,6 +34,8 @@ class Settings:
     database_url: str = _raw_db
     secret_key: str = os.getenv("SECRET_KEY", "dev-only-change-me")
     token_minutes: int = int(os.getenv("TOKEN_MINUTES", "720"))
+    # Ilova ishlatilgan sari yangilanadi: 30 kun ochilmasa, qayta login so'raladi
+    refresh_minutes: int = int(os.getenv("REFRESH_MINUTES", "43200"))
     admin_username: str = os.getenv("ADMIN_USERNAME", "admin")
     # Faqat bo'sh bazani boshlang'ich to'ldirishda ishlatiladi; berilmasa tasodifiy parol
     admin_password: str = os.getenv("ADMIN_PASSWORD") or secrets.token_urlsafe(24)

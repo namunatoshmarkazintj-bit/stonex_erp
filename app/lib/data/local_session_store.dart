@@ -25,10 +25,13 @@ class LocalSessionStore {
     }
   }
 
-  static void saveSession({required String token, required AppUser user}) {
+  static void saveSession(
+      {required String token, String? refreshToken, required AppUser user}) {
     try {
       final data = {
         'token': token,
+        if (refreshToken != null && refreshToken.isNotEmpty)
+          'refresh_token': refreshToken,
         'user': user.toJson(),
         'saved_at': DateTime.now().toIso8601String(),
       };
@@ -45,7 +48,7 @@ class LocalSessionStore {
     } catch (_) {}
   }
 
-  static ({String token, AppUser user})? loadSession() {
+  static ({String token, String? refreshToken, AppUser user})? loadSession() {
     try {
       // 1. Avval SharedPreferences'dan o'qish
       String? text = LocalStorageService.getString(_prefKey);
@@ -66,7 +69,11 @@ class LocalSessionStore {
       final token = data['token'] as String?;
       final userMap = data['user'] as Map<String, dynamic>?;
       if (token != null && token.isNotEmpty && userMap != null) {
-        return (token: token, user: AppUser.fromJson(userMap));
+        return (
+          token: token,
+          refreshToken: data['refresh_token'] as String?,
+          user: AppUser.fromJson(userMap),
+        );
       }
     } catch (_) {}
     return null;

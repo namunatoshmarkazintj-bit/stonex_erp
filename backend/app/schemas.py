@@ -33,8 +33,13 @@ class UserOut(ORM):
 
 class LoginOut(BaseModel):
     access_token: str
+    refresh_token: str | None = None
     token_type: str = "bearer"
     user: UserOut
+
+
+class RefreshIn(BaseModel):
+    refresh_token: str = Field(min_length=10, max_length=2000)
 
 
 class UserCreate(BaseModel):

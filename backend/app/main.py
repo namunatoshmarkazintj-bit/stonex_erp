@@ -108,7 +108,7 @@ def root():
         "status": "online",
         "docs": "/docs",
         "ping": "/ping",
-        "version": "2.7-namuna-ai",
+        "version": "2.8-stay-signed-in",
     }
 
 
