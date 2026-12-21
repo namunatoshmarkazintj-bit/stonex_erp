@@ -78,6 +78,12 @@ Manba: `backend/app/services/namuna_ai.py`, `backend/app/routers/ai.py`.
   kam qolgan va sotilmagan tovarlar, eng ko'p sotilgan mahsulotlar va mijozlar, xodimlar, davomat, maosh,
   buyurtmalar, bekor qilingan cheklar, yetkazish, ishlab chiqarish, dollar kursi, oyma-oy taqqoslash;
   nom bo'yicha mijoz, mahsulot, xodim, chek raqami; davrlar (bugun, kecha, hafta, oy, yil, sana, oy nomi).
+- **Biznes tahlil (2-bosqich):** o'lcham bo'yicha qoldiq va sotuv («120x60», «30×60» = «60×30»);
+  m2 qoldiq pachka va donaga aylantirib ko'rsatiladi, turli birliklar qo'shilmaydi; naqd / karta / bank
+  to'lovlari; qisman to'langan cheklar; muddati o'tgan nasiyalar (chek izohidagi «Nasiya muddati»);
+  to'lov tarixi (umumiy va mijoz bo'yicha); mahsulot bo'yicha foyda (sotuv paytidagi tannarx); uzoq
+  vaqtdan beri sotilmagan mahsulotlar; takroriy mijoz yozuvlari; «haftalik» = oxirgi 7 kun;
+  «X qanday hisoblanadi?» — formulalar. Aniq raqamli testlar: `backend/tests/test_ai_business.py`.
 - **Dastur haqidagi savollar** (shu bilimlar bazasidan): «Qanday bo'limlar bor?», «Ombor bo'limi nima
   qiladi?», «Kassir nimalar qila oladi?».
 - **Buyruqlar:** «X oynasini och», «dasturni yangila».
@@ -99,7 +105,7 @@ Manba: `backend/app/services/namuna_ai.py`, `backend/app/routers/ai.py`.
 
 <!-- AVTOMATIK QISM: BOSHI -->
 
-_Koddan avtomatik yig'ildi: 2026-12-21T14:37:33+00:00 (server versiyasi 3.1-ai-question-log). Qo'lda tahrirlamang — `python scripts/build_ai_knowledge.py` qayta yozadi._
+_Koddan avtomatik yig'ildi: 2026-12-21T14:47:00+00:00 (server versiyasi 3.1-ai-question-log). Qo'lda tahrirlamang — `python scripts/build_ai_knowledge.py` qayta yozadi._
 
 ### Modullar (17 ta)
 
@@ -336,6 +342,43 @@ Admin savollariga dastur ma'lumotlaridan javob beradi (bazani faqat o'qiydi) va 
 - **Master parolini almashtirish ishlamaydi.** Ilova PATCH /users/change-password-master ni chaqiradi, serverda bunday yo'l yo'q. _(app/lib/ui/master_permissions_screen.dart:133)_
 - **Ruxsat kaliti yo'q bo'lsa «ruxsat bor» deb olinadi.** RolePermissionsStore.can kalit topilmasa true qaytaradi: kassir va ish boshqaruvchida 'studio' kaliti yo'q, shuning uchun AI REKLAMA STUDIO menyusi ularga ko'rinadi. _(app/lib/data/role_permissions_store.dart (can, _defaultPermissions))_
 - **/setup-db ochiq.** Baza bo'sh bo'lsagina ishlaydi va javobda boshlang'ich parollarni qaytaradi; ma'lumot bor bazada hech narsa qilmaydi. _(backend/app/main.py (setup_db))_
+
+### Biznes bilimlari: tushunchalar va haqiqiy jadvallar
+
+| Tushuncha | Bazada | Tafsilot |
+|---|---|---|
+| Products (mahsulotlar) | products | name, category, sku/qr_code, unit (asosiy birlik: m2, dona, kg, metr, m), tile_length × tile_width (sm), thickness, box_pieces (pachkadagi dona), box_m2 (pachka m2), dona_m2 (1 dona m2), price (asosiy birlik narxi), cost_price (o'rtacha tannarx), sort, has_sorts, price_sort1/1_5/2, stock, min_stock, is_active, deleted_at |
+| Warehouse (ombor) | alohida jadval YO'Q: products.stock + stock_movements | Qoldiq products.stock da; har o'zgarish stock_movements: kind = opening, purchase, sale, production, raw_consumption, return, adjustment; qty_delta asosiy birlikda (+kirim/−chiqim) |
+| Sales (savdo) | sales + sale_items | sales: total, total_cost, paid, status (completed / order / cancelled / partially_returned / returned), note, created_at, customer_id, cashier_id, currency_rate, paid_uzs, paid_usd. sale_items: product_id, product_name, quantity (asosiy birlikda), unit_price, unit_cost (sotuv paytidagi tannarx), line_total |
+| Customers (mijozlar) | customers | name, phone, passport, photo_url, created_at. Ism va telefon noyob emas — takroriy yozuvlar bo'lishi mumkin |
+| Payments (to'lovlar) | payments (mijozdan) + purchase_payments (ta'minotchiga) | payments: sale_id, amount, method (naqd / karta / bank; eski yozuvlarda cash/card), created_at (dastlabki to'lov chek sanasida). purchase_payments: movement_id, amount, method |
+| Debts (qarzlar) | alohida jadval YO'Q: sales dan hisoblanadi | Mijoz qarzi = sales.total − sales.paid (paid < total, status ≠ cancelled). Nasiya muddati chek izohida «[Nasiya muddati: dd.mm.yyyy]». Ta'minotchiga qarz = xarid summasi − to'langani |
+| Production (ishlab chiqarish) | production_tasks | product_id, assigned_to, planned_qty, produced_qty, waste_qty, status (open / pending_approval / done / rejected), cut_length/cut_width/cut_pieces, order_id |
+| Expenses (xarajatlar) | expenses | type: expense (xarajat) / income (qo'shimcha kirim) / refund (mijozga qaytarilgan pul); category, amount, payment_method, created_at |
+| Employees (xodimlar) | users + attendance | users: full_name, role, salary, salary_type (monthly / daily / hourly / trip), is_active, is_archived. attendance: date, check_in, check_out, worked_hours, status |
+| Finance (moliya) | alohida jadval YO'Q: sales, payments, expenses dan hisoblanadi | Formulalar pastdagi «Ko'rsatkichlar» ro'yxatida |
+
+### O'lchov birliklari qoidalari
+
+- Har mahsulotning bitta ASOSIY birligi bor (products.unit). Narx, tannarx, qoldiq, sale_items.quantity va stock_movements.qty_delta — hammasi shu birlikda.
+- Pachka faqat sotishda m2 ga aylantiriladi: m2 = pachka × box_m2 (box_m2 bo'lmasa box_pieces × bo'yi × eni; u ham bo'lmasa 1.44). Dona: m2 = dona × dona_m2 (backend/app/services/sales.py to_base_qty, units.py).
+- Javobda m2 qoldiq pachka va donaga AYLANTIRIB ko'rsatiladi, lekin turli birlikdagi (m2, dona, kg) miqdorlar hech qachon bir-biriga qo'shilmaydi.
+- O'lcham bo'yi × eni sm da (tile_length × tile_width); 30×60 va 60×30 bir xil o'lcham deb olinadi.
+- Pul hamma joyda so'mda (sales.total); dollar to'lovlar paid_usd va currency_rate da alohida saqlanadi.
+
+### Ko'rsatkichlar formulalari
+
+- **Savdo (daromad):** Σ sales.total, status ≠ cancelled, created_at davr ichida
+- **To'langan (shu davr cheklaridan):** Σ min(sales.paid, sales.total) — Asosiy oynadagi «Kassaga tushgan pul» bilan bir xil
+- **Nasiyaga qolgan:** Σ (sales.total − sales.paid), paid < total, status ≠ cancelled
+- **Kassaga jami tushgan (tushum):** Σ payments.amount (davrda) − Σ expenses.amount (type = refund) — Moliya bilan bir xil
+- **Sof foyda:** savdo − Σ sales.total_cost − Σ expenses (type = expense)
+- **Mahsulot bo'yicha foyda:** Σ sale_items.line_total − Σ quantity × unit_cost (sotuv paytidagi tannarx); xarajatlar ayirilmaydi
+- **Ombordagi mahsulot qiymati:** Σ stock × cost_price (tannarxda) va Σ stock × price (sotuv narxida); xizmatlar va qoldig'i 0 dan kichiklar hisobga olinmaydi
+- **Kam qolgan:** stock ≤ min_stock (min_stock yo'q bo'lsa 15)
+- **Muddati o'tgan nasiya:** qarzi bor chek va izohidagi «Nasiya muddati» bugundan oldin
+- **Uzoq sotilmagan:** omborda bor (stock > 0) mahsulotning oxirgi bekor qilinmagan sotuv sanasi; hech sotilmaganlar birinchi
+- **Haftalik:** «haftalik» = oxirgi 7 kun (Asosiy oyna kabi); «shu hafta» = dushanbadan bugungacha
 
 ### API yo'llari (118 ta)
 

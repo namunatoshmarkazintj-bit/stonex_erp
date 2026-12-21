@@ -18,6 +18,7 @@ from pathlib import Path
 from fastapi.routing import APIRoute
 
 from .. import roles
+from .business import DATA_DICTIONARY, METRICS, UNIT_RULES
 from .modules import KNOWN_ISSUES, MODULES
 
 KNOWLEDGE_FILE = Path(__file__).resolve().parent / "erp_knowledge.json"
@@ -128,6 +129,7 @@ def build() -> dict:
         "api": api,
         "tables": tables,
         "known_issues": KNOWN_ISSUES,
+        "business": {"data_dictionary": DATA_DICTIONARY, "unit_rules": UNIT_RULES, "metrics": METRICS},
         "stats": {"api": len(api), "tables": len(tables), "modules": len(modules)},
     }
 

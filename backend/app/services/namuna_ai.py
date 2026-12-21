@@ -83,6 +83,68 @@ def qty(v, unit: str | None = None) -> str:
     return f"{s} {unit}" if unit else s
 
 
+def _dec(v) -> Decimal:
+    return Decimal(str(v)) if v is not None else ZERO
+
+
+def box_m2_of(p) -> Decimal:
+    """1 pachka necha m2: products.box_m2, bo'lmasa pachkadagi dona × bo'yi × eni (sales.to_base_qty kabi)."""
+    box = _dec(getattr(p, "box_m2", None))
+    if box <= 0 and p.box_pieces and p.tile_length and p.tile_width:
+        box = _dec(p.box_pieces) * _dec(p.tile_length) / 100 * _dec(p.tile_width) / 100
+    return box
+
+
+def dona_m2_of(p) -> Decimal:
+    """1 dona necha m2: products.dona_m2, bo'lmasa bo'yi × eni."""
+    d = _dec(getattr(p, "dona_m2", None))
+    if d <= 0 and p.tile_length and p.tile_width:
+        d = _dec(p.tile_length) / 100 * _dec(p.tile_width) / 100
+    return d
+
+
+def qty_full(p, q) -> str:
+    """Miqdor mahsulotning asosiy birligida (m2/dona/kg...); m2 bo'lsa pachka va donaga ham aylantiriladi.
+    Turli birliklar hech qachon bir-biriga qo'shilmaydi."""
+    base = qty(q, p.unit)
+    if (p.unit or "").lower() in ("m2", "m²", "kv.m"):
+        parts = []
+        box = box_m2_of(p)
+        if box > 0:
+            parts.append(f"{qty(_dec(q) / box)} pachka")
+        dona = dona_m2_of(p)
+        if dona > 0:
+            parts.append(f"{qty(_dec(q) / dona)} dona")
+        if parts:
+            return f"{base} (≈ {', '.join(parts)})"
+    return base
+
+
+def size_text(p) -> str:
+    if p.tile_length and p.tile_width:
+        return f"{qty(p.tile_length)}×{qty(p.tile_width)}"
+    return ""
+
+
+DUE_RE = re.compile(r"\[Nasiya muddati:\s*(\d{2})\.(\d{2})\.(\d{4})\]")
+
+
+def due_date(note: str | None) -> date | None:
+    """Nasiya muddati chek izohida saqlanadi: «[Nasiya muddati: dd.mm.yyyy]» (pos_screen.dart)."""
+    mt = DUE_RE.search(note or "")
+    if not mt:
+        return None
+    try:
+        return date(int(mt[3]), int(mt[2]), int(mt[1]))
+    except ValueError:
+        return None
+
+
+def phone_key(phone: str | None) -> str:
+    digits = re.sub(r"\D", "", phone or "")
+    return digits[-9:] if len(digits) >= 9 else ""
+
+
 def day(d) -> str:
     return d.strftime("%d.%m.%Y") if d else "—"
 
@@ -184,6 +246,8 @@ def parse_period(text: str, today: date) -> Period:
     if has("kecha"):
         d = today - timedelta(days=1)
         return Period(d, d, "Kecha")
+    if has("haftalik"):
+        return Period(today - timedelta(days=6), today, "Oxirgi 7 kun")
     if has("hafta"):
         a = today - timedelta(days=today.weekday())
         if past:
@@ -274,12 +338,25 @@ class NamunaAI:
             return about
         # 4. Nomi aytilgan mijoz / mahsulot / xodim
         self.category = self._category()
+        self.size, self.size_ids = self._size()
         named = self._named()
         if named:
             return named
         # 4. Mavzular (aniqroqlari oldinda)
         has, word = self.has, self.word
         most = word("eng", "top") or has("kop")
+        if has("takror", "dublikat") or "ikki marta yozilgan" in self.text:
+            return self.duplicate_customers()
+        if has("qisman"):
+            return self.partial_payments()
+        if has("muddat") and (has("qarz", "nasiya", "otgan", "kechik")):
+            return self.overdue_debts()
+        if has("tolov") and has("tarix", "royxat"):
+            return self.payment_history()
+        if has("sotil") and (has("uzoq", "qachondan", "beri") or "kop vaqt" in self.text):
+            return self.stale_products()
+        if has("foyda") and (has("mahsulot", "tovar") or word("qaysi") or self.category or self.size):
+            return self.product_profit()
         if has("solishtir", "taqqosla"):
             return self.compare()
         if has("oyma") or (has("oylar") or (word("qaysi") and word("oy", "oyda"))):
@@ -307,7 +384,7 @@ class NamunaAI:
             return self.profit()
         if has("xarajat", "chiqim", "rasxod"):
             return self.expenses()
-        if has("kassa", "naqd", "karta", "tolov"):
+        if has("kassa", "naqd", "karta", "tolov", "tushum"):
             return self.cash()
         if has("xizmat"):
             return self.services()
@@ -331,7 +408,7 @@ class NamunaAI:
             return self.orders()
         if has("narx"):
             return Reply("Qaysi mahsulotning narxi kerak? Nomini yozing.", "products")
-        if self.category:
+        if self.category or self.size:
             return self.top_products() if has("sotil", "sotuv", "savdo", "sotdik") or most else self.stock()
         if word("kim", "kimlar", "nima", "nimalar") and has("oldi", "olgan", "sotdik", "sotil", "xarid"):
             return self.receipts()
@@ -339,7 +416,7 @@ class NamunaAI:
             return self.cash()
         if has("umumiy", "hisobot", "statistika", "holat", "xulosa", "barcha", "hamma"):
             return self.summary()
-        if has("savdo", "sotuv", "sotil", "sotdik", "tushum", "daromad", "chek"):
+        if has("savdo", "sotuv", "sotil", "sotdik", "daromad", "chek"):
             return self.sales()
         if self._section():
             sec = self._section()
@@ -357,6 +434,8 @@ class NamunaAI:
     def _about_program(self) -> Reply | None:
         t = self.text
         cue_role = any(c in t for c in ("ruxsat", "huquq", "qila oladi", "nima qila", "nimalar qila", "kira oladi"))
+        if any(c in t for c in ("qanday hisoblan", "formulasi", "nimadan hisoblan", "qanday topiladi")):
+            return self._metric_help(t)
         cue_module = any(c in t for c in ("nima qiladi", "vazifasi", "qanday ishlaydi", "nimaga kerak",
                                           "nima uchun kerak", "haqida malumot", "tushuntir"))
         cue_list = any(c in t for c in ("bolimlar", "qanday bolim", "nima bolim", "dasturda nimalar",
@@ -384,6 +463,19 @@ class NamunaAI:
                          [row(mod["title"], "", mod["purpose"][:140]) for mod in k["modules"]],
                          suggestions=["Ombor bo‘limi nima qiladi?", "Kassir nimalar qila oladi?"])
         return None
+
+    def _metric_help(self, t: str) -> Reply:
+        from ..ai_knowledge.builder import load
+        metrics = load()["business"]["metrics"]
+        best = None
+        for x in metrics:
+            for w in x["words"]:
+                if normalize(w) in t and (best is None or len(w) > best[0]):
+                    best = (len(w), x)
+        if best:
+            return Reply(f"{best[1]['title']}: {best[1]['formula']}.", "finance")
+        return Reply("Ko‘rsatkichlar quyidagicha hisoblanadi:", "finance",
+                     [row(x["title"], "", x["formula"]) for x in metrics])
 
     def _module_help(self, mod: dict) -> Reply:
         rows = [row("Vazifasi", "", mod["purpose"])]
@@ -456,6 +548,20 @@ class NamunaAI:
                 if found is None or len(c) > len(found):
                     found = c
         return found
+
+    def _size(self) -> tuple[tuple[Decimal, Decimal] | None, set[int] | None]:
+        """«120x60», «120×60», «120 ga 60» → shu o'lchamdagi mahsulotlar (tartibi muhim emas: 30x60 = 60x30)."""
+        mt = re.search(r"\b(\d{2,3}(?:\.\d)?) ?(?:x|ga|na)? ?(\d{2,3}(?:\.\d)?)\b", self.text)
+        if not mt:
+            return None, None
+        a, b = Decimal(mt[1]), Decimal(mt[2])
+        if not (10 <= a <= 400 and 10 <= b <= 400):
+            return None, None
+        want = sorted((a, b))
+        ids = {pid for pid, l, w in self.db.execute(select(m.Product.id, m.Product.tile_length, m.Product.tile_width)
+                                                     .where(m.Product.tile_length.is_not(None)))
+               if l and w and sorted((_dec(l), _dec(w))) == want}
+        return (a, b), ids
 
     def _named(self) -> Reply | None:
         db = self.db
@@ -609,7 +715,13 @@ class NamunaAI:
         rows = [row(name or "Nomsiz mijoz", som(left), f"{phone or 'telefon yo‘q'}, {day(since)} dan beri")
                 for _, name, phone, left, since in data[:LIMIT]]
         more = f" Eng kattalari {LIMIT} tasi:" if len(data) > LIMIT else ""
-        return Reply(f"{len(data)} ta mijozning jami qarzi {som(total)}.{more}", "debts", rows)
+        dup = self._duplicate_groups()
+        debtor_ids = {d[0] for d in data}
+        if any(debtor_ids & {c.id for c in g} for g in dup):
+            rows.append(row("Diqqat", "", "Ba’zi qarzdorlar bir xil telefon bilan bir necha marta yozilgan: "
+                                         "«takroriy mijozlar» deb so‘rang."))
+        return Reply(f"{len(data)} ta mijozning jami qarzi {som(total)}.{more}", "debts", rows,
+                     suggestions=["Muddati o‘tgan qarzlar", "Qisman to‘langan cheklar"])
 
     def _purchases(self, *conds) -> list:
         from ..routers.stock import _legacy_supplier, _purchase_view
@@ -743,7 +855,8 @@ class NamunaAI:
     def _goods(self) -> list:
         return [p for p in self.db.scalars(select(m.Product).where(
             m.Product.is_active.is_(True), m.Product.deleted_at.is_(None)).order_by(m.Product.name))
-            if not self._is_service(p.category, p.name) and self.category in (None, p.category)]
+            if not self._is_service(p.category, p.name) and self.category in (None, p.category)
+            and (self.size_ids is None or p.id in self.size_ids)]
 
     def _sold(self) -> list:
         """(id, nomi, kategoriya, birlik, miqdor, summa) — davrda sotilganlar, summa bo'yicha."""
@@ -756,15 +869,21 @@ class NamunaAI:
             .order_by(s.desc())).all()
 
     def top_products(self, least: bool = False) -> Reply:
-        data = [d for d in self._sold() if not self._is_service(d[2], d[1]) and self.category in (None, d[2])]
+        data = [d for d in self._sold() if not self._is_service(d[2], d[1]) and self.category in (None, d[2])
+                and (self.size_ids is None or d[0] in self.size_ids)]
         if not data:
-            return Reply(f"{self.p.label}: sotilgan mahsulot yo‘q.", "sales")
+            return Reply(f"{self.p.label}{self._size_label()}: sotilgan mahsulot yo‘q.", "sales")
+        prods = {p.id: p for p in self.db.scalars(select(m.Product).where(m.Product.id.in_([d[0] for d in data[:LIMIT]])))}
         if least:
             data = data[::-1]
-        kind = f" ({self.category})" if self.category else ""
+        kind = (f" ({self.category})" if self.category else "") + self._size_label()
         return Reply(f"{self.p.label}{kind}: summa bo‘yicha eng {'kam' if least else 'ko‘p'} sotilgani — {data[0][1]}, "
                      f"{som(data[0][5])}.", "products",
-                     [row(f"{i}. {d[1]}", som(d[5]), qty(d[4], d[3])) for i, d in enumerate(data[:LIMIT], 1)])
+                     [row(f"{i}. {d[1]}", som(d[5]), qty_full(prods[d[0]], d[4]) if d[0] in prods else qty(d[4], d[3]))
+                      for i, d in enumerate(data[:LIMIT], 1)])
+
+    def _size_label(self) -> str:
+        return f" ({qty(self.size[0])}×{qty(self.size[1])})" if self.size else ""
 
     def services(self) -> Reply:
         data = [d for d in self._sold() if self._is_service(d[2], d[1])]
@@ -780,7 +899,7 @@ class NamunaAI:
         if not data:
             return Reply(f"{self.p.label}: ombordagi hamma mahsulotdan sotilgan.", "stock")
         return Reply(f"{self.p.label}: omborda bor, lekin sotilmagan {len(data)} ta mahsulot.", "stock",
-                     [row(p.name, qty(p.stock, p.unit), f"tannarxi {som(p.stock * (p.cost_price or 0))}")
+                     [row(p.name, qty_full(p, p.stock), f"tannarxi {som(p.stock * (p.cost_price or 0))}")
                       for p in data[:LIMIT]])
 
     def low_stock(self) -> Reply:
@@ -790,7 +909,7 @@ class NamunaAI:
             return Reply("Kam qolgan mahsulot yo‘q.", "stock")
         out = sum(1 for p in data if (p.stock or 0) <= 0)
         return Reply(f"{len(data)} ta mahsulot kam qolgan, shundan {out} tasi tugagan.", "stock",
-                     [row(p.name, qty(p.stock, p.unit), f"eng kam miqdor: {qty(p.min_stock)}" if p.min_stock else None)
+                     [row(p.name, qty_full(p, p.stock), f"eng kam miqdor: {qty(p.min_stock, p.unit)}" if p.min_stock else None)
                       for p in data[:LIMIT]])
 
     def stock(self) -> Reply:
@@ -798,9 +917,17 @@ class NamunaAI:
         cost = sum((p.stock * (p.cost_price or 0) for p in data), ZERO)
         price = sum((p.stock * (p.price or 0) for p in data), ZERO)
         top = sorted(data, key=lambda p: -(p.stock * (p.cost_price or 0)))[:LIMIT]
-        where = f"Omborda «{self.category}» bo‘yicha" if self.category else "Omborda"
+        where = (f"Omborda «{self.category}» bo‘yicha" if self.category else "Omborda") + self._size_label()
+        if self.size and not data:
+            return Reply(f"Omborda{self._size_label()} o‘lchamdagi mahsulot qolmagan "
+                         f"(bu o‘lchamda {len(self.size_ids or ())} xil mahsulot ro‘yxatda).", "stock")
+        units: dict[str, Decimal] = defaultdict(lambda: ZERO)
+        for p in data:
+            units[p.unit or "?"] += _dec(p.stock)
+        unit_rows = [row(f"Jami ({u})", qty(v, u)) for u, v in units.items()] if self.size or self.category else []
         return Reply(f"{where} {len(data)} xil mahsulot bor: tannarxda {som(cost)}, sotuv narxida {som(price)}.",
-                     "stock", [row(p.name, qty(p.stock, p.unit), som(p.stock * (p.cost_price or 0))) for p in top],
+                     "stock", unit_rows + [row(p.name, qty_full(p, p.stock), som(p.stock * (p.cost_price or 0)))
+                                           for p in top],
                      suggestions=["Qaysi tovar kam qoldi?", "Sotilmagan mahsulotlar"])
 
     def products(self) -> Reply:
@@ -817,18 +944,157 @@ class NamunaAI:
         sold = {d[0]: d for d in self._sold() if d[0] in set(ids)}
         if len(items) > 1:
             return Reply(f"{len(items)} ta mahsulot topildi.", "products",
-                         [row(p.name, qty(p.stock, p.unit), f"narxi {som(p.price)}") for p in items[:LIMIT]],
+                         [row(p.name, qty_full(p, p.stock), f"narxi {som(p.price)} / {p.unit}") for p in items[:LIMIT]],
                          suggestions=[p.name for p in items[:4]])
         p = items[0]
         d = sold.get(p.id)
-        rows = [row("Omborda", qty(p.stock, p.unit)), row("Sotuv narxi", som(p.price)),
-                row("Tannarxi", som(p.cost_price)),
-                row(f"Sotilgan ({self.p.label.lower()})", qty(d[4] if d else 0, p.unit), som(d[5] if d else 0))]
+        prof = self._profit_by_product({p.id}).get(p.id)
+        rows = [row("Omborda", qty_full(p, p.stock)), row("Sotuv narxi", som(p.price) + f" / {p.unit}"),
+                row("Tannarxi", som(p.cost_price) + f" / {p.unit}"),
+                row(f"Sotilgan ({self.p.label.lower()})", qty_full(p, d[4] if d else 0), som(d[5] if d else 0))]
+        if size_text(p):
+            rows.insert(0, row("O‘lchami", size_text(p) + " sm"))
+        if prof:
+            rows.append(row(f"Foyda ({self.p.label.lower()})", som(prof[2]), f"tannarx {som(prof[1])}"))
         for label, v in (("1-sort narxi", p.price_sort1), ("1.5-sort narxi", p.price_sort1_5),
                          ("2-sort narxi", p.price_sort2)):
             if p.has_sorts and v:
                 rows.append(row(label, som(v)))
-        return Reply(f"{p.name}: omborda {qty(p.stock, p.unit)}, narxi {som(p.price)}.", "products", rows)
+        return Reply(f"{p.name}: omborda {qty_full(p, p.stock)}, narxi {som(p.price)} / {p.unit}.", "products", rows)
+
+    def _profit_by_product(self, only: set[int] | None = None) -> dict[int, tuple]:
+        """{id: (tushum, tannarx, foyda, miqdor)} — sotuv paytidagi tannarx (sale_items.unit_cost) bo'yicha.
+        Qaytarishlar qatordan ayirilgan (sales.process_return), bekor qilinganlar hisobga olinmaydi."""
+        q = (select(m.SaleItem.product_id, func.sum(m.SaleItem.line_total),
+                    func.sum(m.SaleItem.quantity * m.SaleItem.unit_cost), func.sum(m.SaleItem.quantity))
+             .join(m.Sale, m.SaleItem.sale_id == m.Sale.id).where(*self._live()).group_by(m.SaleItem.product_id))
+        if only is not None:
+            q = q.where(m.SaleItem.product_id.in_(only))
+        out = {}
+        for pid, rev, cost, n in self.db.execute(q):
+            rev, cost = _dec(rev), _dec(cost)
+            out[pid] = (rev, cost, rev - cost, _dec(n))
+        return out
+
+    def product_profit(self) -> Reply:
+        goods = {p.id: p for p in self._goods()}
+        data = [(goods[pid], *v) for pid, v in self._profit_by_product(set(goods)).items() if pid in goods]
+        if not data:
+            return Reply(f"{self.p.label}{self._size_label()}: sotilgan mahsulot yo‘q, foyda hisoblanmadi.", "finance")
+        data.sort(key=lambda x: -x[3])
+        total = sum((x[3] for x in data), ZERO)
+        return Reply(f"{self.p.label}{self._size_label()}: mahsulotlardan jami foyda {som(total)} "
+                     f"(tushum − sotuv paytidagi tannarx, xarajatlar ayirilmagan). Eng foydalisi — {data[0][0].name}.",
+                     "finance", [row(f"{i}. {p.name}", som(prof), f"tushum {som(rev)}, sotildi {qty_full(p, n)}")
+                                 for i, (p, rev, cost, prof, n) in enumerate(data[:LIMIT], 1)])
+
+    def stale_products(self) -> Reply:
+        last = dict(self.db.execute(select(m.SaleItem.product_id, func.max(m.Sale.created_at))
+                                    .join(m.Sale, m.SaleItem.sale_id == m.Sale.id)
+                                    .where(m.Sale.status != "cancelled").group_by(m.SaleItem.product_id)).all())
+        data = [p for p in self._goods() if _dec(p.stock) > 0]
+        if not data:
+            return Reply("Omborda mahsulot yo‘q.", "stock")
+        far = datetime.combine(date(1900, 1, 1), time.min)
+        data.sort(key=lambda p: last.get(p.id) or far)
+        never = sum(1 for p in data if p.id not in last)
+
+        def note(p):
+            d = last.get(p.id)
+            return f"oxirgi sotuv {day(d)} ({(self.today - d.date()).days} kun oldin)" if d else "hech sotilmagan"
+        return Reply(f"Omborda bor {len(data)} xil mahsulotdan {never} tasi hech sotilmagan. "
+                     "Eng uzoq vaqt sotilmaganlari:", "stock",
+                     [row(p.name, qty_full(p, p.stock), note(p)) for p in data[:LIMIT]])
+
+    def partial_payments(self) -> Reply:
+        conds = [*self._live(), m.Sale.paid > 0, m.Sale.paid < m.Sale.total]
+        sales = self.db.scalars(select(m.Sale).options(selectinload(m.Sale.customer), selectinload(m.Sale.items))
+                                .where(*conds).order_by(m.Sale.id.desc())).all()
+        if not sales:
+            return Reply(f"{self.p.label}: qisman to‘langan chek yo‘q.", "debts")
+        total = sum((s.total for s in sales), ZERO)
+        paid = sum((s.paid for s in sales), ZERO)
+        rows = [row("Cheklar", f"{len(sales)} ta", f"jami {som(total)}"), row("To‘langan qismi", som(paid)),
+                row("Qolgan qarz", som(total - paid))] + self._sale_rows(sales[:LIMIT])
+        return Reply(f"{self.p.label}: {len(sales)} ta chek qisman to‘langan — {som(paid)} to‘landi, "
+                     f"{som(total - paid)} qarz qoldi.", "debts", rows)
+
+    def overdue_debts(self) -> Reply:
+        sales = self.db.scalars(select(m.Sale).options(selectinload(m.Sale.customer)).where(
+            m.Sale.status != "cancelled", m.Sale.paid < m.Sale.total)).all()
+        late, no_due, soon = [], 0, 0
+        for s in sales:
+            d = due_date(s.note)
+            if d is None:
+                no_due += 1
+            elif d < self.today:
+                late.append((s, d))
+            elif (d - self.today).days <= 7:
+                soon += 1
+        late.sort(key=lambda x: x[1])
+        total = sum((s.total - s.paid for s, _ in late), ZERO)
+        rows = [row(f"Chek #{s.id} — {s.customer.name if s.customer else 'Nomsiz mijoz'}", som(s.total - s.paid),
+                    f"muddati {day(d)}, {(self.today - d).days} kun o‘tdi"
+                    + (f", {s.customer.phone}" if s.customer and s.customer.phone else ""))
+                for s, d in late[:LIMIT]]
+        rows += [row("Muddati 7 kun ichida", f"{soon} ta chek"),
+                 row("Muddati belgilanmagan nasiyalar", f"{no_due} ta chek",
+                     "muddat chekda «Nasiya muddati» sifatida yozilgan bo‘lsagina hisoblanadi")]
+        if not late:
+            return Reply("Muddati o‘tgan nasiya yo‘q.", "debts", rows)
+        return Reply(f"{len(late)} ta chekning nasiya muddati o‘tgan, jami {som(total)}.", "debts", rows)
+
+    PAY_NAMES = {"cash": "Naqd", "naqd": "Naqd", "card": "Karta", "karta": "Karta", "bank": "Bank",
+                 "transfer": "Bank"}
+
+    def payment_history(self, customer_id: int | None = None) -> Reply:
+        conds = [*self.p.conds(m.Payment.created_at)]
+        q = (select(m.Payment, m.Sale).join(m.Sale, m.Payment.sale_id == m.Sale.id)
+             .options(selectinload(m.Sale.customer)).where(*conds))
+        if customer_id is not None:
+            q = q.where(m.Sale.customer_id == customer_id)
+        rows_db = self.db.execute(q.order_by(m.Payment.created_at.desc(), m.Payment.id.desc())).all()
+        if not rows_db:
+            return Reply(f"{self.p.label}: to‘lov topilmadi.", "debts")
+        total = sum((pay.amount for pay, _ in rows_db), ZERO)
+        return Reply(f"{self.p.label}: {len(rows_db)} ta to‘lov, jami {som(total)}. Oxirgilari:", "debts",
+                     [row(f"{day(pay.created_at)} — Chek #{s.id}", som(pay.amount),
+                          f"{s.customer.name if s.customer else 'Nomsiz mijoz'}, "
+                          f"{self.PAY_NAMES.get((pay.method or 'cash').lower(), pay.method)}")
+                      for pay, s in rows_db[:LIMIT]])
+
+    def _duplicate_groups(self) -> list[list]:
+        """Telefoni (oxirgi 9 raqam) yoki ismi bir xil bo'lgan mijozlar guruhlari."""
+        customers = self.db.scalars(select(m.Customer)).all()
+        groups: dict[str, list] = defaultdict(list)
+        for c in customers:
+            if phone_key(c.phone):
+                groups["t" + phone_key(c.phone)].append(c)
+        by_name: dict[str, list] = defaultdict(list)
+        for c in customers:
+            if normalize(c.name):
+                by_name[normalize(c.name)].append(c)
+        out, seen = [], set()
+        for g in list(groups.values()) + list(by_name.values()):
+            key = frozenset(c.id for c in g)
+            if len(g) > 1 and key not in seen:
+                seen.add(key)
+                out.append(g)
+        return out
+
+    def duplicate_customers(self) -> Reply:
+        groups = self._duplicate_groups()
+        if not groups:
+            return Reply("Takroriy mijoz yozuvlari topilmadi (telefon va ism bo‘yicha tekshirildi).", "customers")
+        debts = {d[0]: d[3] for d in self._debt_rows()}
+        rows = [row(" / ".join(f"{c.name} (#{c.id})" for c in g), f"{len(g)} ta yozuv",
+                    (f"telefon {g[0].phone}" if phone_key(g[0].phone) and len({phone_key(c.phone) for c in g}) == 1
+                     else "ismi bir xil")
+                    + (f", jami qarz {som(sum((debts.get(c.id, ZERO) for c in g), ZERO))}"
+                       if any(c.id in debts for c in g) else ""))
+                for g in groups[:LIMIT]]
+        return Reply(f"{len(groups)} ta guruhda takroriy mijoz yozuvi bor. Ularning qarzi va xaridlari alohida "
+                     "hisoblanmoqda — Mijozlar bo‘limida birlashtirish tavsiya etiladi.", "customers", rows)
 
     # --- odamlar
     def customer(self, ids: list[int]) -> Reply:
@@ -840,6 +1106,10 @@ class NamunaAI:
                          [row(c.name, "qarz " + som(debts[c.id]) if c.id in debts else "qarzi yo‘q", c.phone)
                           for c in items[:LIMIT]])
         c = self.db.get(m.Customer, ids[0])
+        if self.has("tolov") and self.has("tarix", "royxat", "qachon"):
+            res = self.payment_history(customer_id=c.id)
+            res.text = f"{c.name}: " + res.text
+            return res
         mine = [m.Sale.customer_id == c.id, *self._live()]
         bought = self._sum(m.Sale.total, *mine)
         debt = self._sum(m.Sale.total - m.Sale.paid, m.Sale.customer_id == c.id, m.Sale.status != "cancelled",

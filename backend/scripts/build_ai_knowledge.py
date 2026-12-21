@@ -52,6 +52,12 @@ def render(data: dict) -> str:
     out += ["### Rollar", ""] + [f"- `{r['code']}` — {r['title']}" for r in data["roles"]]
     out += ["", "### Kod tahlilida topilgan kamchiliklar", ""]
     out += [f"- **{i['title']}.** {i['detail']} _({i['source']})_" for i in data["known_issues"]]
+    b = data["business"]
+    out += ["", "### Biznes bilimlari: tushunchalar va haqiqiy jadvallar", "",
+            "| Tushuncha | Bazada | Tafsilot |", "|---|---|---|"]
+    out += [f"| {d['concept']} | {d['real']} | {d['detail'].replace('|', '/')} |" for d in b["data_dictionary"]]
+    out += ["", "### O'lchov birliklari qoidalari", ""] + [f"- {u}" for u in b["unit_rules"]]
+    out += ["", "### Ko'rsatkichlar formulalari", ""] + [f"- **{x['title']}:** {x['formula']}" for x in b["metrics"]]
     out += ["", f"### API yo'llari ({data['stats']['api']} ta)", ""]
     module = None
     for a in data["api"]:

@@ -178,7 +178,7 @@ class NamunaAITest(unittest.TestCase):
 
     def test_category_and_receipts(self):
         res = self.ask("granit qancha qoldi")
-        self.assertEqual([x["label"] for x in res["rows"]], ["Zumrad Kristal"])
+        self.assertEqual([x["label"] for x in res["rows"] if not x["label"].startswith("Jami")], ["Zumrad Kristal"])
         self.assertEqual([x["label"] for x in self.ask("eng ko‘p sotilgan kafel")["rows"]], ["1. Oltinrang Plita"])
         res = self.ask("kecha kim nima oldi")
         self.assertIn("Gulnora Sinova", res["rows"][0]["label"])
