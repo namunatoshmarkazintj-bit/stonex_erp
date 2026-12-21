@@ -279,12 +279,14 @@ class Reply:
     action: dict | None = None  # tasdiq kutayotgan amal (savdo, to'lov ...)
     clarify: bool = False  # aniqlashtiruvchi savol
     interpreted: str | None = None  # ma'no bo'yicha tushunilgan savol (ai_semantic)
+    chart: dict | None = None  # Phase 2: grafik / diagramma
 
     def as_dict(self) -> dict:
         return {"answer": self.text, "rows": self.rows, "section": self.section,
                 "section_label": SECTIONS.get(self.section or ""), "navigate": self.navigate,
                 "understood": self.understood, "suggestions": self.suggestions, "tool": self.tool,
-                "action": self.action, "clarify": self.clarify, "interpreted_as": self.interpreted}
+                "action": self.action, "clarify": self.clarify, "interpreted_as": self.interpreted,
+                "chart": self.chart}
 
 
 def _month_range(y: int, mo: int) -> tuple[date, date]:
@@ -489,6 +491,8 @@ class NamunaAI:
 
     # --- bir nechta topshiriq: «Bugungi savdoni ko'rsatib, qarzi bor mijozlarni ham chiqar»
     def _multi(self, text: str) -> Reply | None:
+        if any(w in text for w in ("grafik", "grafig", "diagramma", "dinamika", "chart")):
+            return None
         parts = split_tasks(self.raw)
         if len(parts) < 2:
             return None
@@ -700,7 +704,7 @@ class NamunaAI:
         most = word("eng", "top") or has("kop")
         if has("mijoz", "klient", "xaridor") and (has("oxirgi", "songgi") or word("yangi")):
             return self.recent_customers()
-        if has("takror", "dublikat") or "ikki marta yozilgan" in self.text:
+        if (has("takror", "dublikat") or "ikki marta yozilgan" in self.text) and not has("xarid", "sotib", "savdo"):
             return self.duplicate_customers()
         if has("qisman"):
             return self.partial_payments()
@@ -710,6 +714,14 @@ class NamunaAI:
             return self.payment_history()
         if has("sotil") and (has("uzoq", "qachondan", "beri") or "kop vaqt" in self.text):
             return self.stale_products()
+        # Phase 2: Prognozlash (Predictive AI), Grafiklar (Visual Analytics), Mijoz odatlari
+        pred = self._predictive_and_chart_route()
+        if pred is not None:
+            return pred
+        if has("mijoz", "xaridor") and has("odat", "takror"):
+            from . import ai_predictive
+            res = ai_predictive.customer_buying_habits(self.db, self.p.start, self.p.end, self.p.label)
+            return Reply(res["answer"], "customers", res["rows"], tool="customer_habits", chart=res.get("chart"))
         if has("foyda") and (has("mahsulot", "tovar") or word("qaysi") or self.category or self.size):
             return self.product_profit()
         if has("solishtir", "taqqosla"):
@@ -784,6 +796,56 @@ class NamunaAI:
     def _insights(self):
         from .ai_insights import Insights
         return Insights(self.db, now=self.now)
+
+    def _predictive_and_chart_route(self) -> Reply | None:
+        from . import ai_predictive
+        has = self.has
+        if has("prognoz", "bashorat") or (has("kelgusi", "keyingi") and has("savdo", "oy", "talab", "zaxira", "pul", "oqim")):
+            if has("mavsum"):
+                res = ai_predictive.seasonal_demand_analysis(self.db)
+                return Reply(res["answer"], "analytics", res["rows"], tool="seasonal_demand", chart=res.get("chart"))
+            if has("zaxira", "ombor"):
+                res = ai_predictive.forecast_stock_needed(self.db)
+                return Reply(res["answer"], "stock", res["rows"], tool="forecast_stock", chart=res.get("chart"))
+            if has("pul", "oqim", "kassa", "tushum"):
+                res = ai_predictive.forecast_cashflow(self.db)
+                return Reply(res["answer"], "finance", res["rows"], tool="forecast_cashflow", chart=res.get("chart"))
+            if has("talab", "mahsulot", "tovar"):
+                res = ai_predictive.forecast_demand(self.db)
+                return Reply(res["answer"], "analytics", res["rows"], tool="forecast_demand", chart=res.get("chart"))
+            res = ai_predictive.forecast_sales(self.db)
+            return Reply(res["answer"], "analytics", res["rows"], tool="forecast_sales", chart=res.get("chart"))
+
+        if has("mavsum"):
+            res = ai_predictive.seasonal_demand_analysis(self.db)
+            return Reply(res["answer"], "analytics", res["rows"], tool="seasonal_demand", chart=res.get("chart"))
+
+        if has("grafik", "grafig", "diagramma", "dinamika", "chart"):
+            if has("daromad", "xarajat", "chiqim"):
+                kind, sec = "income_expense", "finance"
+            elif has("ombor", "qoldiq"):
+                kind, sec = "warehouse_stock", "stock"
+            elif has("qarz", "nasiya"):
+                kind, sec = "debt_dynamics", "debts"
+            elif has("mahsulot", "reyting", "tovar"):
+                kind, sec = "product_ranking", "analytics"
+            else:
+                kind, sec = "sales_dynamics", "analytics"
+            res = ai_predictive.build_visual_chart(self.db, kind, self.p.start, self.p.end, self.p.label)
+            return Reply(res["answer"], sec, res["rows"], tool=f"chart_{kind}", chart=res.get("chart"))
+
+        if has("hisobot") and has("haftalik", "oylik", "ombor", "savdo", "moliya", "moliyaviy", "qarz", "qarzdorlik", "ishlab"):
+            if has("ombor"):
+                return self.stock()
+            if has("qarz", "qarzdorlik"):
+                return self.debts()
+            if has("ishlab"):
+                return self.production()
+            if has("moliya", "moliyaviy"):
+                return self.profit()
+            if has("savdo", "haftalik", "oylik"):
+                return self.sales()
+        return None
 
     def _insight_route(self) -> Reply | None:
         has, word, t = self.has, self.word, self.text

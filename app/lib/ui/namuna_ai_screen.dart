@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/api_client.dart';
 import '../data/app_updater.dart';
@@ -356,6 +357,11 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
             ),
             if (msg.rows.isNotEmpty) const SizedBox(height: 8),
             for (final r in msg.rows) _buildRow(context, r),
+            if (msg.data['chart'] is Map)
+              _buildChartCard(
+                context,
+                Map<String, dynamic>.from(msg.data['chart'] as Map),
+              ),
             if (msg.section != null && msg.sectionLabel != null) ...[
               const SizedBox(height: 10),
               OutlinedButton.icon(
@@ -449,6 +455,119 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
     if (!mounted) return;
     setState(() => _messages.add(reply));
     _scrollDown();
+  }
+
+  Widget _buildChartCard(BuildContext context, Map<String, dynamic> chart) {
+    final title = (chart['title'] ?? 'Grafik').toString();
+    final unit = (chart['unit'] ?? '').toString();
+    final rawSeries = (chart['series'] as List?) ?? const [];
+    if (rawSeries.isEmpty) return const SizedBox.shrink();
+    final items = rawSeries
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    double maxVal = 0;
+    for (final it in items) {
+      final v = (it['value'] as num?)?.toDouble().abs() ?? 0;
+      if (v > maxVal) maxVal = v;
+    }
+    if (maxVal <= 0) maxVal = 1;
+
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: context.isDark
+            ? const Color(0xFF161B22)
+            : const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: context.borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.bar_chart_rounded,
+                  size: 16, color: Color(0xFF10B981)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: context.inkColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          for (final it in items) ...[
+            Builder(builder: (_) {
+              final lbl = (it['label'] ?? '').toString();
+              final val = (it['value'] as num?)?.toDouble() ?? 0;
+              final isForecast = it['is_forecast'] == true;
+              final frac = (val.abs() / maxVal).clamp(0.0, 1.0);
+              final valStr = unit == 'so‘m'
+                  ? money(val)
+                  : '${val.toStringAsFixed(val == val.roundToDouble() ? 0 : 1)} $unit';
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 7),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            lbl,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: isForecast
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                              color: context.inkColor,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          valStr,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: isForecast
+                                ? const Color(0xFFF59E0B)
+                                : const Color(0xFF10B981),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: frac,
+                        minHeight: 7,
+                        backgroundColor: context.borderColor,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          isForecast
+                              ? const Color(0xFFF59E0B)
+                              : const Color(0xFF10B981),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ],
+        ],
+      ),
+    );
   }
 
   Widget _buildActionCard(BuildContext context, _Message msg) {

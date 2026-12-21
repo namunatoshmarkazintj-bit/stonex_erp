@@ -59,6 +59,7 @@ class AskOut(BaseModel):
     clarify: bool = False  # aniqlashtiruvchi savol
     context_used: bool = False  # oldingi so'rov filtrlandi («endi faqat 1-sortlarini»)
     interpreted_as: str | None = None  # ma'no bo'yicha tushunilgan savol
+    chart: dict | None = None  # Phase 2 visual analytics (grafik/diagramma)
     duration_ms: int | None = None
 
 
