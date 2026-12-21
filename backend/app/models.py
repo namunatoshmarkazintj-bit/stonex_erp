@@ -409,7 +409,49 @@ class AiQuestionLog(Base):
     understood: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
     marked_wrong: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     feedback: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # 5-bosqich: AI boshqaruv paneli uchun
+    conversation_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    tool: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)  # vergul bilan, bir nechta bo'lsa
+    duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    rating: Mapped[int] = mapped_column(Integer, default=0)  # 1 yaxshi, -1 noto'g'ri, 0 baholanmagan
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)  # ichki xato (javob baribir qaytadi)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class AiContext(Base):
+    """Suhbat konteksti (qisqa xotira): oxirgi savol qaysi vosita va qaysi filtrlar bilan javob olgani.
+    «Endi faqat 1-sortlarini ko'rsat» shu yozuv asosida oldingi so'rovni filtrlaydi. 30 daqiqada eskiradi."""
+    __tablename__ = "ai_contexts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    conversation_id: Mapped[str] = mapped_column(String(64), default="default")
+    state_json: Mapped[str] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+class AiUserPref(Base):
+    """Doimiy xotira: foydalanuvchining Namuna AI sozlamalari (javob shakli, ogohlantirishlar)."""
+    __tablename__ = "ai_user_prefs"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    answer_style: Mapped[str] = mapped_column(String(16), default="normal")  # short | normal | detailed
+    alerts_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+class AiLearnedPhrase(Base):
+    """Nazorat ostida o'rganish: «bu ibora = shu savol». Faqat admin tasdiqlagani (approved) ishlatiladi;
+    kod va baza tuzilmasi o'zgarmaydi, ibora faqat o'qish/hisobot/oyna ochish savoliga bog'lanadi."""
+    __tablename__ = "ai_learned_phrases"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    phrase: Mapped[str] = mapped_column(String(300), index=True)  # normalize() qilingan
+    meaning: Mapped[str] = mapped_column(String(300))  # AI tushunadigan savol
+    status: Mapped[str] = mapped_column(String(16), default="pending", index=True)  # pending|approved|rejected
+    source: Mapped[str] = mapped_column(String(32), default="feedback")  # feedback | auto | manual
+    source_log_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_by_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    reviewed_by_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class AiAction(Base):

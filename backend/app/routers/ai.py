@@ -6,6 +6,8 @@ va hammasini CSV qilib yuklab, AI qayerda xato qilayotganini tahlil qilishi mumk
 import csv
 import io
 import json
+import logging
+import time
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -18,7 +20,7 @@ from .. import roles
 from ..database import get_db
 from ..deps import get_current_user
 from ..ai_knowledge import builder as knowledge
-from ..services import ai_tools
+from ..services import ai_panel, ai_tools
 from ..services.namuna_ai import NamunaAI
 
 router = APIRouter(prefix="/ai", tags=["ai"])
@@ -34,6 +36,7 @@ def _only_admin(user: m.User = Depends(get_current_user)) -> m.User:
 class AskIn(BaseModel):
     question: str = Field(min_length=1, max_length=300)
     previous: str | None = Field(default=None, max_length=300)  # «o'tgan oychi?» kabi davomiy savollar uchun
+    conversation_id: str | None = Field(default=None, max_length=64)  # suhbat konteksti (ilova har suhbatga beradi)
 
 
 class AskRow(BaseModel):
@@ -54,6 +57,8 @@ class AskOut(BaseModel):
     tool: str | None = None  # AI qaysi vositani (function) ishlatdi
     action: dict | None = None  # tasdiq kutayotgan amal: POST /ai/actions/{id}/confirm
     clarify: bool = False  # aniqlashtiruvchi savol
+    context_used: bool = False  # oldingi so'rov filtrlandi («endi faqat 1-sortlarini»)
+    duration_ms: int | None = None
 
 
 class LogOut(BaseModel):
@@ -67,31 +72,80 @@ class LogOut(BaseModel):
     understood: bool
     marked_wrong: bool
     feedback: str | None = None
+    tool: str | None = None
+    duration_ms: int | None = None
+    rating: int = 0
+    error: str | None = None
     created_at: datetime
 
 
 class FeedbackIn(BaseModel):
     wrong: bool = True
     comment: str | None = Field(default=None, max_length=1000)
+    rating: int | None = Field(default=None, ge=-1, le=1)  # 1 yaxshi, -1 noto'g'ri
+    correct_question: str | None = Field(default=None, max_length=300)  # «aslida shuni so'ragandim»
+
+
+class SettingsIn(BaseModel):
+    answer_style: str | None = None  # short | normal | detailed
+    alerts_enabled: bool | None = None  # menga AI ogohlantirishlari ko'rinsinmi
+    alerts_global: bool | None = None  # AI ogohlantirishlari umuman yozilsinmi
+
+
+class PhraseIn(BaseModel):
+    phrase: str = Field(min_length=2, max_length=300)
+    meaning: str = Field(min_length=2, max_length=300)
+
+
+class ReviewIn(BaseModel):
+    meaning: str | None = Field(default=None, max_length=300)  # tasdiqlashdan oldin tuzatish mumkin
 
 
 @router.post("/ask", response_model=AskOut)
 def ask(data: AskIn, db: Session = Depends(get_db), user: m.User = Depends(_only_admin)):
-    out = NamunaAI(db, user=user).ask(data.question, data.previous)
+    started = time.perf_counter()
+    error = None
+    try:
+        ai = NamunaAI(db, user=user)
+        ai.style = ai_panel.get_pref(db, user).answer_style
+        out = ai.ask(data.question, data.previous, data.conversation_id)
+    except Exception as e:  # noqa: BLE001 — xato jurnalga yoziladi, foydalanuvchiga tushunarli javob
+        db.rollback()
+        logging.getLogger(__name__).exception("Namuna AI xatosi")
+        error = f"{type(e).__name__}: {e}"[:1000]
+        out = {"answer": "Ichki xato yuz berdi, javob berolmadim. Xato AI panelidagi «Xatolar» ro‘yxatiga yozildi.",
+               "rows": [], "section": None, "section_label": None, "navigate": False, "understood": False,
+               "suggestions": [], "tool": None, "action": None, "clarify": False}
+    out["duration_ms"] = int((time.perf_counter() - started) * 1000)
     try:
         log = m.AiQuestionLog(
             user_id=user.id, user_name=user.full_name or user.username,
             question=data.question.strip()[:300], previous=(data.previous or None),
             answer=out["answer"], rows_json=json.dumps(out["rows"], ensure_ascii=False),
             section=out["section"], understood=bool(out["understood"]),
+            conversation_id=data.conversation_id, tool=(out.get("tool") or None) and out["tool"][:64],
+            duration_ms=out["duration_ms"], error=error,
         )
         db.add(log)
         db.commit()
         out["log_id"] = log.id
+        ai_panel.auto_suggest(db, user, log)
     except Exception:
         # Yozib bo'lmasa ham javob beriladi
         db.rollback()
     return out
+
+
+@router.post("/context/reset")
+def reset_context(conversation_id: str | None = None, db: Session = Depends(get_db),
+                  user: m.User = Depends(_only_admin)):
+    """Yangi suhbat: qisqa xotira (oldingi so'rov filtrlari) tozalanadi. Doimiy sozlamalar qoladi."""
+    q = m.AiContext.__table__.delete().where(m.AiContext.user_id == user.id)
+    if conversation_id:
+        q = q.where(m.AiContext.conversation_id == conversation_id)
+    db.execute(q)
+    db.commit()
+    return {"status": "ok"}
 
 
 def _log_out(x: m.AiQuestionLog) -> LogOut:
@@ -101,7 +155,8 @@ def _log_out(x: m.AiQuestionLog) -> LogOut:
         rows = []
     return LogOut(id=x.id, user_name=x.user_name, question=x.question, previous=x.previous, answer=x.answer,
                   rows=rows, section=x.section, understood=x.understood, marked_wrong=x.marked_wrong,
-                  feedback=x.feedback, created_at=x.created_at)
+                  feedback=x.feedback, tool=x.tool, duration_ms=x.duration_ms, rating=x.rating or 0,
+                  error=x.error, created_at=x.created_at)
 
 
 def _query(db: Session, only: str | None, limit: int):
@@ -120,14 +175,65 @@ def list_log(only: str | None = Query(None, description="not_understood | wrong"
 
 
 @router.post("/log/{log_id}/feedback", response_model=LogOut)
-def feedback(log_id: int, data: FeedbackIn, db: Session = Depends(get_db), _: m.User = Depends(_only_admin)):
+def feedback(log_id: int, data: FeedbackIn, db: Session = Depends(get_db), user: m.User = Depends(_only_admin)):
     x = db.get(m.AiQuestionLog, log_id)
     if x is None:
         raise HTTPException(404, "Savol topilmadi")
-    x.marked_wrong = data.wrong
+    rating = data.rating if data.rating is not None else (-1 if data.wrong else 0)
+    x.rating = rating
+    x.marked_wrong = rating == -1
     x.feedback = (data.comment or "").strip() or None
     db.commit()
+    if data.correct_question:
+        # Faqat taklif: admin tasdiqlamaguncha AI buni ishlatmaydi
+        ai_panel.suggest_phrase(db, x.question, data.correct_question, "feedback", user, x.id)
     return _log_out(x)
+
+
+@router.get("/panel")
+def ai_panel_stats(days: int = 30, db: Session = Depends(get_db), _: m.User = Depends(_only_admin)):
+    """AI boshqaruv paneli: faoliyat, vositalar, amallar, xatolar, tezlik, baholar, bilimlar, o'rganish."""
+    return ai_panel.panel(db, days)
+
+
+@router.get("/settings")
+def get_settings(db: Session = Depends(get_db), user: m.User = Depends(_only_admin)):
+    return ai_panel.settings_out(db, user)
+
+
+@router.put("/settings")
+def put_settings(data: SettingsIn, db: Session = Depends(get_db), user: m.User = Depends(_only_admin)):
+    return ai_panel.update_settings(db, user, data.model_dump())
+
+
+@router.get("/learning")
+def list_learning(status_: str | None = Query(None, alias="status"), db: Session = Depends(get_db),
+                  _: m.User = Depends(_only_admin)):
+    """O'rganish takliflari: «bu ibora = shu savol». pending — tasdiq kutmoqda."""
+    q = select(m.AiLearnedPhrase).order_by(m.AiLearnedPhrase.id.desc()).limit(500)
+    if status_:
+        q = q.where(m.AiLearnedPhrase.status == status_)
+    return [ai_panel.phrase_out(x) for x in db.scalars(q)]
+
+
+@router.post("/learning", status_code=201)
+def add_learning(data: PhraseIn, db: Session = Depends(get_db), user: m.User = Depends(_only_admin)):
+    x = ai_panel.suggest_phrase(db, data.phrase, data.meaning, "manual", user)
+    if x is None:
+        raise HTTPException(409, "Bu ibora uchun taklif allaqachon bor yoki ma’no ibora bilan bir xil")
+    return ai_panel.phrase_out(x)
+
+
+@router.post("/learning/{phrase_id}/approve")
+def approve_learning(phrase_id: int, data: ReviewIn | None = None, db: Session = Depends(get_db),
+                     user: m.User = Depends(_only_admin)):
+    """Tasdiqlash: ma'no AI uchun tushunarli va faqat o'qish/hisobot/oyna ochish bo'lsa."""
+    return ai_panel.review_phrase(db, user, phrase_id, True, data.meaning if data else None)
+
+
+@router.post("/learning/{phrase_id}/reject")
+def reject_learning(phrase_id: int, db: Session = Depends(get_db), user: m.User = Depends(_only_admin)):
+    return ai_panel.review_phrase(db, user, phrase_id, False)
 
 
 @router.get("/actions")

@@ -250,6 +250,18 @@ def ensure_migrations():
                 conn.execute(text("ALTER TABLE expenses ADD COLUMN type VARCHAR(16) DEFAULT 'expense'"))
             if "payment_method" not in exp_columns:
                 conn.execute(text("ALTER TABLE expenses ADD COLUMN payment_method VARCHAR(16) DEFAULT 'cash'"))
+    if "ai_question_logs" in table_names:
+        ai_columns = [c["name"] for c in inspector.get_columns("ai_question_logs")]
+        with engine.begin() as conn:
+            for col, ddl in (
+                ("conversation_id", "VARCHAR(64) NULL"),
+                ("tool", "VARCHAR(64) NULL"),
+                ("duration_ms", "INTEGER NULL"),
+                ("rating", "INTEGER DEFAULT 0"),
+                ("error", "TEXT NULL"),
+            ):
+                if col not in ai_columns:
+                    conn.execute(text(f"ALTER TABLE ai_question_logs ADD COLUMN {col} {ddl}"))
     ensure_service_products()
     # Base64 rasmlarni faylga o'tkazish (agar fayl yo'q bo'lsa kesh faylini yaratish)
     try:

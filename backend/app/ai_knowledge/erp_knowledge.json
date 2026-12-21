@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "generated_at": "2026-12-21T15:24:41+00:00",
+ "generated_at": "2026-12-21T16:57:28+00:00",
  "server_version": "3.1-ai-question-log",
  "roles": [
   {
@@ -540,8 +540,16 @@
     "GET /finance/export",
     "GET /finance/currency-rate",
     "POST /ai/ask",
+    "POST /ai/context/reset",
     "GET /ai/log",
     "POST /ai/log/{log_id}/feedback",
+    "GET /ai/panel",
+    "GET /ai/settings",
+    "PUT /ai/settings",
+    "GET /ai/learning",
+    "POST /ai/learning",
+    "POST /ai/learning/{phrase_id}/approve",
+    "POST /ai/learning/{phrase_id}/reject",
     "GET /ai/actions",
     "POST /ai/actions/{action_id}/confirm",
     "POST /ai/actions/{action_id}/cancel",
@@ -845,7 +853,8 @@
    "menu_key": null,
    "screens": [
     "app/lib/ui/namuna_ai_screen.dart",
-    "app/lib/ui/namuna_ai_history.dart"
+    "app/lib/ui/namuna_ai_history.dart",
+    "app/lib/ui/namuna_ai_panel.dart"
    ],
    "routers": [
     "ai"
@@ -853,6 +862,9 @@
    "tables": [
     "ai_question_logs",
     "ai_actions",
+    "ai_contexts",
+    "ai_user_prefs",
+    "ai_learned_phrases",
     "notifications",
     "app_settings"
    ],
@@ -867,13 +879,24 @@
     "Vositalar ro'yxati: backend/app/services/ai_tools.py (TOOLS). O'qish, hisobot va oyna ochish bevosita; savdo yaratish, to'lov kiritish, mijozni tahrirlash va chekni bekor qilish faqat reja bo'lib ai_actions ga yoziladi va foydalanuvchi tasdiqlagandan keyin oddiy server funksiyalari bilan bajariladi.",
     "Har bir vosita tegishli API yo'lining ruxsatiga bog'langan; o'chirish AI orqali qilinmaydi.",
     "Biznes tahlili (backend/app/services/ai_insights.py): ombor (tugagan, kam qolgan, necha kunga yetishi — taxminiy), muddati o'tgan va muddatsiz eski nasiyalar, hisob-kitob xatolari, takroriy cheklar/to'lovlar/xaridlar/mijozlar, qoldiq va harakatlar farqi, savdo pasayishi, xarajat keskin oshishi, ishlab chiqarish. Har muammoga daraja (jiddiy/ogohlantirish/ma'lumot), dalil va tavsiya. GET /ai/insights, GET /ai/daily-report.",
-    "Ogohlantirishlar (backend/app/services/ai_events.py): savdoda yangi nasiya va qoldiq eng kam miqdordan pastga tushishi yoki tugashi; kuniga bir marta jiddiy muammolar. Faqat bildirishnoma (kind = ai_alert), faqat master/admin/boshliq ko'radi. AI hech qanday qarorni o'zi bajarmaydi."
+    "Ogohlantirishlar (backend/app/services/ai_events.py): savdoda yangi nasiya va qoldiq eng kam miqdordan pastga tushishi yoki tugashi; kuniga bir marta jiddiy muammolar. Faqat bildirishnoma (kind = ai_alert), faqat master/admin/boshliq ko'radi. AI hech qanday qarorni o'zi bajarmaydi.",
+    "Suhbat konteksti (ai_contexts, 30 daqiqa): «endi faqat 1-sortlarini ko'rsat» oldingi so'rovni filtrlaydi; bir nechta topshiriqli so'rov («savdoni ko'rsatib, qarzdorlarni ham chiqar») qismlarga bo'linadi; qisqartma va imlo xatolari tushuniladi.",
+    "Doimiy xotira (ai_user_prefs): javob shakli (qisqa/oddiy/batafsil), ogohlantirishlar. Boshqaruv paneli: GET /ai/panel (faoliyat, vositalar, amallar, xatolar, tezlik, baholar, bilimlar holati, token sarfi = 0).",
+    "Nazorat ostida o'rganish (ai_learned_phrases): fikr-mulohazadan faqat taklif; admin tasdiqlamaguncha ishlatilmaydi; faqat o'qish/hisobot/oyna ochishga bog'lanadi. Kod va baza tuzilmasi o'zgarmaydi."
    ],
    "source": "backend/app/routers/ai.py, backend/app/services/namuna_ai.py",
    "api": [
     "POST /ai/ask",
+    "POST /ai/context/reset",
     "GET /ai/log",
     "POST /ai/log/{log_id}/feedback",
+    "GET /ai/panel",
+    "GET /ai/settings",
+    "PUT /ai/settings",
+    "GET /ai/learning",
+    "POST /ai/learning",
+    "POST /ai/learning/{phrase_id}/approve",
+    "POST /ai/learning/{phrase_id}/reject",
     "GET /ai/actions",
     "POST /ai/actions/{action_id}/confirm",
     "POST /ai/actions/{action_id}/cancel",
@@ -2368,6 +2391,19 @@
   },
   {
    "module": "ai",
+   "method": "POST",
+   "path": "/ai/context/reset",
+   "summary": "Yangi suhbat: qisqa xotira (oldingi so'rov filtrlari) tozalanadi. Doimiy sozlamalar qoladi.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
    "method": "GET",
    "path": "/ai/log",
    "summary": "",
@@ -2383,6 +2419,97 @@
    "module": "ai",
    "method": "POST",
    "path": "/ai/log/{log_id}/feedback",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "GET",
+   "path": "/ai/panel",
+   "summary": "AI boshqaruv paneli: faoliyat, vositalar, amallar, xatolar, tezlik, baholar, bilimlar, o'rganish.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "GET",
+   "path": "/ai/settings",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "PUT",
+   "path": "/ai/settings",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "GET",
+   "path": "/ai/learning",
+   "summary": "O'rganish takliflari: «bu ibora = shu savol». pending — tasdiq kutmoqda.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "POST",
+   "path": "/ai/learning",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "POST",
+   "path": "/ai/learning/{phrase_id}/approve",
+   "summary": "Tasdiqlash: ma'no AI uchun tushunarli va faqat o'qish/hisobot/oyna ochish bo'lsa.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "POST",
+   "path": "/ai/learning/{phrase_id}/reject",
    "summary": "",
    "access": {
     "level": "roles",
@@ -4323,9 +4450,196 @@
      "fk": []
     },
     {
+     "name": "conversation_id",
+     "type": "VARCHAR(64)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "tool",
+     "type": "VARCHAR(64)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "duration_ms",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "rating",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "error",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
      "name": "created_at",
      "type": "DATETIME",
      "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "ai_contexts",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "user_id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": [
+      "users.id"
+     ]
+    },
+    {
+     "name": "conversation_id",
+     "type": "VARCHAR(64)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "state_json",
+     "type": "TEXT",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "updated_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "ai_user_prefs",
+   "columns": [
+    {
+     "name": "user_id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": [
+      "users.id"
+     ]
+    },
+    {
+     "name": "answer_style",
+     "type": "VARCHAR(16)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "alerts_enabled",
+     "type": "BOOLEAN",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "updated_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "ai_learned_phrases",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "phrase",
+     "type": "VARCHAR(300)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "meaning",
+     "type": "VARCHAR(300)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "status",
+     "type": "VARCHAR(16)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "source",
+     "type": "VARCHAR(32)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "source_log_id",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_by_name",
+     "type": "VARCHAR(128)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "reviewed_by_name",
+     "type": "VARCHAR(128)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "reviewed_at",
+     "type": "DATETIME",
+     "nullable": true,
      "primary_key": false,
      "fk": []
     }
@@ -4431,6 +4745,11 @@
   }
  ],
  "known_issues": [
+  {
+   "title": "Ba'zi API'lar rolni funksiya ichida tekshiradi",
+   "detail": "Masalan GET /users: rahbar bo'lmaganlarga faqat ishchilar ro'yxati beriladi, lekin bu tekshiruv dekoratorda emas, funksiya ichida. Bilimlar bazasi uni «kirgan har kim» deb ko'rsatadi. Namuna AI xodim, maosh va davomat vositalarida aniq rollarni (master, admin, boshliq, ish_boshqaruvchi) ishlatadi.",
+   "source": "backend/app/routers/users.py (list_users), backend/app/services/ai_tools.py (Tool.roles)"
+  },
   {
    "title": "Rollar ruxsatini har qanday xodim o'zgartira oladi",
    "detail": "POST /settings/permissions izohida «faqat Master va Admin» deyilgan, lekin kodda rol tekshiruvi yo'q. Ilova menyusiga ta'sir qiladi; server API'lari rolni alohida tekshiradi.",
@@ -4659,8 +4978,8 @@
   ]
  },
  "stats": {
-  "api": 123,
-  "tables": 22,
+  "api": 131,
+  "tables": 25,
   "modules": 17
  }
 }

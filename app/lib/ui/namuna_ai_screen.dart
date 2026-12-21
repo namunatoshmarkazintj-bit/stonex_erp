@@ -4,6 +4,7 @@ import '../core/theme.dart';
 import '../data/api_client.dart';
 import '../data/app_updater.dart';
 import 'namuna_ai_history.dart';
+import 'namuna_ai_panel.dart';
 import '../data/repository_factory.dart';
 
 /// Rejani tasdiqlash (confirm=true) yoki bekor qilish: server javobi {status, message, ...}.
@@ -67,6 +68,13 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
   static final Set<int> _markedWrong = {};
   // Tasdiqlangan / bekor qilingan rejalar (tugmalar qayta bosilmasin)
   static final Map<int, String> _resolved = {};
+  // «Yaxshi javob» deb baholanganlar
+  static final Set<int> _ratedGood = {};
+  // Suhbat identifikatori: server shu bo'yicha oldingi so'rovni eslaydi («endi faqat 1-sortlarini»)
+  static final Map<int, String> _conversation = {};
+
+  String get _conversationId => _conversation.putIfAbsent(
+      widget.userId, () => 'c${DateTime.now().microsecondsSinceEpoch}');
 
   static const _starters = [
     'Umumiy hisobot',
@@ -102,8 +110,11 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
 
   Future<Map<String, dynamic>> _askServer(
       String question, String? previous) async {
-    final res = await appApiClient
-        .post('/ai/ask', body: {'question': question, 'previous': previous});
+    final res = await appApiClient.post('/ai/ask', body: {
+      'question': question,
+      'previous': previous,
+      'conversation_id': _conversationId
+    });
     return Map<String, dynamic>.from(res as Map);
   }
 
@@ -172,6 +183,31 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
       _open(reply.section!);
     } else {
       _focus.requestFocus();
+    }
+  }
+
+  /// Yangi suhbat: ekran tozalanadi va serverdagi qisqa xotira (oldingi so'rov filtrlari) ham unutiladi.
+  void _newConversation() {
+    final old = _conversation.remove(widget.userId);
+    setState(_messages.clear);
+    if (old != null && widget.ask == null) {
+      appApiClient
+          .post(
+              '/ai/context/reset?conversation_id=${Uri.encodeQueryComponent(old)}')
+          .catchError((_) => null);
+    }
+  }
+
+  Future<void> _rateGood(int logId) async {
+    try {
+      await appApiClient
+          .post('/ai/log/$logId/feedback', body: {'wrong': false, 'rating': 1});
+      if (mounted) setState(() => _ratedGood.add(logId));
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
     }
   }
 
@@ -341,21 +377,39 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
                     ? Text('Noto‘g‘ri deb belgilandi, tahlil qilinadi',
                         style: TextStyle(
                             fontSize: 11.5, color: context.mutedColor))
-                    : TextButton.icon(
-                        onPressed: () async {
-                          final id = msg.data['log_id'] as int;
-                          if (await markAiAnswerWrong(context, id) && mounted) {
-                            setState(() => _markedWrong.add(id));
-                          }
-                        },
-                        icon:
-                            const Icon(Icons.thumb_down_alt_outlined, size: 15),
-                        label: const Text('Javob noto‘g‘ri',
-                            style: TextStyle(fontSize: 12)),
-                        style: TextButton.styleFrom(
-                            foregroundColor: context.mutedColor,
-                            visualDensity: VisualDensity.compact),
-                      ),
+                    : _ratedGood.contains(msg.data['log_id'])
+                        ? Text('Rahmat, baholandi',
+                            style: TextStyle(
+                                fontSize: 11.5, color: context.mutedColor))
+                        : Wrap(children: [
+                            TextButton.icon(
+                              onPressed: () =>
+                                  _rateGood(msg.data['log_id'] as int),
+                              icon: const Icon(Icons.thumb_up_alt_outlined,
+                                  size: 15),
+                              label: const Text('Yaxshi javob',
+                                  style: TextStyle(fontSize: 12)),
+                              style: TextButton.styleFrom(
+                                  foregroundColor: context.mutedColor,
+                                  visualDensity: VisualDensity.compact),
+                            ),
+                            TextButton.icon(
+                              onPressed: () async {
+                                final id = msg.data['log_id'] as int;
+                                if (await markAiAnswerWrong(context, id) &&
+                                    mounted) {
+                                  setState(() => _markedWrong.add(id));
+                                }
+                              },
+                              icon: const Icon(Icons.thumb_down_alt_outlined,
+                                  size: 15),
+                              label: const Text('Javob noto‘g‘ri',
+                                  style: TextStyle(fontSize: 12)),
+                              style: TextButton.styleFrom(
+                                  foregroundColor: context.mutedColor,
+                                  visualDensity: VisualDensity.compact),
+                            ),
+                          ]),
               ),
             ],
             if (last && msg.suggestions.isNotEmpty) ...[
@@ -488,6 +542,11 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
       child: Row(
         children: [
           IconButton(
+            tooltip: 'AI boshqaruv paneli',
+            onPressed: () => NamunaAiPanelDialog.show(context),
+            icon: Icon(Icons.insights_rounded, color: context.mutedColor),
+          ),
+          IconButton(
             tooltip: 'Savollar tarixi',
             onPressed: () => NamunaAiHistoryDialog.show(context),
             icon: Icon(Icons.history_rounded, color: context.mutedColor),
@@ -495,7 +554,7 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
           if (_messages.isNotEmpty)
             IconButton(
               tooltip: 'Suhbatni tozalash',
-              onPressed: _busy ? null : () => setState(_messages.clear),
+              onPressed: _busy ? null : _newConversation,
               icon:
                   Icon(Icons.delete_sweep_outlined, color: context.mutedColor),
             ),

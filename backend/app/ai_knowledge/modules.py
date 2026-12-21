@@ -277,9 +277,11 @@ MODULES: list[dict] = [
         "purpose": "Admin savollariga dastur ma'lumotlaridan javob beradi (bazani faqat o'qiydi) va oynalarni "
                    "ochadi; savollar tarixi va «javob noto'g'ri» belgilari saqlanadi.",
         "menu_key": None,
-        "screens": ["app/lib/ui/namuna_ai_screen.dart", "app/lib/ui/namuna_ai_history.dart"],
+        "screens": ["app/lib/ui/namuna_ai_screen.dart", "app/lib/ui/namuna_ai_history.dart",
+                    "app/lib/ui/namuna_ai_panel.dart"],
         "routers": ["ai"],
-        "tables": ["ai_question_logs", "ai_actions", "notifications", "app_settings"],
+        "tables": ["ai_question_logs", "ai_actions", "ai_contexts", "ai_user_prefs", "ai_learned_phrases",
+                   "notifications", "app_settings"],
         "links": ["dashboard", "finance", "sales", "stock"],
         "notes": [
             "Faqat admin rolida ishlaydi (master ham kira olmaydi).",
@@ -295,6 +297,13 @@ MODULES: list[dict] = [
             "Ogohlantirishlar (backend/app/services/ai_events.py): savdoda yangi nasiya va qoldiq eng kam "
             "miqdordan pastga tushishi yoki tugashi; kuniga bir marta jiddiy muammolar. Faqat bildirishnoma "
             "(kind = ai_alert), faqat master/admin/boshliq ko'radi. AI hech qanday qarorni o'zi bajarmaydi.",
+            "Suhbat konteksti (ai_contexts, 30 daqiqa): «endi faqat 1-sortlarini ko'rsat» oldingi so'rovni filtrlaydi; "
+            "bir nechta topshiriqli so'rov («savdoni ko'rsatib, qarzdorlarni ham chiqar») qismlarga bo'linadi; "
+            "qisqartma va imlo xatolari tushuniladi.",
+            "Doimiy xotira (ai_user_prefs): javob shakli (qisqa/oddiy/batafsil), ogohlantirishlar. Boshqaruv paneli: "
+            "GET /ai/panel (faoliyat, vositalar, amallar, xatolar, tezlik, baholar, bilimlar holati, token sarfi = 0).",
+            "Nazorat ostida o'rganish (ai_learned_phrases): fikr-mulohazadan faqat taklif; admin tasdiqlamaguncha "
+            "ishlatilmaydi; faqat o'qish/hisobot/oyna ochishga bog'lanadi. Kod va baza tuzilmasi o'zgarmaydi.",
         ],
         "source": "backend/app/routers/ai.py, backend/app/services/namuna_ai.py",
     },
@@ -302,6 +311,11 @@ MODULES: list[dict] = [
 
 # Kod tahlilida topilgan, hali tuzatilmagan xavf va kamchiliklar (2026-12-21)
 KNOWN_ISSUES: list[dict] = [
+    {"title": "Ba'zi API'lar rolni funksiya ichida tekshiradi",
+     "detail": "Masalan GET /users: rahbar bo'lmaganlarga faqat ishchilar ro'yxati beriladi, lekin bu tekshiruv "
+               "dekoratorda emas, funksiya ichida. Bilimlar bazasi uni «kirgan har kim» deb ko'rsatadi. Namuna AI "
+               "xodim, maosh va davomat vositalarida aniq rollarni (master, admin, boshliq, ish_boshqaruvchi) ishlatadi.",
+     "source": "backend/app/routers/users.py (list_users), backend/app/services/ai_tools.py (Tool.roles)"},
     {"title": "Rollar ruxsatini har qanday xodim o'zgartira oladi",
      "detail": "POST /settings/permissions izohida «faqat Master va Admin» deyilgan, lekin kodda rol "
                "tekshiruvi yo'q. Ilova menyusiga ta'sir qiladi; server API'lari rolni alohida tekshiradi.",

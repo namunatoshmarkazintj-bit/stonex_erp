@@ -10,9 +10,13 @@ from ..schemas import NotificationIn, NotificationOut
 router = APIRouter(prefix="/notifications", tags=["notifications"])
 
 
-def _hidden_kinds(user: m.User) -> tuple[str, ...]:
-    """Narx oshirilgani va Namuna AI ogohlantirishlari faqat rahbariyatga ko'rinadi."""
-    return () if user.role in (roles.MASTER, roles.ADMIN, roles.HEAD) else (m.NOTIF_PRICE_UP, m.NOTIF_AI)
+def _hidden_kinds(user: m.User, db: Session | None = None) -> tuple[str, ...]:
+    """Narx oshirilgani va Namuna AI ogohlantirishlari faqat rahbariyatga ko'rinadi.
+    Rahbar AI sozlamalarida ogohlantirishlarni o'chirgan bo'lsa, unga ham ko'rinmaydi."""
+    if user.role not in (roles.MASTER, roles.ADMIN, roles.HEAD):
+        return (m.NOTIF_PRICE_UP, m.NOTIF_AI)
+    pref = db.get(m.AiUserPref, user.id) if db is not None else None
+    return (m.NOTIF_AI,) if pref is not None and not pref.alerts_enabled else ()
 
 
 @router.get("", response_model=list[NotificationOut])
@@ -27,7 +31,7 @@ def list_notifications(
         daily_scan(db)
     stmt = (
         select(m.Notification)
-        .where(m.Notification.kind.not_in(_hidden_kinds(user)))
+        .where(m.Notification.kind.not_in(_hidden_kinds(user, db)))
         .order_by(m.Notification.id.desc())
         .limit(min(limit, 100))
     )
@@ -70,7 +74,7 @@ def mark_all_read(
     user: m.User = Depends(get_current_user),
 ):
     db.execute(update(m.Notification)
-               .where(m.Notification.kind.not_in(_hidden_kinds(user)))
+               .where(m.Notification.kind.not_in(_hidden_kinds(user, db)))
                .values(is_read=True))
     db.commit()
     return {"status": "ok"}

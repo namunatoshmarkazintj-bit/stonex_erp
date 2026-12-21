@@ -12,22 +12,34 @@ import '../data/repository_factory.dart';
 /// «Javob noto'g'ri»: izoh bilan belgilash. Muvaffaqiyatli bo'lsa true.
 Future<bool> markAiAnswerWrong(BuildContext context, int logId) async {
   final ctrl = TextEditingController();
+  final correct = TextEditingController();
   final comment = await showDialog<String>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: const Text('Javob noto‘g‘rimi?'),
       content: SizedBox(
         width: 400,
-        child: TextField(
-          controller: ctrl,
-          autofocus: true,
-          maxLines: 3,
-          maxLength: 1000,
-          decoration: const InputDecoration(
-            hintText:
-                'Nima noto‘g‘ri? Masalan: nasiya ko‘rinmadi, kassadagi summa boshqacha...',
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(
+            controller: ctrl,
+            autofocus: true,
+            maxLines: 3,
+            maxLength: 1000,
+            decoration: const InputDecoration(
+              hintText:
+                  'Nima noto‘g‘ri? Masalan: nasiya ko‘rinmadi, kassadagi summa boshqacha...',
+            ),
           ),
-        ),
+          TextField(
+            controller: correct,
+            maxLength: 300,
+            decoration: const InputDecoration(
+              labelText: 'Aslida nimani so‘ragandingiz? (ixtiyoriy)',
+              hintText: 'Masalan: Bugungi tushum',
+              helperText: 'AI panelida tasdiqlasangiz, AI buni o‘rganadi',
+            ),
+          ),
+        ]),
       ),
       actions: [
         TextButton(
@@ -39,11 +51,16 @@ Future<bool> markAiAnswerWrong(BuildContext context, int logId) async {
       ],
     ),
   );
+  final correctText = correct.text.trim();
   ctrl.dispose();
+  correct.dispose();
   if (comment == null) return false;
   try {
-    await appApiClient.post('/ai/log/$logId/feedback',
-        body: {'wrong': true, 'comment': comment});
+    await appApiClient.post('/ai/log/$logId/feedback', body: {
+      'wrong': true,
+      'comment': comment,
+      if (correctText.isNotEmpty) 'correct_question': correctText,
+    });
     return true;
   } on ApiException catch (e) {
     if (context.mounted) {

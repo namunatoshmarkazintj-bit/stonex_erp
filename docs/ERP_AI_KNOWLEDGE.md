@@ -110,6 +110,10 @@ Manba: `backend/app/services/namuna_ai.py`, `backend/app/routers/ai.py`.
   kam miqdordan pastga tushdi yoki tugadi; kuniga bir marta (rahbar bildirishnomalarni birinchi ochganda) —
   jiddiy muammolar va qisqa xulosa. Faqat bildirishnoma (`kind = ai_alert`), faqat master, admin, boshliq
   ko'radi; bir xil muammo qayta yozilmaydi. **AI hech qanday biznes qarorini o'zi bajarmaydi.**
+- **Professional agent (5-bosqich):** suhbat konteksti («endi faqat 1-sortlarini ko'rsat»), bir nechta
+  topshiriqli so'rovlar, qisqartma va imlo xatolari, rolga qarab ruxsat, javob shakli sozlamasi, AI
+  boshqaruv paneli (`GET /ai/panel`) va nazorat ostida o'rganish (`/ai/learning`, faqat admin tasdig'i
+  bilan). To'liq tavsif: `docs/NAMUNA_AI_AGENT.md`. Testlar: `backend/tests/test_ai_final.py` (119 holat).
 - **Xotira:** savollar va javoblar `ai_question_logs`ga yoziladi; admin «Javob noto'g'ri» deb belgilaydi
   va tarixni CSV qilib oladi.
 
@@ -131,7 +135,7 @@ Manba: `backend/app/services/namuna_ai.py`, `backend/app/routers/ai.py`.
 
 <!-- AVTOMATIK QISM: BOSHI -->
 
-_Koddan avtomatik yig'ildi: 2026-12-21T15:24:41+00:00 (server versiyasi 3.1-ai-question-log). Qo'lda tahrirlamang — `python scripts/build_ai_knowledge.py` qayta yozadi._
+_Koddan avtomatik yig'ildi: 2026-12-21T16:57:28+00:00 (server versiyasi 3.1-ai-question-log). Qo'lda tahrirlamang — `python scripts/build_ai_knowledge.py` qayta yozadi._
 
 ### Modullar (17 ta)
 
@@ -259,7 +263,7 @@ Alohida analitika bo'limi YO'Q. Tahliliy ma'lumotlar: Asosiy oyna (kartalar, gra
 
 - **Menyu ruxsat kaliti:** yo‘q
 - **Ekranlar:** —
-- **Server routerlari:** finance, ai (20 ta yo'l)
+- **Server routerlari:** finance, ai (28 ta yo'l)
 - **Jadvallar:** —
 - **Bog'liq bo'limlar:** Asosiy oyna (Dashboard), Moliya, Namuna AI
 - _Manba: app/lib/ui/home_shell.dart (_destinationsFor)_
@@ -344,15 +348,18 @@ Kunduzgi/tungi rejim, PIN qulf, chek printeri, korxona rekvizitlari, xizmat narx
 Admin savollariga dastur ma'lumotlaridan javob beradi (bazani faqat o'qiydi) va oynalarni ochadi; savollar tarixi va «javob noto'g'ri» belgilari saqlanadi.
 
 - **Menyu ruxsat kaliti:** yo‘q
-- **Ekranlar:** `app/lib/ui/namuna_ai_screen.dart`, `app/lib/ui/namuna_ai_history.dart`
-- **Server routerlari:** ai (11 ta yo'l)
-- **Jadvallar:** ai_question_logs, ai_actions, notifications, app_settings
+- **Ekranlar:** `app/lib/ui/namuna_ai_screen.dart`, `app/lib/ui/namuna_ai_history.dart`, `app/lib/ui/namuna_ai_panel.dart`
+- **Server routerlari:** ai (19 ta yo'l)
+- **Jadvallar:** ai_question_logs, ai_actions, ai_contexts, ai_user_prefs, ai_learned_phrases, notifications, app_settings
 - **Bog'liq bo'limlar:** Asosiy oyna (Dashboard), Moliya, Savdolar (cheklar tarixi), Ombor
 - Faqat admin rolida ishlaydi (master ham kira olmaydi).
 - Vositalar ro'yxati: backend/app/services/ai_tools.py (TOOLS). O'qish, hisobot va oyna ochish bevosita; savdo yaratish, to'lov kiritish, mijozni tahrirlash va chekni bekor qilish faqat reja bo'lib ai_actions ga yoziladi va foydalanuvchi tasdiqlagandan keyin oddiy server funksiyalari bilan bajariladi.
 - Har bir vosita tegishli API yo'lining ruxsatiga bog'langan; o'chirish AI orqali qilinmaydi.
 - Biznes tahlili (backend/app/services/ai_insights.py): ombor (tugagan, kam qolgan, necha kunga yetishi — taxminiy), muddati o'tgan va muddatsiz eski nasiyalar, hisob-kitob xatolari, takroriy cheklar/to'lovlar/xaridlar/mijozlar, qoldiq va harakatlar farqi, savdo pasayishi, xarajat keskin oshishi, ishlab chiqarish. Har muammoga daraja (jiddiy/ogohlantirish/ma'lumot), dalil va tavsiya. GET /ai/insights, GET /ai/daily-report.
 - Ogohlantirishlar (backend/app/services/ai_events.py): savdoda yangi nasiya va qoldiq eng kam miqdordan pastga tushishi yoki tugashi; kuniga bir marta jiddiy muammolar. Faqat bildirishnoma (kind = ai_alert), faqat master/admin/boshliq ko'radi. AI hech qanday qarorni o'zi bajarmaydi.
+- Suhbat konteksti (ai_contexts, 30 daqiqa): «endi faqat 1-sortlarini ko'rsat» oldingi so'rovni filtrlaydi; bir nechta topshiriqli so'rov («savdoni ko'rsatib, qarzdorlarni ham chiqar») qismlarga bo'linadi; qisqartma va imlo xatolari tushuniladi.
+- Doimiy xotira (ai_user_prefs): javob shakli (qisqa/oddiy/batafsil), ogohlantirishlar. Boshqaruv paneli: GET /ai/panel (faoliyat, vositalar, amallar, xatolar, tezlik, baholar, bilimlar holati, token sarfi = 0).
+- Nazorat ostida o'rganish (ai_learned_phrases): fikr-mulohazadan faqat taklif; admin tasdiqlamaguncha ishlatilmaydi; faqat o'qish/hisobot/oyna ochishga bog'lanadi. Kod va baza tuzilmasi o'zgarmaydi.
 - _Manba: backend/app/routers/ai.py, backend/app/services/namuna_ai.py_
 
 ### Rollar
@@ -368,6 +375,7 @@ Admin savollariga dastur ma'lumotlaridan javob beradi (bazani faqat o'qiydi) va 
 
 ### Kod tahlilida topilgan kamchiliklar
 
+- **Ba'zi API'lar rolni funksiya ichida tekshiradi.** Masalan GET /users: rahbar bo'lmaganlarga faqat ishchilar ro'yxati beriladi, lekin bu tekshiruv dekoratorda emas, funksiya ichida. Bilimlar bazasi uni «kirgan har kim» deb ko'rsatadi. Namuna AI xodim, maosh va davomat vositalarida aniq rollarni (master, admin, boshliq, ish_boshqaruvchi) ishlatadi. _(backend/app/routers/users.py (list_users), backend/app/services/ai_tools.py (Tool.roles))_
 - **Rollar ruxsatini har qanday xodim o'zgartira oladi.** POST /settings/permissions izohida «faqat Master va Admin» deyilgan, lekin kodda rol tekshiruvi yo'q. Ilova menyusiga ta'sir qiladi; server API'lari rolni alohida tekshiradi. _(backend/app/routers/settings.py (update_role_permissions))_
 - **Master parolini almashtirish ishlamaydi.** Ilova PATCH /users/change-password-master ni chaqiradi, serverda bunday yo'l yo'q. _(app/lib/ui/master_permissions_screen.dart:133)_
 - **Ruxsat kaliti yo'q bo'lsa «ruxsat bor» deb olinadi.** RolePermissionsStore.can kalit topilmasa true qaytaradi: kassir va ish boshqaruvchida 'studio' kaliti yo'q, shuning uchun AI REKLAMA STUDIO menyusi ularga ko'rinadi. _(app/lib/data/role_permissions_store.dart (can, _defaultPermissions))_
@@ -415,7 +423,7 @@ Admin savollariga dastur ma'lumotlaridan javob beradi (bazani faqat o'qiydi) va 
 - **Xarajat keskin oshishi:** tur bo'yicha oxirgi 30 kun vs oldingi 30 kun: +50% va kamida 100 000 so'm — ogohlantirish, +100% — jiddiy
 - **Haftalik:** «haftalik» = oxirgi 7 kun (Asosiy oyna kabi); «shu hafta» = dushanbadan bugungacha
 
-### API yo'llari (123 ta)
+### API yo'llari (131 ta)
 
 
 **auth**
@@ -608,8 +616,16 @@ Admin savollariga dastur ma'lumotlaridan javob beradi (bazani faqat o'qiydi) va 
 | Usul | Yo'l | Kim ishlata oladi | Izoh |
 |---|---|---|---|
 | POST | `/ai/ask` | admin — faqat admin (master ham emas) |  |
+| POST | `/ai/context/reset` | admin — faqat admin (master ham emas) | Yangi suhbat: qisqa xotira (oldingi so'rov filtrlari) tozalanadi. Doimiy sozlamalar qoladi. |
 | GET | `/ai/log` | admin — faqat admin (master ham emas) |  |
 | POST | `/ai/log/{log_id}/feedback` | admin — faqat admin (master ham emas) |  |
+| GET | `/ai/panel` | admin — faqat admin (master ham emas) | AI boshqaruv paneli: faoliyat, vositalar, amallar, xatolar, tezlik, baholar, bilimlar, o'rganish. |
+| GET | `/ai/settings` | admin — faqat admin (master ham emas) |  |
+| PUT | `/ai/settings` | admin — faqat admin (master ham emas) |  |
+| GET | `/ai/learning` | admin — faqat admin (master ham emas) | O'rganish takliflari: «bu ibora = shu savol». pending — tasdiq kutmoqda. |
+| POST | `/ai/learning` | admin — faqat admin (master ham emas) |  |
+| POST | `/ai/learning/{phrase_id}/approve` | admin — faqat admin (master ham emas) | Tasdiqlash: ma'no AI uchun tushunarli va faqat o'qish/hisobot/oyna ochish bo'lsa. |
+| POST | `/ai/learning/{phrase_id}/reject` | admin — faqat admin (master ham emas) |  |
 | GET | `/ai/actions` | admin — faqat admin (master ham emas) | AI taklif qilgan va bajargan amallar jurnali (audit): kim, qachon, nima, natija yoki xato. |
 | POST | `/ai/actions/{action_id}/confirm` | admin — faqat admin (master ham emas) | Foydalanuvchi tasdiqlagan rejani bajaradi (oddiy server funksiyalari va ularning tekshiruvlari bilan). |
 | POST | `/ai/actions/{action_id}/cancel` | admin — faqat admin (master ham emas) |  |
@@ -626,7 +642,7 @@ Admin savollariga dastur ma'lumotlaridan javob beradi (bazani faqat o'qiydi) va 
 | GET | `/public/catalog` | ochiq (loginsiz) |  |
 | GET | `/public/catalog/{product_id}` | ochiq (loginsiz) |  |
 
-### Ma'lumotlar bazasi jadvallari (22 ta)
+### Ma'lumotlar bazasi jadvallari (25 ta)
 
 - **users** (14 ustun): id, username, full_name, password_hash, role, salary, salary_type, is_active, can_login, is_on_shift, is_archived, archived_at, archived_by_name, created_at
 - **attendance** (9 ustun): id, user_id →users.id, date, check_in, check_out, worked_hours, status, note, created_at
@@ -648,7 +664,10 @@ Admin savollariga dastur ma'lumotlaridan javob beradi (bazani faqat o'qiydi) va 
 - **studio_product_meta** (8 ustun): product_id →products.id, material_type, short_description, front_image_url, back_image_url, side_image_url, extra_images_json, updated_at
 - **studio_finished_products** (13 ustun): id, name, category, material_used, images_json, description, price, pricing_method, production_info, is_active, created_by →users.id, created_at, updated_at
 - **studio_designs** (22 ustun): id, title, room_type, original_image_url, result_image_url, ad_poster_url, prompt_used, ai_provider, ai_status, ai_message, placements_json, estimated_total, customer_id →customers.id, customer_name, customer_phone, notes, order_status, sale_id →sales.id, created_by →users.id, created_by_name, created_at, updated_at
-- **ai_question_logs** (12 ustun): id, user_id →users.id, user_name, question, previous, answer, rows_json, section, understood, marked_wrong, feedback, created_at
+- **ai_question_logs** (17 ustun): id, user_id →users.id, user_name, question, previous, answer, rows_json, section, understood, marked_wrong, feedback, conversation_id, tool, duration_ms, rating, error, created_at
+- **ai_contexts** (5 ustun): id, user_id →users.id, conversation_id, state_json, updated_at
+- **ai_user_prefs** (4 ustun): user_id →users.id, answer_style, alerts_enabled, updated_at
+- **ai_learned_phrases** (10 ustun): id, phrase, meaning, status, source, source_log_id, created_by_name, reviewed_by_name, created_at, reviewed_at
 - **ai_actions** (13 ustun): id, user_id →users.id, user_name, tool, question, params_json, summary, status, result_json, error, created_at, expires_at, executed_at
 
 <!-- AVTOMATIK QISM: OXIRI -->

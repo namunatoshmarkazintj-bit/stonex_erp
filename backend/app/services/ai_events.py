@@ -59,6 +59,9 @@ def _notify(db: Session, title: str, message: str) -> None:
 def after_sale(db: Session, sale: m.Sale, lines: list, is_order: bool) -> None:
     """create_sale ichida, commit dan oldin chaqiriladi. Xato bo'lsa savdoga ta'sir qilmaydi."""
     try:
+        from .ai_panel import alerts_on
+        if not alerts_on(db):
+            return
         _after_sale(db, sale, lines, is_order)  # faqat db.add: flush/commit create_sale ning o'zida
     except Exception:  # noqa: BLE001 — ogohlantirish savdoni hech qachon to'xtatmasin
         log.exception("AI ogohlantirishi yozilmadi (chek #%s)", getattr(sale, "id", "?"))
@@ -107,6 +110,9 @@ def daily_scan(db: Session, now: datetime | None = None, force: bool = False) ->
     today = now.date().isoformat()
     mark = db.get(m.AppSetting, SCAN_KEY)
     if mark is not None and mark.value == today and not force:
+        return 0
+    from .ai_panel import alerts_on
+    if not alerts_on(db):
         return 0
     # Avval belgi qo'yiladi: bir vaqtda kelgan ikkinchi so'rov tekshiruvni takrorlamaydi
     if mark is None:

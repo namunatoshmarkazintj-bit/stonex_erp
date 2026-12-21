@@ -7,6 +7,7 @@ Moliya bo'limidagi formulalar bilan hisoblanadi, shuning uchun ekrandagilarga mo
 from __future__ import annotations
 
 import difflib
+import json
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -145,6 +146,64 @@ def phone_key(phone: str | None) -> str:
     return digits[-9:] if len(digits) >= 9 else ""
 
 
+# Qisqartmalar va keng tarqalgan xatolar (so'z boshi bo'yicha): «qrz» -> «qarz», «maxsulotlar» -> «mahsulotlar»
+ABBREV_EXACT = {"qrz": "qarz", "svdo": "savdo", "sovdo": "savdo", "mjz": "mijoz", "omb": "ombor", "bgn": "bugun",
+                "bugn": "bugun", "kch": "kecha", "hsbt": "hisobot", "xrjt": "xarajat", "tlv": "tolov",
+                "nsy": "nasiya", "fyd": "foyda", "dlr": "dollar", "mln": "mln", "rmr": "marmar", "grn": "granit",
+                "pls": "iltimos", "ok": "", "pj": "iltimos", "sotuvla": "sotuvlar"}
+ABBREV_PREFIX = (("maxsulot", "mahsulot"), ("mahsulat", "mahsulot"), ("xisobot", "hisobot"), ("hisobt", "hisobot"),
+                 ("hodim", "xodim"), ("tushim", "tushum"), ("qarizdor", "qarzdor"), ("qarzdr", "qarzdor"),
+                 ("xarajt", "xarajat"), ("harajat", "xarajat"), ("rasxot", "rasxod"), ("tulov", "tolov"),
+                 ("nasya", "nasiya"), ("foida", "foyda"), ("tavar", "tovar"), ("qoldq", "qoldiq"),
+                 ("klent", "klient"), ("mijos", "mijoz"), ("sotilgn", "sotilgan"), ("savdolr", "savdolar"),
+                 ("bugungi", "bugungi"), ("ombr", "ombor"), ("skald", "sklad"))
+
+
+def expand_abbrev(text: str) -> str:
+    out = []
+    for t in text.split():
+        if t in ABBREV_EXACT:
+            t = ABBREV_EXACT[t]
+        else:
+            for wrong, right in ABBREV_PREFIX:
+                if t.startswith(wrong) and wrong != right:
+                    t = right + t[len(wrong):]
+                    break
+        if t:
+            out.append(t)
+    return " ".join(out)
+
+
+_TASK_SEP = re.compile(r"[,;]|\b(?:va|hamda|keyin|so[‘’ʻʼ'`]?ng(?:ra)?|shuningdek|yana)\b", re.I)
+_GERUND = re.compile(r"\b((?:ko[‘’ʻʼ'`]?rsat|chiqar|ayt|ber|hisobla|top|yoz|keltir|sana|tayyorla)ib)\b"
+                     r"(?!\s+(?:ber|bering|qo[‘’ʻʼ'`]?y|yubor|chiq|tur)\b)", re.I)
+
+
+def split_tasks(raw: str) -> list[str]:
+    """Bir nechta topshiriqli so'rovni qismlarga bo'ladi: vergul, «va», «keyin», «...ib» (ko'rsatib, chiqarib)."""
+    text = _GERUND.sub(r"\1 ,", raw or "")
+    return [p.strip() for p in _TASK_SEP.split(text) if p and len(p.strip().split()) >= 1 and p.strip(" ?.!")]
+
+
+def sort_key(v) -> str | None:
+    """products.sort qiymatidan sort raqami: «1», «1-sort», «1.5» -> «1», «1.5»."""
+    mt = re.search(r"(1\.5|1,5|\d|oliy)", str(v or "").lower())
+    return mt[1].replace(",", ".") if mt else None
+
+
+SIZE_WORD = re.compile(r"\d+(?:[x×х]\d+)+")  # «60x60» nomda bo'lsa ham u o'lcham, mahsulot nomi emas
+CONTEXT_TTL = timedelta(minutes=30)
+# Kontekst bilan qayta ishlatsa bo'ladigan javoblar (filtr: davr, tur, o'lcham, sort)
+REFINABLE = {"stock", "low_stock", "top_products", "products", "product_profit", "unsold", "stale_products",
+             "sales", "profit", "summary", "cash", "expenses", "receipts", "services", "most_profitable",
+             "refunds", "cancelled", "orders", "partial_payments", "payment_history", "production", "purchases"}
+REFINE_WORDS = ("faqat", "shulardan", "ulardan", "bulardan", "shundan", "undan", "ichidan", "endi", "shularni",
+                "ularni", "bularni")
+TOPIC_STEMS = ("savdo", "sotuv", "sotil", "foyda", "qarz", "nasiya", "ombor", "qoldi", "mahsulot", "tovar", "mijoz",
+               "klient", "xodim", "ishchi", "xarajat", "kassa", "tolov", "tushum", "chek", "buyurtma", "zakaz",
+               "xarid", "yetkaz", "davomat", "hisobot", "kurs", "dollar", "ishlab", "muammo", "tavsiya")
+
+
 def day(d) -> str:
     return d.strftime("%d.%m.%Y") if d else "—"
 
@@ -280,33 +339,228 @@ class NamunaAI:
         self.user = user  # amal rejalari shu foydalanuvchi nomidan (huquqi bilan) tuziladi
 
     # --- tushunish
-    def ask(self, question: str, previous: str | None = None) -> dict:
-        self.text = normalize(question)
-        self.toks = self.text.split()
-        self.p = parse_period(self.text, self.today)
-        self.category = None
-        # Avval aniq so'zlar; topilmasa harf xatolari bilan («forda» -> «foyda»)
-        self.fuzzy = False
+    def ask(self, question: str, previous: str | None = None, conversation_id: str | None = None) -> dict:
+        """Yagona kirish nuqtasi: tayyorlash (qisqartmalar, o'rganilgan iboralar) → amal rejasi →
+        suhbat kontekstidagi filtr → bir nechta topshiriq → bitta savol → ruxsat tekshiruvi → kontekstni saqlash."""
         self.raw = question
+        self.conversation_id = (conversation_id or "default")[:64]
+        self.learned_id = None
+        self.context_used = False
+        text = self._prepare(question)
+        ctx = self._load_context()
+        self._set_text(text)
+        self._last_call = None
         reply = self._plan_action() if self.toks else None
         if reply is None and self.toks:
-            reply = self._route()
+            reply = self._refine(ctx)
         if reply is None and self.toks:
-            self.fuzzy = True
-            reply = self._route()
-            self.fuzzy = False
+            reply = self._multi(text)
+        if reply is None and self.toks:
+            reply = self._answer(text)
         if reply is None and previous and self.p.given:
             # «O'tgan oychi?» — oldingi savol, yangi davr bilan
-            self.text = normalize(previous)
-            self.toks = self.text.split()
-            reply = self._route()
+            period = self.p
+            reply = self._answer(self._prepare(previous), period=period, force_period=True)
         if reply is not None and reply.tool is None and reply.navigate:
             reply.tool = "open_section"
+        if reply is not None:
+            reply = self._check_permission(reply)
         if reply is None:
             reply = Reply("Bu savolni tushunmadim. Savdo, foyda, qarz, ombor, mahsulot, mijoz, xodim, "
                           "xarajat, xarid, buyurtma yoki yetkazish haqida so‘rang.",
-                          understood=False, suggestions=EXAMPLES)
-        return reply.as_dict()
+                          understood=False, suggestions=self._personal_suggestions())
+        elif reply.understood and not reply.action:
+            self._save_context(reply)
+        out = self._apply_style(reply).as_dict()
+        out["context_used"] = self.context_used
+        out["learned_id"] = self.learned_id
+        return out
+
+    def _set_text(self, text: str, period: Period | None = None, force_period: bool = False) -> None:
+        self.text = text
+        self.toks = text.split()
+        self.p = parse_period(text, self.today)
+        if period is not None and (force_period or not self.p.given):
+            self.p = period
+        self.category = None
+        self.size, self.size_ids = None, None
+        self.sort, self.sort_ids = None, None
+        self.fuzzy = False
+
+    def _answer(self, text: str, period: Period | None = None, force_period: bool = False) -> Reply | None:
+        """Bitta savol: avval aniq so'zlar, topilmasa harf xatolari bilan («forda» -> «foyda»)."""
+        self._set_text(text, period, force_period)
+        self._last_call = None
+        reply = self._route()
+        if reply is None:
+            self.fuzzy = True
+            reply = self._route()
+            self.fuzzy = False
+        return reply
+
+    # --- tabiiy til: qisqartmalar va o'rganilgan iboralar
+    def _prepare(self, question: str) -> str:
+        text = expand_abbrev(normalize(question))
+        for ph in self._learned():
+            if text == ph.phrase or (len(ph.phrase.split()) >= 2 and f" {ph.phrase} " in f" {text} "):
+                self.learned_id = ph.id
+                meaning = expand_abbrev(normalize(ph.meaning))
+                text = meaning if text == ph.phrase else f" {text} ".replace(f" {ph.phrase} ", f" {meaning} ").strip()
+                break
+        return text
+
+    def _learned(self) -> list:
+        """Faqat admin TASDIQLAGAN iboralar (ai_learned_phrases.status = approved)."""
+        if not hasattr(m, "AiLearnedPhrase"):
+            return []
+        try:
+            return list(self.db.scalars(select(m.AiLearnedPhrase).where(m.AiLearnedPhrase.status == "approved")
+                                        .order_by(func.length(m.AiLearnedPhrase.phrase).desc())))
+        except Exception:  # noqa: BLE001 — jadval hali yaratilmagan bo'lsa ham AI ishlaydi
+            self.db.rollback()
+            return []
+
+    # --- bir nechta topshiriq: «Bugungi savdoni ko'rsatib, qarzi bor mijozlarni ham chiqar»
+    def _multi(self, text: str) -> Reply | None:
+        parts = split_tasks(self.raw)
+        if len(parts) < 2:
+            return None
+        whole = parse_period(text, self.today)
+        replies, seen, missed = [], set(), []
+        for part in parts[:4]:
+            r = self._answer(self._prepare_part(part), period=whole if whole.given else None)
+            if r is None or not r.understood:
+                missed.append(part)
+                continue
+            key = (r.tool, repr(self._last_call))
+            if key in seen:
+                continue
+            seen.add(key)
+            replies.append((part, r, self._last_call, self.p, self.category, self.size, self.sort))
+        if len(replies) < 2:
+            return None
+        rows, texts = [], []
+        for i, (part, r, *_rest) in enumerate(replies, 1):
+            texts.append(f"{i}) {r.text}")
+            rows.append(row(f"{i}. {part.strip().rstrip('?.!').capitalize()}", ""))
+            rows += r.rows
+        for part in missed:
+            rows.append(row("Tushunilmadi", "", f"«{part.strip()}» — boshqacha yozib ko‘ring"))
+        nav = next((r for _, r, *_ in reversed(replies) if r.navigate), None)
+        last = replies[-1]
+        # Kontekst oxirgi topshiriq bo'yicha saqlanadi
+        self._last_call, self.p, self.category, self.size, self.sort = last[2], last[3], last[4], last[5], last[6]
+        return Reply("\n".join(texts), (nav or replies[0][1]).section, rows, navigate=nav is not None,
+                     suggestions=last[1].suggestions, tool=",".join(r.tool or "?" for _, r, *_ in replies))
+
+    def _prepare_part(self, part: str) -> str:
+        return " ".join(t for t in self._prepare(part).split() if t != "ham")
+
+    # --- suhbat konteksti (qisqa xotira)
+    def _load_context(self) -> dict | None:
+        if self.user is None or not hasattr(m, "AiContext"):
+            return None
+        try:
+            c = self.db.scalar(select(m.AiContext).where(m.AiContext.user_id == self.user.id,
+                                                         m.AiContext.conversation_id == self.conversation_id))
+        except Exception:  # noqa: BLE001
+            self.db.rollback()
+            return None
+        if c is None or (self.now - c.updated_at) > CONTEXT_TTL:
+            return None
+        try:
+            return json.loads(c.state_json)
+        except ValueError:
+            return None
+
+    def _save_context(self, reply: Reply) -> None:
+        call = getattr(self, "_last_call", None)
+        if self.user is None or call is None or call[0] not in REFINABLE or not hasattr(m, "AiContext"):
+            return
+        state = {"method": call[0], "args": [list(a) if isinstance(a, (set, list, tuple)) else a for a in call[1]],
+                 "question": self.raw, "tool": reply.tool,
+                 "period": [self.p.start.isoformat(), self.p.end.isoformat(), self.p.label] if self.p.given else None,
+                 "category": self.category, "size": [str(x) for x in self.size] if self.size else None,
+                 "sort": self.sort}
+        try:
+            c = self.db.scalar(select(m.AiContext).where(m.AiContext.user_id == self.user.id,
+                                                         m.AiContext.conversation_id == self.conversation_id))
+            if c is None:
+                c = m.AiContext(user_id=self.user.id, conversation_id=self.conversation_id, state_json="{}")
+                self.db.add(c)
+            c.state_json = json.dumps(state, ensure_ascii=False)
+            c.updated_at = self.now
+            self.db.commit()
+        except Exception:  # noqa: BLE001 — kontekst yozilmasa ham javob beriladi
+            self.db.rollback()
+
+    def _refine(self, ctx: dict | None) -> Reply | None:
+        """«Endi faqat 1-sortlarini ko'rsat», «60x60 chi?», «o'tgan oychi?» — oldingi so'rov yangi filtr bilan."""
+        if not ctx or ctx.get("method") not in REFINABLE:
+            return None
+        has = self.has
+        if has(*TOPIC_STEMS):
+            return None  # o'z mavzusi bor («faqat bugungi qarzlar») — bu yangi savol, oldingi so'rov emas
+        category, (size, size_ids), (sort, sort_ids) = self._category(), self._size(), self._sort()
+        marker = has(*REFINE_WORDS) or any(t.endswith("chi") for t in self.toks) or len(self.toks) <= 3
+        if not marker or not (self.p.given or category or size or sort):
+            return None
+        if ctx.get("period") and not self.p.given:
+            a, b, label = ctx["period"]
+            self.p = Period(date.fromisoformat(a), date.fromisoformat(b), label)
+        self.category = category or ctx.get("category")
+        if size is None and ctx.get("size"):
+            a, b = (Decimal(x) for x in ctx["size"])
+            size, size_ids = (a, b), self._size_ids(a, b)
+        self.size, self.size_ids = size, size_ids
+        if sort is None and ctx.get("sort"):
+            sort, sort_ids = ctx["sort"], self._sort_ids(ctx["sort"])
+        self.sort, self.sort_ids = sort, sort_ids
+        self._last_call = None
+        reply = getattr(self, ctx["method"])(*[set(a) if isinstance(a, list) else a for a in ctx["args"]])
+        if reply is None:
+            return None
+        self.context_used = True
+        bits = [x for x in (self.p.label if self.p.given else None, self.category,
+                            self._size_label().strip(" ()") or None) if x]
+        reply.text = f"Oldingi so‘rov davomida ({', '.join(bits)}): " + reply.text if bits else reply.text
+        return reply
+
+    # --- foydalanuvchi: ruxsat, javob shakli, shaxsiy takliflar
+    def _check_permission(self, reply: Reply) -> Reply:
+        """AI foydalanuvchi huquqidan ortiq ish qilmaydi: vosita API yo'lining ruxsati bilan tekshiriladi."""
+        if self.user is None or not reply.tool:
+            return reply
+        from .ai_tools import TOOLS, user_can
+        denied = [t for t in reply.tool.split(",") if t in TOOLS and not user_can(self.user, TOOLS[t])]
+        if not denied:
+            return reply
+        return Reply(f"Bu ma’lumot sizning rolingiz ({self.user.role}) uchun yopiq: "
+                     f"«{TOOLS[denied[0]].title}». Kerak bo‘lsa rahbaringizga murojaat qiling.",
+                     tool="permission_denied")
+
+    def _apply_style(self, reply: Reply) -> Reply:
+        style = getattr(self, "style", "normal")
+        if style == "short" and len(reply.rows) > 5:
+            more = len(reply.rows) - 5
+            reply.rows = reply.rows[:5] + [row("…", "", f"yana {more} qator — batafsil ko‘rish uchun sozlamalarda "
+                                                         "«batafsil» ni tanlang")]
+        return reply
+
+    def _personal_suggestions(self) -> list[str]:
+        """Foydalanuvchining tez-tez beradigan (tushunilgan) savollari + umumiy misollar."""
+        out: list[str] = []
+        if self.user is not None:
+            try:
+                since = self.now - timedelta(days=30)
+                out = [q for q, _ in self.db.execute(
+                    select(m.AiQuestionLog.question, func.count()).where(
+                        m.AiQuestionLog.user_id == self.user.id, m.AiQuestionLog.understood.is_(True),
+                        m.AiQuestionLog.created_at >= since)
+                    .group_by(m.AiQuestionLog.question).order_by(func.count().desc()).limit(3))]
+            except Exception:  # noqa: BLE001
+                self.db.rollback()
+        return out + [e for e in EXAMPLES if e not in out]
 
     def has(self, *stems: str) -> bool:
         for t in self.toks:
@@ -359,6 +613,7 @@ class NamunaAI:
         # 4. Nomi aytilgan mijoz / mahsulot / xodim
         self.category = self._category()
         self.size, self.size_ids = self._size()
+        self.sort, self.sort_ids = self._sort()
         named = self._named()
         if named:
             return named
@@ -430,7 +685,7 @@ class NamunaAI:
             return self.orders()
         if has("narx"):
             return Reply("Qaysi mahsulotning narxi kerak? Nomini yozing.", "products")
-        if self.category or self.size:
+        if self.category or self.size or self.sort:
             return self.top_products() if has("sotil", "sotuv", "savdo", "sotdik") or most else self.stock()
         if word("kim", "kimlar", "nima", "nimalar") and has("oldi", "olgan", "sotdik", "sotil", "xarid"):
             return self.receipts()
@@ -592,7 +847,7 @@ class NamunaAI:
                 if any(t == w or (len(w) >= 3 and not w.isdigit() and t.startswith(w)
                                   and re.fullmatch(self.SUFFIX, t[len(w):])) for t in self.toks):
                     hits += 1
-                    strong += not w.isdigit() and w not in self.GENERIC and not any(
+                    strong += not w.isdigit() and w not in self.GENERIC and not SIZE_WORD.fullmatch(w) and not any(
                         w.startswith(s) for _, stems in SECTION_WORDS for s in stems if len(s) >= 4)
             if not strong:
                 continue
@@ -625,11 +880,24 @@ class NamunaAI:
         a, b = Decimal(mt[1]), Decimal(mt[2])
         if not (10 <= a <= 400 and 10 <= b <= 400):
             return None, None
+        return (a, b), self._size_ids(a, b)
+
+    def _size_ids(self, a: Decimal, b: Decimal) -> set[int]:
         want = sorted((a, b))
-        ids = {pid for pid, l, w in self.db.execute(select(m.Product.id, m.Product.tile_length, m.Product.tile_width)
-                                                     .where(m.Product.tile_length.is_not(None)))
-               if l and w and sorted((_dec(l), _dec(w))) == want}
-        return (a, b), ids
+        return {pid for pid, l, w in self.db.execute(select(m.Product.id, m.Product.tile_length, m.Product.tile_width)
+                                                      .where(m.Product.tile_length.is_not(None)))
+                if l and w and sorted((_dec(l), _dec(w))) == want}
+
+    def _sort(self) -> tuple[str | None, set[int] | None]:
+        """«1-sort», «1.5 sortlari», «oliy sort» → shu sortdagi mahsulotlar (products.sort)."""
+        mt = re.search(r"\b(1\.5|1|2|3|oliy)\s?(?:chi\s)?(?:sort|navli|nav\b)", self.text)
+        if not mt:
+            return None, None
+        return mt[1], self._sort_ids(mt[1])
+
+    def _sort_ids(self, value: str) -> set[int]:
+        return {pid for pid, srt in self.db.execute(select(m.Product.id, m.Product.sort).where(m.Product.sort.is_not(None)))
+                if sort_key(srt) == value}
 
     def _named(self) -> Reply | None:
         db = self.db
@@ -924,7 +1192,8 @@ class NamunaAI:
         return [p for p in self.db.scalars(select(m.Product).where(
             m.Product.is_active.is_(True), m.Product.deleted_at.is_(None)).order_by(m.Product.name))
             if not self._is_service(p.category, p.name) and self.category in (None, p.category)
-            and (self.size_ids is None or p.id in self.size_ids)]
+            and (self.size_ids is None or p.id in self.size_ids)
+            and (getattr(self, "sort_ids", None) is None or p.id in self.sort_ids)]
 
     def _sold(self) -> list:
         """(id, nomi, kategoriya, birlik, miqdor, summa) — davrda sotilganlar, summa bo'yicha."""
@@ -938,7 +1207,8 @@ class NamunaAI:
 
     def top_products(self, least: bool = False) -> Reply:
         data = [d for d in self._sold() if not self._is_service(d[2], d[1]) and self.category in (None, d[2])
-                and (self.size_ids is None or d[0] in self.size_ids)]
+                and (self.size_ids is None or d[0] in self.size_ids)
+                and (getattr(self, "sort_ids", None) is None or d[0] in self.sort_ids)]
         if not data:
             return Reply(f"{self.p.label}{self._size_label()}: sotilgan mahsulot yo‘q.", "sales")
         prods = {p.id: p for p in self.db.scalars(select(m.Product).where(m.Product.id.in_([d[0] for d in data[:LIMIT]])))}
@@ -951,7 +1221,12 @@ class NamunaAI:
                       for i, d in enumerate(data[:LIMIT], 1)])
 
     def _size_label(self) -> str:
-        return f" ({qty(self.size[0])}×{qty(self.size[1])})" if self.size else ""
+        bits = []
+        if self.size:
+            bits.append(f"{qty(self.size[0])}×{qty(self.size[1])}")
+        if getattr(self, "sort", None):
+            bits.append(f"{self.sort}-sort")
+        return f" ({', '.join(bits)})" if bits else ""
 
     def services(self) -> Reply:
         data = [d for d in self._sold() if self._is_service(d[2], d[1])]
@@ -992,7 +1267,7 @@ class NamunaAI:
         units: dict[str, Decimal] = defaultdict(lambda: ZERO)
         for p in data:
             units[p.unit or "?"] += _dec(p.stock)
-        unit_rows = [row(f"Jami ({u})", qty(v, u)) for u, v in units.items()] if self.size or self.category else []
+        unit_rows = [row(f"Jami ({u})", qty(v, u)) for u, v in units.items()] if self.size or self.category or getattr(self, "sort", None) else []
         return Reply(f"{where} {len(data)} xil mahsulot bor: tannarxda {som(cost)}, sotuv narxida {som(price)}.",
                      "stock", unit_rows + [row(p.name, qty_full(p, p.stock), som(p.stock * (p.cost_price or 0)))
                                            for p in top],
@@ -1324,9 +1599,16 @@ _METHOD_TOOLS = {
 
 def _tag(fn, tool):
     def wrapper(self, *a, **kw):
-        res = fn(self, *a, **kw)
-        if isinstance(res, Reply) and res.tool is None:
-            res.tool = tool
+        self._depth = getattr(self, "_depth", 0) + 1
+        try:
+            res = fn(self, *a, **kw)
+        finally:
+            self._depth -= 1
+        if isinstance(res, Reply):
+            if res.tool is None:
+                res.tool = tool
+            if self._depth == 0:
+                self._last_call = (fn.__name__, a)  # suhbat konteksti uchun
         return res
     wrapper.__name__ = fn.__name__
     wrapper.__doc__ = fn.__doc__

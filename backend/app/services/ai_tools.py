@@ -33,6 +33,8 @@ class Tool:
     kind: str  # read | report | navigate | write | destructive
     title: str
     api: tuple[str, str] | None = None  # ruxsati olinadigan server yo'li
+    # API funksiya ICHIDA tekshiradigan rollar (dekoratorsiz — avtomatik aniqlanmaydi): aniq ro'yxat
+    roles: tuple[str, ...] | None = None
 
 
 TOOLS: dict[str, Tool] = {t.name: t for t in [
@@ -67,9 +69,9 @@ TOOLS: dict[str, Tool] = {t.name: t for t in [
     Tool("get_recent_customers", "read", "Oxirgi mijozlar", ("GET", "/customers")),
     Tool("get_top_customers", "report", "Eng yaxshi mijozlar", ("GET", "/customers")),
     Tool("find_duplicate_customers", "read", "Takroriy mijozlar", ("GET", "/customers")),
-    Tool("get_employees", "read", "Xodimlar", ("GET", "/users")),
-    Tool("get_employee", "read", "Xodim", ("GET", "/users")),
-    Tool("get_attendance", "read", "Davomat", ("GET", "/attendance")),
+    Tool("get_employees", "read", "Xodimlar", ("GET", "/users"), roles=("master", "admin", "boshliq", "ish_boshqaruvchi")),
+    Tool("get_employee", "read", "Xodim", ("GET", "/users"), roles=("master", "admin", "boshliq", "ish_boshqaruvchi")),
+    Tool("get_attendance", "read", "Davomat", ("GET", "/attendance"), roles=("master", "admin", "boshliq", "ish_boshqaruvchi")),
     Tool("get_orders", "read", "Buyurtmalar", ("GET", "/sales")),
     Tool("get_cancelled_sales", "read", "Bekor qilingan cheklar", ("GET", "/sales")),
     Tool("get_deliveries", "read", "Yetkazishlar", ("GET", "/deliveries")),
@@ -96,8 +98,12 @@ _access_cache: dict | None = None
 
 
 def allowed_roles(tool: Tool) -> list[str] | None:
-    """Vosita uchun ruxsatli rollar — tegishli API yo'lining haqiqiy ruxsatidan (None = cheklanmagan)."""
+    """Vosita uchun ruxsatli rollar — tegishli API yo'lining haqiqiy ruxsatidan (None = cheklanmagan).
+    Vositada aniq `roles` bo'lsa, u API ruxsati bilan kesishtiriladi (qattiqrog'i olinadi)."""
     global _access_cache
+    if tool.roles is not None:
+        base = allowed_roles(Tool(tool.name, tool.kind, tool.title, tool.api))
+        return [r for r in tool.roles if base is None or r in base]
     if tool.api is None:
         return None
     if _access_cache is None:
