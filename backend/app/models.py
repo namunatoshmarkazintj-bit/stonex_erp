@@ -271,6 +271,7 @@ class ProductionTask(Base):
 
 
 NOTIF_PRICE_UP = "price_up"  # kassada narx oshirildi: faqat rahbariyat ko'radi
+NOTIF_AI = "ai_alert"  # Namuna AI ogohlantirishi (services/ai_events.py): faqat rahbariyat ko'radi
 
 
 class Notification(Base):

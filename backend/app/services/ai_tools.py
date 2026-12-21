@@ -75,6 +75,13 @@ TOOLS: dict[str, Tool] = {t.name: t for t in [
     Tool("get_deliveries", "read", "Yetkazishlar", ("GET", "/deliveries")),
     Tool("get_production_status", "read", "Ishlab chiqarish", ("GET", "/production")),
     Tool("get_currency_rate", "read", "Dollar kursi", ("GET", "/finance/currency-rate")),
+    # biznes tahlili (ai_insights) — faqat tahlil va tavsiya, hech narsa o'zgartirmaydi
+    Tool("get_business_insights", "report", "Muammolar va tavsiyalar", ("GET", "/ai/insights")),
+    Tool("get_daily_report", "report", "Kunlik hisobot", ("GET", "/ai/daily-report")),
+    Tool("explain_sales_change", "report", "Savdo nega o'zgardi", ("GET", "/ai/insights")),
+    Tool("get_focus_products", "report", "E'tibor kerak bo'lgan mahsulotlar", ("GET", "/ai/insights")),
+    Tool("analyze_debts", "report", "Qarzdorlik tahlili", ("GET", "/ai/insights")),
+    Tool("get_most_profitable", "report", "Eng foydali mahsulotlar", ("GET", "/ai/insights")),
     Tool("explain_program", "read", "Dastur haqida", None),
     Tool("open_section", "navigate", "Oynani ochish", None),
     Tool("check_update", "read", "Dastur yangilanishi", None),

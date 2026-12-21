@@ -94,6 +94,22 @@ Manba: `backend/app/services/namuna_ai.py`, `backend/app/routers/ai.py`.
   ilova ishlatadigan server funksiyalari bilan bajariladi. Reja 15 daqiqada eskiradi, ikki marta
   bajarilmaydi, xato bo'lsa «Bajarilmadi: sababi» deyiladi. O'chirish AI orqali qilinmaydi.
   Jurnal: `GET /ai/actions`. Testlar: `backend/tests/test_ai_agent.py`.
+- **Avtonom biznes tahlili (4-bosqich, `backend/app/services/ai_insights.py`):** «Muammolar bormi?»,
+  «Kunlik hisobot», «Nega savdo kamaydi?», «Qaysi mahsulotga ko'proq e'tibor berishimiz kerak?»,
+  «Qarzdorlik bo'yicha qanday muammolar bor?», «Qaysi mahsulotlar foydaliroq?». Tekshiruvlar: tugagan va
+  kam qolgan tovar (necha kunga yetishi — oxirgi 30 kunlik o'rtacha bo'yicha, *taxminiy*), muddati o'tgan
+  va 60 kundan eski muddatsiz nasiyalar, hisob xatolari (chek summasi qatorlardan kam, ortiqcha to'lov,
+  to'lovlar yig'indisi farqi, manfiy qoldiq, tannarxdan arzon yoki tannarxsiz sotuv), takroriy chek /
+  to'lov / xarid / mijoz, `products.stock` va `stock_movements` farqi, savdo pasayishi, xarajat keskin
+  oshishi, ishlab chiqarish (tasdiq kutayotgan, uzoq ochiq, chiqindi ko'p). Har biriga daraja (jiddiy /
+  ogohlantirish / ma'lumot), dalil va tavsiya beriladi. Oldingi davrda ma'lumot kam bo'lsa xulosa
+  chiqarilmaydi; «nega» savollarida tashqi sabablar (mavsum, raqobat) fakt sifatida aytilmaydi.
+  Kunlik hisobotda Savdo, Tushum va Foyda alohida va formulasi bilan ko'rsatiladi.
+  API: `GET /ai/insights`, `GET /ai/daily-report?day=YYYY-MM-DD`. Testlar: `backend/tests/test_ai_insights.py`.
+- **Ogohlantirishlar (`backend/app/services/ai_events.py`):** savdo saqlanganda — yangi nasiya, qoldiq eng
+  kam miqdordan pastga tushdi yoki tugadi; kuniga bir marta (rahbar bildirishnomalarni birinchi ochganda) —
+  jiddiy muammolar va qisqa xulosa. Faqat bildirishnoma (`kind = ai_alert`), faqat master, admin, boshliq
+  ko'radi; bir xil muammo qayta yozilmaydi. **AI hech qanday biznes qarorini o'zi bajarmaydi.**
 - **Xotira:** savollar va javoblar `ai_question_logs`ga yoziladi; admin «Javob noto'g'ri» deb belgilaydi
   va tarixni CSV qilib oladi.
 
@@ -103,7 +119,10 @@ Manba: `backend/app/services/namuna_ai.py`, `backend/app/routers/ai.py`.
   MySQL ham bo'lishi mumkinligini ko'rsatadi; jadval tuzilmasi faqat `models.py` dan olingan.
 - AI **erkin matnni** to'liq tushunmaydi: kalit so'zlar va nomlar bo'yicha ishlaydi, murakkab yoki ko'p
   shartli savollarni («Valining o'tgan oydagi karta bilan to'lagan nasiyasi») ajrata olmaydi.
-- AI **hech narsani o'zgartirmaydi** (savdo yaratish, narx o'zgartirish va h.k. yo'q) — bu ataylab.
+- AI **o'zi hech narsani o'zgartirmaydi**: savdo, to'lov, mijozni tahrirlash va chekni bekor qilish faqat
+  foydalanuvchi tasdiqlagan reja sifatida bajariladi; narx o'zgartirish, xarid va o'chirish AI orqali yo'q.
+- Prognozlar (qoldiq necha kunga yetadi) faqat o'tgan sotuvga asoslangan taxmin; mavsum va buyurtmalar
+  rejasi hisobga olinmaydi.
 - Ilova ichidagi hisob-kitoblarning bir qismi (masalan, Asosiy oynadagi davr kartalari) **ilovada**
   bajariladi va server formulalaridan farq qilishi mumkin (modullar bo'limidagi eslatmalarga qarang).
 - Namuna Kafel (alohida dastur) bu hujjatga kirmaydi.
@@ -112,7 +131,7 @@ Manba: `backend/app/services/namuna_ai.py`, `backend/app/routers/ai.py`.
 
 <!-- AVTOMATIK QISM: BOSHI -->
 
-_Koddan avtomatik yig'ildi: 2026-12-21T15:01:03+00:00 (server versiyasi 3.1-ai-question-log). Qo'lda tahrirlamang — `python scripts/build_ai_knowledge.py` qayta yozadi._
+_Koddan avtomatik yig'ildi: 2026-12-21T15:24:41+00:00 (server versiyasi 3.1-ai-question-log). Qo'lda tahrirlamang — `python scripts/build_ai_knowledge.py` qayta yozadi._
 
 ### Modullar (17 ta)
 
@@ -240,7 +259,7 @@ Alohida analitika bo'limi YO'Q. Tahliliy ma'lumotlar: Asosiy oyna (kartalar, gra
 
 - **Menyu ruxsat kaliti:** yo‘q
 - **Ekranlar:** —
-- **Server routerlari:** finance, ai (18 ta yo'l)
+- **Server routerlari:** finance, ai (20 ta yo'l)
 - **Jadvallar:** —
 - **Bog'liq bo'limlar:** Asosiy oyna (Dashboard), Moliya, Namuna AI
 - _Manba: app/lib/ui/home_shell.dart (_destinationsFor)_
@@ -326,12 +345,14 @@ Admin savollariga dastur ma'lumotlaridan javob beradi (bazani faqat o'qiydi) va 
 
 - **Menyu ruxsat kaliti:** yo‘q
 - **Ekranlar:** `app/lib/ui/namuna_ai_screen.dart`, `app/lib/ui/namuna_ai_history.dart`
-- **Server routerlari:** ai (9 ta yo'l)
-- **Jadvallar:** ai_question_logs, ai_actions
+- **Server routerlari:** ai (11 ta yo'l)
+- **Jadvallar:** ai_question_logs, ai_actions, notifications, app_settings
 - **Bog'liq bo'limlar:** Asosiy oyna (Dashboard), Moliya, Savdolar (cheklar tarixi), Ombor
 - Faqat admin rolida ishlaydi (master ham kira olmaydi).
 - Vositalar ro'yxati: backend/app/services/ai_tools.py (TOOLS). O'qish, hisobot va oyna ochish bevosita; savdo yaratish, to'lov kiritish, mijozni tahrirlash va chekni bekor qilish faqat reja bo'lib ai_actions ga yoziladi va foydalanuvchi tasdiqlagandan keyin oddiy server funksiyalari bilan bajariladi.
 - Har bir vosita tegishli API yo'lining ruxsatiga bog'langan; o'chirish AI orqali qilinmaydi.
+- Biznes tahlili (backend/app/services/ai_insights.py): ombor (tugagan, kam qolgan, necha kunga yetishi — taxminiy), muddati o'tgan va muddatsiz eski nasiyalar, hisob-kitob xatolari, takroriy cheklar/to'lovlar/xaridlar/mijozlar, qoldiq va harakatlar farqi, savdo pasayishi, xarajat keskin oshishi, ishlab chiqarish. Har muammoga daraja (jiddiy/ogohlantirish/ma'lumot), dalil va tavsiya. GET /ai/insights, GET /ai/daily-report.
+- Ogohlantirishlar (backend/app/services/ai_events.py): savdoda yangi nasiya va qoldiq eng kam miqdordan pastga tushishi yoki tugashi; kuniga bir marta jiddiy muammolar. Faqat bildirishnoma (kind = ai_alert), faqat master/admin/boshliq ko'radi. AI hech qanday qarorni o'zi bajarmaydi.
 - _Manba: backend/app/routers/ai.py, backend/app/services/namuna_ai.py_
 
 ### Rollar
@@ -387,9 +408,14 @@ Admin savollariga dastur ma'lumotlaridan javob beradi (bazani faqat o'qiydi) va 
 - **Kam qolgan:** stock ≤ min_stock (min_stock yo'q bo'lsa 15)
 - **Muddati o'tgan nasiya:** qarzi bor chek va izohidagi «Nasiya muddati» bugundan oldin
 - **Uzoq sotilmagan:** omborda bor (stock > 0) mahsulotning oxirgi bekor qilinmagan sotuv sanasi; hech sotilmaganlar birinchi
+- **Yalpi foyda:** savdo − Σ sales.total_cost (sotuv paytidagi tannarx); xarajatlar ayirilmaydi
+- **Kunlik hisobot:** Savdo, tushum, yalpi va sof foyda — yuqoridagi formulalar bilan bitta kun uchun; yangi mijozlar = customers.created_at shu kuni; qarz, ombor — hisobot paytidagi holat; ishlab chiqarish = shu kuni tasdiqlangan (done) topshiriqlar. Tushum ≠ foyda: tushum kassaga kelgan pul, foyda savdodan tannarx va xarajat ayirilgani
+- **Qoldiq necha kunga yetadi (taxminiy):** stock ÷ (oxirgi 30 kunda sotilgan miqdor ÷ 30); sotuv bo'lmasa prognoz qilinmaydi
+- **Savdo pasayishi:** oxirgi 7 kun vs oldingi 7 kun (kamida 3 chek), shu oyning N kuni vs o'tgan oyning N kuni (kamida 5 chek); −20% ogohlantirish, −40% jiddiy
+- **Xarajat keskin oshishi:** tur bo'yicha oxirgi 30 kun vs oldingi 30 kun: +50% va kamida 100 000 so'm — ogohlantirish, +100% — jiddiy
 - **Haftalik:** «haftalik» = oxirgi 7 kun (Asosiy oyna kabi); «shu hafta» = dushanbadan bugungacha
 
-### API yo'llari (121 ta)
+### API yo'llari (123 ta)
 
 
 **auth**
@@ -587,6 +613,8 @@ Admin savollariga dastur ma'lumotlaridan javob beradi (bazani faqat o'qiydi) va 
 | GET | `/ai/actions` | admin — faqat admin (master ham emas) | AI taklif qilgan va bajargan amallar jurnali (audit): kim, qachon, nima, natija yoki xato. |
 | POST | `/ai/actions/{action_id}/confirm` | admin — faqat admin (master ham emas) | Foydalanuvchi tasdiqlagan rejani bajaradi (oddiy server funksiyalari va ularning tekshiruvlari bilan). |
 | POST | `/ai/actions/{action_id}/cancel` | admin — faqat admin (master ham emas) |  |
+| GET | `/ai/insights` | admin — faqat admin (master ham emas) | Biznes tahlili: topilgan muammolar (daraja, dalil, tavsiya). Faqat o'qiydi, hech narsa o'zgartirmaydi. |
+| GET | `/ai/daily-report` | admin — faqat admin (master ham emas) | Kunlik hisobot: savdo, tushum, xarajat, foyda, yangi mijozlar, qarzlar, ombor, ishlab chiqarish + metodika. |
 | GET | `/ai/knowledge` | admin — faqat admin (master ham emas) | AI bilimlar bazasi: modullar, rollar, ma'lum kamchiliklar va statistika (API/jadval ro'yxatisiz). |
 | POST | `/ai/knowledge/refresh` | admin — faqat admin (master ham emas) | Bilimlar bazasini ishlab turgan koddan qayta quradi (bazadagi ma'lumotga tegmaydi). |
 | GET | `/ai/log/export` | admin — faqat admin (master ham emas) |  |

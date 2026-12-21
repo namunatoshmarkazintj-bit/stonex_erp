@@ -279,7 +279,7 @@ MODULES: list[dict] = [
         "menu_key": None,
         "screens": ["app/lib/ui/namuna_ai_screen.dart", "app/lib/ui/namuna_ai_history.dart"],
         "routers": ["ai"],
-        "tables": ["ai_question_logs", "ai_actions"],
+        "tables": ["ai_question_logs", "ai_actions", "notifications", "app_settings"],
         "links": ["dashboard", "finance", "sales", "stock"],
         "notes": [
             "Faqat admin rolida ishlaydi (master ham kira olmaydi).",
@@ -287,6 +287,14 @@ MODULES: list[dict] = [
             "savdo yaratish, to'lov kiritish, mijozni tahrirlash va chekni bekor qilish faqat reja bo'lib "
             "ai_actions ga yoziladi va foydalanuvchi tasdiqlagandan keyin oddiy server funksiyalari bilan bajariladi.",
             "Har bir vosita tegishli API yo'lining ruxsatiga bog'langan; o'chirish AI orqali qilinmaydi.",
+            "Biznes tahlili (backend/app/services/ai_insights.py): ombor (tugagan, kam qolgan, necha kunga "
+            "yetishi — taxminiy), muddati o'tgan va muddatsiz eski nasiyalar, hisob-kitob xatolari, takroriy "
+            "cheklar/to'lovlar/xaridlar/mijozlar, qoldiq va harakatlar farqi, savdo pasayishi, xarajat keskin "
+            "oshishi, ishlab chiqarish. Har muammoga daraja (jiddiy/ogohlantirish/ma'lumot), dalil va tavsiya. "
+            "GET /ai/insights, GET /ai/daily-report.",
+            "Ogohlantirishlar (backend/app/services/ai_events.py): savdoda yangi nasiya va qoldiq eng kam "
+            "miqdordan pastga tushishi yoki tugashi; kuniga bir marta jiddiy muammolar. Faqat bildirishnoma "
+            "(kind = ai_alert), faqat master/admin/boshliq ko'radi. AI hech qanday qarorni o'zi bajarmaydi.",
         ],
         "source": "backend/app/routers/ai.py, backend/app/services/namuna_ai.py",
     },

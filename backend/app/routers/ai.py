@@ -1,4 +1,4 @@
-"""Namuna AI: savol-javob. Faqat admin uchun, bazani faqat o'qiydi.
+"""Namuna AI: savol-javob, biznes tahlili va kunlik hisobot. Faqat admin uchun.
 
 Savollar va javoblar `ai_question_logs` ga yoziladi: admin «Javob noto'g'ri» deb belgilashi
 va hammasini CSV qilib yuklab, AI qayerda xato qilayotganini tahlil qilishi mumkin.
@@ -152,6 +152,25 @@ def cancel_action(action_id: int, db: Session = Depends(get_db), user: m.User = 
     out["message"] = "Amal bekor qilindi, hech narsa o'zgarmadi." if out["status"] == "cancelled" else \
         f"Amal {out['status']} holatida."
     return out
+
+
+@router.get("/insights")
+def insights(db: Session = Depends(get_db), _: m.User = Depends(_only_admin)):
+    """Biznes tahlili: topilgan muammolar (daraja, dalil, tavsiya). Faqat o'qiydi, hech narsa o'zgartirmaydi."""
+    from ..services.ai_insights import Insights
+    return Insights(db).report()
+
+
+@router.get("/daily-report")
+def daily_report(day: str | None = Query(None, description="YYYY-MM-DD; bo'lmasa bugun"),
+                 db: Session = Depends(get_db), _: m.User = Depends(_only_admin)):
+    """Kunlik hisobot: savdo, tushum, xarajat, foyda, yangi mijozlar, qarzlar, ombor, ishlab chiqarish + metodika."""
+    from ..services.ai_insights import Insights
+    try:
+        d = datetime.strptime(day, "%Y-%m-%d").date() if day else None
+    except ValueError:
+        raise HTTPException(400, "Sana YYYY-MM-DD ko'rinishida bo'lsin")
+    return Insights(db).daily_report(d)
 
 
 def _done_text(a: dict) -> str:

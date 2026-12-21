@@ -11,8 +11,8 @@ router = APIRouter(prefix="/notifications", tags=["notifications"])
 
 
 def _hidden_kinds(user: m.User) -> tuple[str, ...]:
-    """Narx oshirilgani haqidagi xabar faqat rahbariyatga ko'rinadi."""
-    return () if user.role in (roles.MASTER, roles.ADMIN, roles.HEAD) else (m.NOTIF_PRICE_UP,)
+    """Narx oshirilgani va Namuna AI ogohlantirishlari faqat rahbariyatga ko'rinadi."""
+    return () if user.role in (roles.MASTER, roles.ADMIN, roles.HEAD) else (m.NOTIF_PRICE_UP, m.NOTIF_AI)
 
 
 @router.get("", response_model=list[NotificationOut])
@@ -21,6 +21,10 @@ def list_notifications(
     db: Session = Depends(get_db),
     user: m.User = Depends(get_current_user),
 ):
+    if user.role in (roles.MASTER, roles.ADMIN, roles.HEAD):
+        # Namuna AI kunlik tekshiruvi: kuniga bir marta, faqat bildirishnoma yozadi
+        from ..services.ai_events import daily_scan
+        daily_scan(db)
     stmt = (
         select(m.Notification)
         .where(m.Notification.kind.not_in(_hidden_kinds(user)))
@@ -36,6 +40,8 @@ def create_notification(
     db: Session = Depends(get_db),
     _: m.User = Depends(get_current_user),
 ):
+    if data.kind == m.NOTIF_AI:
+        raise HTTPException(400, "Bu turdagi xabarni faqat Namuna AI yozadi")
     notif = m.Notification(title=data.title, message=data.message, kind=data.kind)
     db.add(notif)
     db.commit()

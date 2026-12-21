@@ -78,6 +78,20 @@ METRICS: list[dict] = [
      "formula": "qarzi bor chek va izohidagi «Nasiya muddati» bugundan oldin"},
     {"key": "stale", "title": "Uzoq sotilmagan", "words": ["uzoq sotilmagan"],
      "formula": "omborda bor (stock > 0) mahsulotning oxirgi bekor qilinmagan sotuv sanasi; hech sotilmaganlar birinchi"},
+    {"key": "gross_profit", "title": "Yalpi foyda", "words": ["yalpi foyda"],
+     "formula": "savdo − Σ sales.total_cost (sotuv paytidagi tannarx); xarajatlar ayirilmaydi"},
+    {"key": "daily_report", "title": "Kunlik hisobot", "words": ["kunlik hisobot", "kundalik hisobot"],
+     "formula": "Savdo, tushum, yalpi va sof foyda — yuqoridagi formulalar bilan bitta kun uchun; yangi mijozlar = "
+                "customers.created_at shu kuni; qarz, ombor — hisobot paytidagi holat; ishlab chiqarish = shu kuni "
+                "tasdiqlangan (done) topshiriqlar. Tushum ≠ foyda: tushum kassaga kelgan pul, foyda savdodan tannarx "
+                "va xarajat ayirilgani"},
+    {"key": "days_left", "title": "Qoldiq necha kunga yetadi (taxminiy)", "words": ["necha kunga yetadi"],
+     "formula": "stock ÷ (oxirgi 30 kunda sotilgan miqdor ÷ 30); sotuv bo'lmasa prognoz qilinmaydi"},
+    {"key": "sales_drop", "title": "Savdo pasayishi", "words": ["savdo kamaydi"],
+     "formula": "oxirgi 7 kun vs oldingi 7 kun (kamida 3 chek), shu oyning N kuni vs o'tgan oyning N kuni "
+                "(kamida 5 chek); −20% ogohlantirish, −40% jiddiy"},
+    {"key": "expense_spike", "title": "Xarajat keskin oshishi", "words": ["xarajat oshdi"],
+     "formula": "tur bo'yicha oxirgi 30 kun vs oldingi 30 kun: +50% va kamida 100 000 so'm — ogohlantirish, +100% — jiddiy"},
     {"key": "week", "title": "Haftalik", "words": ["haftalik"],
      "formula": "«haftalik» = oxirgi 7 kun (Asosiy oyna kabi); «shu hafta» = dushanbadan bugungacha"},
 ]

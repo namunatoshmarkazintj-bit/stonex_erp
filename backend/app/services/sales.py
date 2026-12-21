@@ -305,6 +305,10 @@ def create_sale(db: Session, cashier: m.User, data: SaleIn) -> m.Sale:
         if warnings:
             db.execute(insert(m.Notification), warnings)
 
+    # Namuna AI: yangi nasiya va qoldiq chegaradan tushgani haqida rahbariyatga xabar (faqat bildirishnoma)
+    from .ai_events import after_sale
+    after_sale(db, sale, lines, is_order)
+
     db.commit()
     db.refresh(sale)
     return sale

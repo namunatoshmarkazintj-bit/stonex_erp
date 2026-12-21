@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "generated_at": "2026-12-21T15:01:03+00:00",
+ "generated_at": "2026-12-21T15:24:41+00:00",
  "server_version": "3.1-ai-question-log",
  "roles": [
   {
@@ -545,6 +545,8 @@
     "GET /ai/actions",
     "POST /ai/actions/{action_id}/confirm",
     "POST /ai/actions/{action_id}/cancel",
+    "GET /ai/insights",
+    "GET /ai/daily-report",
     "GET /ai/knowledge",
     "POST /ai/knowledge/refresh",
     "GET /ai/log/export"
@@ -850,7 +852,9 @@
    ],
    "tables": [
     "ai_question_logs",
-    "ai_actions"
+    "ai_actions",
+    "notifications",
+    "app_settings"
    ],
    "links": [
     "dashboard",
@@ -861,7 +865,9 @@
    "notes": [
     "Faqat admin rolida ishlaydi (master ham kira olmaydi).",
     "Vositalar ro'yxati: backend/app/services/ai_tools.py (TOOLS). O'qish, hisobot va oyna ochish bevosita; savdo yaratish, to'lov kiritish, mijozni tahrirlash va chekni bekor qilish faqat reja bo'lib ai_actions ga yoziladi va foydalanuvchi tasdiqlagandan keyin oddiy server funksiyalari bilan bajariladi.",
-    "Har bir vosita tegishli API yo'lining ruxsatiga bog'langan; o'chirish AI orqali qilinmaydi."
+    "Har bir vosita tegishli API yo'lining ruxsatiga bog'langan; o'chirish AI orqali qilinmaydi.",
+    "Biznes tahlili (backend/app/services/ai_insights.py): ombor (tugagan, kam qolgan, necha kunga yetishi — taxminiy), muddati o'tgan va muddatsiz eski nasiyalar, hisob-kitob xatolari, takroriy cheklar/to'lovlar/xaridlar/mijozlar, qoldiq va harakatlar farqi, savdo pasayishi, xarajat keskin oshishi, ishlab chiqarish. Har muammoga daraja (jiddiy/ogohlantirish/ma'lumot), dalil va tavsiya. GET /ai/insights, GET /ai/daily-report.",
+    "Ogohlantirishlar (backend/app/services/ai_events.py): savdoda yangi nasiya va qoldiq eng kam miqdordan pastga tushishi yoki tugashi; kuniga bir marta jiddiy muammolar. Faqat bildirishnoma (kind = ai_alert), faqat master/admin/boshliq ko'radi. AI hech qanday qarorni o'zi bajarmaydi."
    ],
    "source": "backend/app/routers/ai.py, backend/app/services/namuna_ai.py",
    "api": [
@@ -871,6 +877,8 @@
     "GET /ai/actions",
     "POST /ai/actions/{action_id}/confirm",
     "POST /ai/actions/{action_id}/cancel",
+    "GET /ai/insights",
+    "GET /ai/daily-report",
     "GET /ai/knowledge",
     "POST /ai/knowledge/refresh",
     "GET /ai/log/export"
@@ -2415,6 +2423,32 @@
    "method": "POST",
    "path": "/ai/actions/{action_id}/cancel",
    "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "GET",
+   "path": "/ai/insights",
+   "summary": "Biznes tahlili: topilgan muammolar (daraja, dalil, tavsiya). Faqat o'qiydi, hech narsa o'zgartirmaydi.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "GET",
+   "path": "/ai/daily-report",
+   "summary": "Kunlik hisobot: savdo, tushum, xarajat, foyda, yangi mijozlar, qarzlar, ombor, ishlab chiqarish + metodika.",
    "access": {
     "level": "roles",
     "roles": [
@@ -4574,6 +4608,47 @@
     "formula": "omborda bor (stock > 0) mahsulotning oxirgi bekor qilinmagan sotuv sanasi; hech sotilmaganlar birinchi"
    },
    {
+    "key": "gross_profit",
+    "title": "Yalpi foyda",
+    "words": [
+     "yalpi foyda"
+    ],
+    "formula": "savdo − Σ sales.total_cost (sotuv paytidagi tannarx); xarajatlar ayirilmaydi"
+   },
+   {
+    "key": "daily_report",
+    "title": "Kunlik hisobot",
+    "words": [
+     "kunlik hisobot",
+     "kundalik hisobot"
+    ],
+    "formula": "Savdo, tushum, yalpi va sof foyda — yuqoridagi formulalar bilan bitta kun uchun; yangi mijozlar = customers.created_at shu kuni; qarz, ombor — hisobot paytidagi holat; ishlab chiqarish = shu kuni tasdiqlangan (done) topshiriqlar. Tushum ≠ foyda: tushum kassaga kelgan pul, foyda savdodan tannarx va xarajat ayirilgani"
+   },
+   {
+    "key": "days_left",
+    "title": "Qoldiq necha kunga yetadi (taxminiy)",
+    "words": [
+     "necha kunga yetadi"
+    ],
+    "formula": "stock ÷ (oxirgi 30 kunda sotilgan miqdor ÷ 30); sotuv bo'lmasa prognoz qilinmaydi"
+   },
+   {
+    "key": "sales_drop",
+    "title": "Savdo pasayishi",
+    "words": [
+     "savdo kamaydi"
+    ],
+    "formula": "oxirgi 7 kun vs oldingi 7 kun (kamida 3 chek), shu oyning N kuni vs o'tgan oyning N kuni (kamida 5 chek); −20% ogohlantirish, −40% jiddiy"
+   },
+   {
+    "key": "expense_spike",
+    "title": "Xarajat keskin oshishi",
+    "words": [
+     "xarajat oshdi"
+    ],
+    "formula": "tur bo'yicha oxirgi 30 kun vs oldingi 30 kun: +50% va kamida 100 000 so'm — ogohlantirish, +100% — jiddiy"
+   },
+   {
     "key": "week",
     "title": "Haftalik",
     "words": [
@@ -4584,7 +4659,7 @@
   ]
  },
  "stats": {
-  "api": 121,
+  "api": 123,
   "tables": 22,
   "modules": 17
  }

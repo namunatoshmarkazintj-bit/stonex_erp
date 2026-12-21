@@ -850,6 +850,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                         } else if (n.kind == 'sale') {
                           color = const Color(0xFF10B981);
                           icon = Icons.shopping_bag_outlined;
+                        } else if (n.kind == 'ai_alert') {
+                          // Namuna AI ogohlantirishi (faqat rahbariyatga keladi)
+                          color = const Color(0xFF7C3AED);
+                          icon = Icons.auto_awesome_rounded;
                         }
 
                         return InkWell(

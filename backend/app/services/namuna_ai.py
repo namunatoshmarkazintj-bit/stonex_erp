@@ -54,7 +54,7 @@ SECTION_WORDS = [
 NAV_WORDS = {"och", "ochib", "ochgin", "oching", "ochvor", "ot", "otkaz", "otib", "otamiz", "olib",
              "kir", "kirgiz", "kiramiz", "otkazib", "oynasini", "oynasiga", "bolimini", "bolimiga"}
 
-EXAMPLES = ["Umumiy hisobot", "Bugungi savdo qancha?", "Kim eng ko‘p qarzdor?",
+EXAMPLES = ["Umumiy hisobot", "Kunlik hisobot", "Muammolar bormi?", "Bugungi savdo qancha?", "Kim eng ko‘p qarzdor?",
             "Shu oydagi foyda", "Eng ko‘p sotilgan mahsulotlar", "Qaysi tovar kam qoldi?",
             "Omborni och"]
 
@@ -275,7 +275,8 @@ def parse_period(text: str, today: date) -> Period:
 class NamunaAI:
     def __init__(self, db: Session, now: datetime | None = None, user: m.User | None = None):
         self.db = db
-        self.today = (now or m.get_server_now()).date()
+        self.now = now or m.get_server_now()
+        self.today = self.now.date()
         self.user = user  # amal rejalari shu foydalanuvchi nomidan (huquqi bilan) tuziladi
 
     # --- tushunish
@@ -347,6 +348,10 @@ class NamunaAI:
               or re.search(r"\b(\d{1,8}) ?(?:raqamli|sonli)? ?chek", self.text))
         if mt:
             return self.receipt(int(mt[1]))
+        # 3. Biznes tahlili: muammolar, kunlik hisobot, «nega» savollari (ai_insights) — faqat tavsiya
+        insight = self._insight_route()
+        if insight:
+            return insight
         # 3. Dastur haqidagi savollar (bo'limlar, vazifalar, ruxsatlar) — bilimlar bazasidan
         about = self._about_program()
         if about:
@@ -441,6 +446,47 @@ class NamunaAI:
         if has("jami"):
             return self.summary()
         return None
+
+    # --- biznes tahlili (app/services/ai_insights.py)
+    def _insights(self):
+        from .ai_insights import Insights
+        return Insights(self.db, now=self.now)
+
+    def _insight_route(self) -> Reply | None:
+        has, word, t = self.has, self.word, self.text
+        # «bugungi hisobot» — avvalgidek umumiy hisobot; batafsil kunlik hisobot alohida so'raladi
+        if (has("hisobot") and has("kunlik", "kundalik")) or "kun yakun" in t:
+            return self.daily_report()
+        why = word("nega", "nimaga", "nimadan") or "nima uchun" in t or has("sabab")
+        if why and has("savdo", "sotuv", "sotil", "sotdik"):
+            return self.sales_change()
+        if has("etibor", "diqqat") and has("mahsulot", "tovar"):
+            return self.focus_products()
+        if has("qarz", "nasiya") and has("muammo", "tahlil", "xavf"):
+            return self.debt_problems()
+        if has("foydali") or "eng foydali" in t:
+            return self.most_profitable()
+        if has("muammo", "ogohlantir", "xavf", "tavsiya", "maslahat", "etibor"):
+            return self.insights()
+        return None
+
+    def insights(self) -> Reply:
+        return self._insights().insights_reply()
+
+    def daily_report(self) -> Reply:
+        return self._insights().daily_reply(self.p.start if self.p.given else self.today)
+
+    def sales_change(self) -> Reply:
+        return self._insights().why_sales_changed(self.p)
+
+    def focus_products(self) -> Reply:
+        return self._insights().focus_products()
+
+    def debt_problems(self) -> Reply:
+        return self._insights().debt_problems()
+
+    def most_profitable(self) -> Reply:
+        return self._insights().most_profitable(self.p if self.p.given else None)
 
     def _plan_action(self) -> Reply | None:
         """Savdo, to'lov, mijozni tahrirlash, chekni bekor qilish — faqat reja (ai_planner)."""
@@ -1270,7 +1316,9 @@ _METHOD_TOOLS = {
     "duplicate_customers": "find_duplicate_customers", "staff": "get_employees", "employee": "get_employee",
     "attendance": "get_attendance", "orders": "get_orders", "cancelled": "get_cancelled_sales",
     "deliveries": "get_deliveries", "production": "get_production_status", "currency": "get_currency_rate",
-    "_about_program": "explain_program",
+    "_about_program": "explain_program", "insights": "get_business_insights", "daily_report": "get_daily_report",
+    "sales_change": "explain_sales_change", "focus_products": "get_focus_products",
+    "debt_problems": "analyze_debts", "most_profitable": "get_most_profitable",
 }
 
 
