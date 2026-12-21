@@ -145,9 +145,18 @@ class AppUpdater {
     final appDir = exe.parent.path;
     final script = File('${file.parent.path}/update.ps1');
     script.writeAsStringSync(_windowsScript, flush: true);
+    // PowerShell'ni to'g'ridan-to'g'ri «detached» ochilsa, ba'zi kompyuterlarda konsolsiz
+    // darhol yopilib qoladi; `cmd /c start` orqali ochilganda har doim ishlaydi.
+    final ps = '${Platform.environment['SystemRoot'] ?? r'C:\Windows'}'
+        r'\System32\WindowsPowerShell\v1.0\powershell.exe';
     await Process.start(
-      'powershell.exe',
+      'cmd.exe',
       [
+        '/c',
+        'start',
+        '""',
+        '/min',
+        ps,
         '-NoProfile',
         '-ExecutionPolicy',
         'Bypass',
@@ -168,6 +177,8 @@ class AppUpdater {
       ],
       mode: ProcessStartMode.detached,
     );
+    // cmd «start» yangilash skriptini ishga tushirib bo'lishi uchun bir oz kutamiz
+    await Future<void>.delayed(const Duration(milliseconds: 800));
     exit(0);
   }
 
@@ -177,8 +188,9 @@ class AppUpdater {
     _promptedThisSession = true;
     try {
       final info = await latest();
-      if (info.isNewer && context.mounted)
+      if (info.isNewer && context.mounted) {
         await showUpdateDialog(context, info);
+      }
     } catch (_) {
       // Internet yo'q yoki nashr yo'q: ishga xalal bermaymiz
     }
@@ -259,17 +271,19 @@ class _UpdateDialogState extends State<_UpdateDialog> {
             : 'Android oynasida «O‘rnatish» tugmasini bosing.';
       });
     } on UpdateException catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _busy = false;
           _error = e.message;
         });
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _busy = false;
           _error = 'Yangilab bo‘lmadi: $e';
         });
+      }
     }
   }
 
@@ -376,10 +390,10 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
             children: [
               const Icon(Icons.system_update_alt_rounded, size: 20),
               const SizedBox(width: 10),
-              Expanded(
+              const Expanded(
                 child: Text('Dastur versiyasi: ${AppVersion.name}',
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w600, fontSize: 13)),
+                    style:
+                        TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
               ),
               TextButton(
                 onPressed: _checking
@@ -391,11 +405,12 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
                         });
                         final r =
                             await AppUpdater.instance.checkManually(context);
-                        if (mounted)
+                        if (mounted) {
                           setState(() {
                             _checking = false;
                             _result = r;
                           });
+                        }
                       },
                 child: Text(_checking
                     ? 'Tekshirilmoqda...'
