@@ -235,17 +235,53 @@ def execute(db: Session, user: m.User, action_id: int) -> m.AiAction:
         db.rollback()
         a = db.get(m.AiAction, action_id_saved)
         a.status, a.error, a.executed_at = "failed", str(e.detail), m.get_server_now()
+        db.add(m.AiAuditLog(
+            user_id=a.user_id,
+            user_name=a.user_name,
+            command=a.question or a.summary,
+            function_name=a.tool,
+            autonomy_level=2,
+            changed_data_json=a.params_json,
+            status="error",
+            error=str(e.detail),
+            approved_by_id=user.id,
+            approved_by_name=user.full_name or user.username,
+        ))
         db.commit()
         return a
     except Exception as e:  # kutilmagan xato ham yashirilmaydi
         db.rollback()
         a = db.get(m.AiAction, action_id_saved)
         a.status, a.error, a.executed_at = "failed", f"Kutilmagan xato: {e}", m.get_server_now()
+        db.add(m.AiAuditLog(
+            user_id=a.user_id,
+            user_name=a.user_name,
+            command=a.question or a.summary,
+            function_name=a.tool,
+            autonomy_level=2,
+            changed_data_json=a.params_json,
+            status="error",
+            error=f"Kutilmagan xato: {e}",
+            approved_by_id=user.id,
+            approved_by_name=user.full_name or user.username,
+        ))
         db.commit()
         return a
     a = db.get(m.AiAction, action_id_saved)
     a.status, a.executed_at = "executed", m.get_server_now()
     a.result_json = json.dumps(result, ensure_ascii=False, default=str)
+    db.add(m.AiAuditLog(
+        user_id=a.user_id,
+        user_name=a.user_name,
+        command=a.question or a.summary,
+        function_name=a.tool,
+        autonomy_level=2,
+        changed_data_json=a.params_json,
+        status="ok",
+        result_summary=a.summary,
+        approved_by_id=user.id,
+        approved_by_name=user.full_name or user.username,
+    ))
     db.commit()
     return a
 

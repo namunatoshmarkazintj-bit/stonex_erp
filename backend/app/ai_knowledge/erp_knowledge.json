@@ -1,6 +1,6 @@
 {
  "schema_version": 2,
- "generated_at": "2026-12-21T18:03:00+00:00",
+ "generated_at": "2026-12-21T18:13:36+00:00",
  "server_version": "3.1-ai-question-log",
  "roles": [
   {
@@ -562,7 +562,21 @@
     "POST /ai/knowledge/refresh",
     "GET /ai/log/export",
     "POST /ai/voice",
-    "POST /ai/vision"
+    "POST /ai/vision",
+    "GET /ai/agent/autonomy",
+    "PUT /ai/agent/autonomy",
+    "POST /ai/agent/execute",
+    "GET /ai/agent/advisor",
+    "POST /ai/agent/proactive-scan",
+    "GET /ai/agent/tasks",
+    "POST /ai/agent/tasks",
+    "POST /ai/agent/tasks/run-due",
+    "POST /ai/agent/tasks/{task_id}/run",
+    "PATCH /ai/agent/tasks/{task_id}/toggle",
+    "DELETE /ai/agent/tasks/{task_id}",
+    "GET /ai/agent/recovery",
+    "POST /ai/agent/tasks/{task_id}/retry",
+    "GET /ai/agent/audit"
    ]
   },
   {
@@ -917,7 +931,21 @@
     "POST /ai/knowledge/refresh",
     "GET /ai/log/export",
     "POST /ai/voice",
-    "POST /ai/vision"
+    "POST /ai/vision",
+    "GET /ai/agent/autonomy",
+    "PUT /ai/agent/autonomy",
+    "POST /ai/agent/execute",
+    "GET /ai/agent/advisor",
+    "POST /ai/agent/proactive-scan",
+    "GET /ai/agent/tasks",
+    "POST /ai/agent/tasks",
+    "POST /ai/agent/tasks/run-due",
+    "POST /ai/agent/tasks/{task_id}/run",
+    "PATCH /ai/agent/tasks/{task_id}/toggle",
+    "DELETE /ai/agent/tasks/{task_id}",
+    "GET /ai/agent/recovery",
+    "POST /ai/agent/tasks/{task_id}/retry",
+    "GET /ai/agent/audit"
    ]
   }
  ],
@@ -2693,6 +2721,188 @@
    "method": "POST",
    "path": "/ai/vision",
    "summary": "Visual AI & OCR: rasm/hujjat tahlili, mahsulotni tanish va multimodal savol-javob.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "GET",
+   "path": "/ai/agent/autonomy",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "PUT",
+   "path": "/ai/agent/autonomy",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "POST",
+   "path": "/ai/agent/execute",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "GET",
+   "path": "/ai/agent/advisor",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "POST",
+   "path": "/ai/agent/proactive-scan",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "GET",
+   "path": "/ai/agent/tasks",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "POST",
+   "path": "/ai/agent/tasks",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "POST",
+   "path": "/ai/agent/tasks/run-due",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "POST",
+   "path": "/ai/agent/tasks/{task_id}/run",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "PATCH",
+   "path": "/ai/agent/tasks/{task_id}/toggle",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "DELETE",
+   "path": "/ai/agent/tasks/{task_id}",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "GET",
+   "path": "/ai/agent/recovery",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "POST",
+   "path": "/ai/agent/tasks/{task_id}/retry",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "GET",
+   "path": "/ai/agent/audit",
+   "summary": "",
    "access": {
     "level": "roles",
     "roles": [
@@ -4862,6 +5072,244 @@
      "fk": []
     }
    ]
+  },
+  {
+   "name": "ai_automation_tasks",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "user_id",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": [
+      "users.id"
+     ]
+    },
+    {
+     "name": "user_name",
+     "type": "VARCHAR(128)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "title",
+     "type": "VARCHAR(160)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "command",
+     "type": "TEXT",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "schedule_type",
+     "type": "VARCHAR(24)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "condition_json",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "autonomy_level",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "is_active",
+     "type": "BOOLEAN",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "last_run_at",
+     "type": "DATETIME",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "next_run_at",
+     "type": "DATETIME",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "last_status",
+     "type": "VARCHAR(24)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "last_result",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "last_error",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "run_count",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "idempotency_key",
+     "type": "VARCHAR(64)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "ai_audit_logs",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "user_id",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": [
+      "users.id"
+     ]
+    },
+    {
+     "name": "user_name",
+     "type": "VARCHAR(128)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "command",
+     "type": "TEXT",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "function_name",
+     "type": "VARCHAR(64)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "autonomy_level",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "changed_data_json",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "status",
+     "type": "VARCHAR(24)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "result_summary",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "error",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "approved_by_id",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "approved_by_name",
+     "type": "VARCHAR(128)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "task_id",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "idempotency_key",
+     "type": "VARCHAR(64)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
   }
  ],
  "known_issues": [
@@ -5484,24 +5932,39 @@
   }
  ],
  "stats": {
-  "api": 136,
-  "tables": 26,
+  "api": 150,
+  "tables": 28,
   "modules": 17,
   "domains": 12
  },
- "fingerprint": "7a29b5018007b890",
+ "fingerprint": "ee354dea5f71593c",
  "unverified": [],
  "previous": {
-  "generated_at": "2026-12-21T17:18:15+00:00",
-  "fingerprint": "24725fe79d0e7be5",
+  "generated_at": "2026-12-21T18:03:00+00:00",
+  "fingerprint": "7a29b5018007b890",
   "diff": {
    "api_added": [
-    "POST /ai/vision",
-    "POST /ai/voice"
+    "DELETE /ai/agent/tasks/{task_id}",
+    "GET /ai/agent/advisor",
+    "GET /ai/agent/audit",
+    "GET /ai/agent/autonomy",
+    "GET /ai/agent/recovery",
+    "GET /ai/agent/tasks",
+    "PATCH /ai/agent/tasks/{task_id}/toggle",
+    "POST /ai/agent/execute",
+    "POST /ai/agent/proactive-scan",
+    "POST /ai/agent/tasks",
+    "POST /ai/agent/tasks/run-due",
+    "POST /ai/agent/tasks/{task_id}/retry",
+    "POST /ai/agent/tasks/{task_id}/run",
+    "PUT /ai/agent/autonomy"
    ],
    "api_removed": [],
    "access_changed": [],
-   "tables_added": [],
+   "tables_added": [
+    "ai_audit_logs",
+    "ai_automation_tasks"
+   ],
    "tables_removed": [],
    "columns_changed": []
   }

@@ -8,6 +8,7 @@ import '../core/theme.dart';
 import '../data/api_client.dart';
 import '../data/app_updater.dart';
 import '../data/voice_service.dart';
+import 'namuna_ai_automation.dart';
 import 'namuna_ai_history.dart';
 import 'namuna_ai_panel.dart';
 import '../data/repository_factory.dart';
@@ -886,6 +887,11 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
                 tooltip: 'AI boshqaruv paneli',
                 onPressed: () => NamunaAiPanelDialog.show(context),
                 icon: Icon(Icons.insights_rounded, color: context.mutedColor),
+              ),
+              IconButton(
+                tooltip: 'Avtonom agent va avtomatlashtirish',
+                onPressed: () => NamunaAiAutomationDialog.show(context),
+                icon: Icon(Icons.smart_toy_rounded, color: context.mutedColor),
               ),
               IconButton(
                 tooltip: 'Savollar tarixi',

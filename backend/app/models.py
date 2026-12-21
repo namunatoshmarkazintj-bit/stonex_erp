@@ -482,3 +482,45 @@ class AiAction(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime)
     executed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class AiAutomationTask(Base):
+    """Avtomatlashtirilgan AI vazifalar: bir martalik, kunlik, haftalik, oylik va shart asosida."""
+    __tablename__ = "ai_automation_tasks"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    user_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    title: Mapped[str] = mapped_column(String(160))
+    command: Mapped[str] = mapped_column(Text)
+    schedule_type: Mapped[str] = mapped_column(String(24), default="daily", index=True)  # once | daily | weekly | monthly | conditional
+    condition_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    autonomy_level: Mapped[int] = mapped_column(Integer, default=2)  # 1=READ_ONLY | 2=CONFIRMATION | 3=LIMITED_AUTONOMY
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    next_run_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
+    last_status: Mapped[str] = mapped_column(String(24), default="idle", index=True)  # idle | ok | error | pending_confirm | skipped
+    last_result: Mapped[str | None] = mapped_column(Text, nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    run_count: Mapped[int] = mapped_column(Integer, default=0)
+    idempotency_key: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class AiAuditLog(Base):
+    """AI bajargan barcha muhim amallar va avtomatik vazifalar auditi."""
+    __tablename__ = "ai_audit_logs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    user_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    command: Mapped[str] = mapped_column(Text)
+    function_name: Mapped[str] = mapped_column(String(64), index=True)
+    autonomy_level: Mapped[int] = mapped_column(Integer, default=1)
+    changed_data_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(24), default="ok", index=True)  # ok | error | pending_confirm | recovered | blocked
+    result_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    approved_by_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    approved_by_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    task_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    idempotency_key: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)

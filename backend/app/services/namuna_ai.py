@@ -682,6 +682,15 @@ class NamunaAI:
             return self.receipt(int(mt[1]))
         # 3. Biznes tahlili: muammolar, kunlik hisobot, «nega» savollari (ai_insights) — faqat tavsiya
         insight = self._insight_route()
+        # Phase 4: Smart Business Advisor (aniq biznes maslahat savollari)
+        if (self.has("advisor")
+                or (self.has("biznes") and self.has("maslahat"))
+                or (self.has("ehtiyot") and self.has("mijoz"))
+                or (self.has("xarajat") and self.has("kamaytir"))
+                or ("qaysi mahsulot" in self.text and self.has("ishlab chiqar", "buyurtma"))):
+            from .ai_agent import business_advisor
+            adv = business_advisor(self.db)
+            return Reply(adv["answer"], rows=adv["rows"], tool="business_advisor")
         if insight:
             return insight
         # Biznes bilimlari: birliklarni aylantirish va katalog tarkibi (bazadan jonli)

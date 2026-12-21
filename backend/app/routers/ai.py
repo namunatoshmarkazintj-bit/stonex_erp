@@ -20,7 +20,7 @@ from .. import roles
 from ..database import get_db
 from ..deps import get_current_user
 from ..ai_knowledge import builder as knowledge
-from ..services import ai_memory, ai_panel, ai_tools, ai_vision, ai_voice
+from ..services import ai_agent, ai_memory, ai_panel, ai_tools, ai_vision, ai_voice
 from ..services.namuna_ai import NamunaAI
 
 router = APIRouter(prefix="/ai", tags=["ai"])
@@ -439,3 +439,134 @@ async def vision_analyze(
     db.commit()
     res["log_id"] = log.id
     return res
+
+
+# ---------------------------------------------------------------- Phase 4: Autonomous Agent & Smart Automation
+class AutonomyIn(BaseModel):
+    level: int = Field(ge=1, le=3)
+
+
+class AgentExecIn(BaseModel):
+    command: str = Field(min_length=2, max_length=1000)
+    autonomy_level: int | None = Field(default=None, ge=1, le=3)
+
+
+class TaskIn(BaseModel):
+    title: str = Field(min_length=2, max_length=160)
+    command: str = Field(min_length=2, max_length=1000)
+    schedule_type: str = Field(default="daily")  # once | daily | weekly | monthly | conditional
+    condition: dict | None = None
+    autonomy_level: int = Field(default=3, ge=1, le=3)
+
+
+@router.get("/agent/autonomy")
+def get_autonomy(db: Session = Depends(get_db), _: m.User = Depends(_only_admin)):
+    lvl = ai_agent.get_autonomy_level(db)
+    return {"level": lvl, "label": ai_agent.LEVEL_LABELS[lvl], "levels": ai_agent.LEVEL_LABELS}
+
+
+@router.put("/agent/autonomy")
+def put_autonomy(data: AutonomyIn, db: Session = Depends(get_db), user: m.User = Depends(_only_admin)):
+    res = ai_agent.set_autonomy_level(db, data.level)
+    ai_agent.record_audit(
+        db, user=user, command=f"Autonomy level -> {data.level}",
+        function_name="set_autonomy_level", autonomy_level=data.level,
+        changed_data=res, result_summary=res["label"], approved_by=user,
+    )
+    db.commit()
+    return res
+
+
+@router.post("/agent/execute")
+def agent_execute(data: AgentExecIn, db: Session = Depends(get_db), user: m.User = Depends(_only_admin)):
+    return ai_agent.run_multistep(db, user, data.command, autonomy_level=data.autonomy_level)
+
+
+@router.get("/agent/advisor")
+def agent_advisor(db: Session = Depends(get_db), _: m.User = Depends(_only_admin)):
+    return ai_agent.business_advisor(db)
+
+
+@router.post("/agent/proactive-scan")
+def agent_proactive_scan(force: bool = False, db: Session = Depends(get_db), user: m.User = Depends(_only_admin)):
+    res = ai_agent.proactive_scan(db, force=force)
+    ai_agent.record_audit(
+        db, user=user, command="Proaktiv hodisalar tekshiruvi",
+        function_name="proactive_scan", autonomy_level=ai_agent.get_autonomy_level(db),
+        result_summary=f"{res['alerts_count']} ta ogohlantirish", approved_by=user,
+    )
+    db.commit()
+    return res
+
+
+@router.get("/agent/tasks")
+def list_agent_tasks(db: Session = Depends(get_db), _: m.User = Depends(_only_admin)):
+    rows = db.scalars(select(m.AiAutomationTask).order_by(m.AiAutomationTask.id.desc())).all()
+    return [ai_agent.task_out(t) for t in rows]
+
+
+@router.post("/agent/tasks", status_code=201)
+def create_agent_task(data: TaskIn, db: Session = Depends(get_db), user: m.User = Depends(_only_admin)):
+    try:
+        t = ai_agent.create_task(
+            db, user,
+            title=data.title,
+            command=data.command,
+            schedule_type=data.schedule_type,
+            condition=data.condition,
+            autonomy_level=data.autonomy_level,
+        )
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return ai_agent.task_out(t)
+
+
+@router.post("/agent/tasks/run-due")
+def run_due_agent_tasks(db: Session = Depends(get_db), user: m.User = Depends(_only_admin)):
+    return ai_agent.run_due_tasks(db, user)
+
+
+@router.post("/agent/tasks/{task_id}/run")
+def run_agent_task(task_id: int, db: Session = Depends(get_db), user: m.User = Depends(_only_admin)):
+    try:
+        return ai_agent.run_task(db, user, task_id)
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+
+
+@router.patch("/agent/tasks/{task_id}/toggle")
+def toggle_agent_task(task_id: int, db: Session = Depends(get_db), _: m.User = Depends(_only_admin)):
+    t = db.get(m.AiAutomationTask, task_id)
+    if t is None:
+        raise HTTPException(404, "Vazifa topilmadi")
+    t.is_active = not t.is_active
+    db.commit()
+    return ai_agent.task_out(t)
+
+
+@router.delete("/agent/tasks/{task_id}")
+def delete_agent_task(task_id: int, db: Session = Depends(get_db), _: m.User = Depends(_only_admin)):
+    t = db.get(m.AiAutomationTask, task_id)
+    if t is None:
+        raise HTTPException(404, "Vazifa topilmadi")
+    db.delete(t)
+    db.commit()
+    return {"deleted": True, "id": task_id}
+
+
+@router.get("/agent/recovery")
+def agent_recovery(db: Session = Depends(get_db), _: m.User = Depends(_only_admin)):
+    return ai_agent.get_recovery_report(db)
+
+
+@router.post("/agent/tasks/{task_id}/retry")
+def retry_agent_task(task_id: int, db: Session = Depends(get_db), user: m.User = Depends(_only_admin)):
+    try:
+        return ai_agent.retry_task(db, user, task_id)
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+
+
+@router.get("/agent/audit")
+def agent_audit(limit: int = 100, db: Session = Depends(get_db), _: m.User = Depends(_only_admin)):
+    return ai_agent.list_audit_logs(db, limit)
