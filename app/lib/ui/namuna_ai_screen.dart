@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
 import '../data/api_client.dart';
+import '../data/app_updater.dart';
 import '../data/repository_factory.dart';
 
 typedef AskNamunaAi = Future<Map<String, dynamic>> Function(
@@ -131,6 +132,15 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
     _scrollDown();
 
     _Message reply;
+    if (_isUpdateCommand(question)) {
+      // «Dasturni yangila»: serverga emas, shu qurilmada bajariladi
+      final text = await AppUpdater.instance.checkManually(context);
+      reply = _Message.ai({'answer': text, 'understood': true});
+      messages.add(reply);
+      if (mounted) setState(() => _busy = false);
+      _scrollDown();
+      return;
+    }
     try {
       reply = _Message.ai(
           await (widget.ask ?? _askServer)(question, previous));
@@ -150,6 +160,12 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
     } else {
       _focus.requestFocus();
     }
+  }
+
+  static bool _isUpdateCommand(String q) {
+    final t = q.toLowerCase().replaceAll(RegExp(r"[‘’ʻʼ'`]"), '');
+    return RegExp(r'(dastur|ilova|programma|versiya).*(yangila|yangilan|update)|(yangila|update).*(dastur|ilova|programma)|yangi versiya|^update')
+        .hasMatch(t);
   }
 
   void _open(String section) {

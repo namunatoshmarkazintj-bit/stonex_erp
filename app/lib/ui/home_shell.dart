@@ -29,6 +29,7 @@ import 'debts_screen.dart';
 import 'deliveries_screen.dart';
 import 'finance_screen.dart';
 import 'namuna_ai_screen.dart';
+import '../data/app_updater.dart';
 import 'orders_screen.dart';
 import 'pos_screen.dart';
 import 'production_screen.dart';
@@ -292,6 +293,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadNotifications();
       _checkPinSetup();
+      // Yangi versiya bormi (bir marta, jim): bo'lsa «Yangilash» taklif qilinadi
+      if (AppUpdater.isSupported) {
+        Future.delayed(const Duration(seconds: 4), () {
+          if (mounted) AppUpdater.instance.checkOnStart(context);
+        });
+      }
       _saveWorkState();
       try {
         RolePermissionsStore.instance.load(appApiClient);
@@ -3245,6 +3252,8 @@ class _SettingsBottomSheet extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(height: 14),
+          const AppUpdateTile(),
           const SizedBox(height: 14),
 
           FilledButton(

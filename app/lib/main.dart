@@ -12,6 +12,7 @@ import 'state/auth_controller.dart';
 import 'state/cart_controller.dart';
 import 'state/currency_controller.dart';
 import 'state/theme_controller.dart';
+import 'data/app_updater.dart';
 import 'ui/auth_palette.dart';
 import 'ui/home_shell.dart';
 import 'ui/login_screen.dart';
@@ -28,6 +29,7 @@ void main(List<String> args) async {
   _syncCompanyInfo();
   final repos = buildRepositories();
   final studioOnly = args.contains('--studio');
+  AppUpdater.launchArgs = args;
   AuthPalette.studio = studioOnly;
   runApp(StonexApp(repos: repos, studioOnly: studioOnly));
 }

@@ -14,6 +14,7 @@ import 'studio_customers_tab.dart';
 import 'studio_designer_tab.dart';
 import 'studio_finished_tab.dart';
 import 'studio_gallery_tab.dart';
+import '../../data/app_updater.dart';
 import 'studio_showcase.dart';
 import 'studio_theme.dart';
 
@@ -66,6 +67,12 @@ class _AiReklamaStudioScreenState extends State<AiReklamaStudioScreen> {
   void initState() {
     super.initState();
     _loadDashboardAndSettings();
+    // Reklama Studio alohida ochilganda ham yangi versiya taklif qilinadi
+    if (AppUpdater.isSupported) {
+      Future.delayed(const Duration(seconds: 4), () {
+        if (mounted) AppUpdater.instance.checkOnStart(context);
+      });
+    }
   }
 
   @override
