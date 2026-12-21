@@ -1,6 +1,6 @@
 {
  "schema_version": 2,
- "generated_at": "2026-12-21T17:18:15+00:00",
+ "generated_at": "2026-12-21T18:03:00+00:00",
  "server_version": "3.1-ai-question-log",
  "roles": [
   {
@@ -560,7 +560,9 @@
     "GET /ai/knowledge/status",
     "GET /ai/knowledge",
     "POST /ai/knowledge/refresh",
-    "GET /ai/log/export"
+    "GET /ai/log/export",
+    "POST /ai/voice",
+    "POST /ai/vision"
    ]
   },
   {
@@ -913,7 +915,9 @@
     "GET /ai/knowledge/status",
     "GET /ai/knowledge",
     "POST /ai/knowledge/refresh",
-    "GET /ai/log/export"
+    "GET /ai/log/export",
+    "POST /ai/voice",
+    "POST /ai/vision"
    ]
   }
  ],
@@ -2663,6 +2667,32 @@
    "method": "GET",
    "path": "/ai/log/export",
    "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "POST",
+   "path": "/ai/voice",
+   "summary": "Ovozli buyruq (audio fayl yoki matn) -> STT -> NamunaAI -> o'zbekcha ovozli javob.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "POST",
+   "path": "/ai/vision",
+   "summary": "Visual AI & OCR: rasm/hujjat tahlili, mahsulotni tanish va multimodal savol-javob.",
    "access": {
     "level": "roles",
     "roles": [
@@ -5454,11 +5484,26 @@
   }
  ],
  "stats": {
-  "api": 134,
+  "api": 136,
   "tables": 26,
   "modules": 17,
   "domains": 12
  },
- "fingerprint": "24725fe79d0e7be5",
- "unverified": []
+ "fingerprint": "7a29b5018007b890",
+ "unverified": [],
+ "previous": {
+  "generated_at": "2026-12-21T17:18:15+00:00",
+  "fingerprint": "24725fe79d0e7be5",
+  "diff": {
+   "api_added": [
+    "POST /ai/vision",
+    "POST /ai/voice"
+   ],
+   "api_removed": [],
+   "access_changed": [],
+   "tables_added": [],
+   "tables_removed": [],
+   "columns_changed": []
+  }
+ }
 }

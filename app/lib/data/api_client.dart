@@ -51,6 +51,7 @@ class ApiClient {
     req.headers['Accept'] = '*/*';
     if (token != null) req.headers['Authorization'] = 'Bearer $token';
 
+
     http.Response res;
     try {
       res = await http.Response.fromStream(await _client.send(req).timeout(const Duration(seconds: 35)));
@@ -65,11 +66,14 @@ class ApiClient {
     return text;
   }
 
-  Future<dynamic> uploadFile(String path, List<int> bytes, String filename, {String fieldName = 'file'}) async {
+  Future<dynamic> uploadFile(String path, List<int> bytes, String filename,
+      {String fieldName = 'file', Map<String, String>? fields}) async {
     baseUrl = AppConfig.apiBaseUrl;
     final uri = Uri.parse('$baseUrl$path');
     final req = http.MultipartRequest('POST', uri);
     if (token != null) req.headers['Authorization'] = 'Bearer $token';
+
+    if (fields != null) req.fields.addAll(fields);
     req.files.add(http.MultipartFile.fromBytes(fieldName, bytes, filename: filename));
 
     http.Response res;
@@ -127,6 +131,7 @@ class ApiClient {
       ..headers['Content-Type'] = 'application/json; charset=utf-8'
       ..headers['Accept'] = 'application/json';
     if (token != null) req.headers['Authorization'] = 'Bearer $token';
+
     if (body != null) req.body = jsonEncode(body);
 
     http.Response res;

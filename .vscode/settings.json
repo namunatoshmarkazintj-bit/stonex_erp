@@ -1,3 +1,5 @@
 {
-    "cmake.sourceDirectory": "C:/Users/nout.plus/Desktop/stonex_erp/app/windows"
+    "cmake.sourceDirectory": "C:/Users/nout.plus/Desktop/stonex_erp/app/windows",
+    "java.compile.nullAnalysis.mode": "automatic",
+    "java.configuration.updateBuildConfiguration": "interactive"
 }

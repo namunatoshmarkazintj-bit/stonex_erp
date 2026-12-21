@@ -98,6 +98,8 @@ TOOLS: dict[str, Tool] = {t.name: t for t in [
     Tool("create_sale", "write", "Savdo yaratish", ("POST", "/sales")),
     Tool("register_payment", "write", "Qarz to'lovini kiritish", ("POST", "/sales/{sale_id}/payments")),
     Tool("update_customer", "write", "Mijoz ma'lumotini yangilash", ("PUT", "/customers/{id}")),
+    Tool("add_product", "write", "Yangi mahsulot qo'shish", ("POST", "/products")),
+    Tool("update_product", "write", "Mahsulot ma'lumotini yangilash", ("PATCH", "/products/{product_id}")),
     Tool("cancel_sale", "destructive", "Chekni bekor qilish", ("POST", "/sales/{sale_id}/cancel")),
 ]}
 
@@ -293,6 +295,18 @@ def _run(db: Session, user: m.User, tool: str, p: dict) -> dict:
             c.phone = p["phone"]
         db.commit()
         return {"customer_id": c.id, "name": c.name, "phone": c.phone}
+    if tool == "add_product":
+        from ..routers.products import create_product
+        from ..schemas import ProductIn
+        data = ProductIn(**p["product"])
+        out = create_product(data, db=db, admin=user)
+        return {"product_id": out.id, "name": out.name, "price": str(out.price), "stock": str(out.stock)}
+    if tool == "update_product":
+        from ..routers.products import update_product as api_update_product
+        from ..schemas import ProductUpdate
+        data = ProductUpdate(**p["changes"])
+        out = api_update_product(int(p["product_id"]), data, db=db, user=user)
+        return {"product_id": out.id, "name": out.name, "price": str(out.price), "cost_price": str(out.cost_price)}
     if tool == "cancel_sale":
         reason = (p.get("reason") or "").strip()
         if len(reason) < 3:

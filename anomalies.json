@@ -1,0 +1,338 @@
+[
+  {
+    "id": 45,
+    "name": "akfix kley",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'akfix kley' 2 marta uchradi"
+  },
+  {
+    "id": 254,
+    "name": "akfix kley",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'akfix kley' 2 marta uchradi"
+  },
+  {
+    "id": 18,
+    "name": "angola black5",
+    "type": "Nol qoldiq (Tugagan)",
+    "detail": "Omborda qoldiq 0 m2"
+  },
+  {
+    "id": 20,
+    "name": "angola black7",
+    "type": "Tannarx sotuvdan yuqori",
+    "detail": "Tannarx (110000.0) > Sotuv narxi (7000.0)"
+  },
+  {
+    "id": 20,
+    "name": "angola black7",
+    "type": "Nol qoldiq (Tugagan)",
+    "detail": "Omborda qoldiq 0 m2"
+  },
+  {
+    "id": 10,
+    "name": "bleack kristal",
+    "type": "Nol qoldiq (Tugagan)",
+    "detail": "Omborda qoldiq 0 m2"
+  },
+  {
+    "id": 176,
+    "name": "DEMAR",
+    "type": "Shubhali past narx",
+    "detail": "Sotuv narxi 105.0 so‘m (ehtimol xato yoki USD)"
+  },
+  {
+    "id": 176,
+    "name": "DEMAR",
+    "type": "Tannarx sotuvdan yuqori",
+    "detail": "Tannarx (100000.0) > Sotuv narxi (105.0)"
+  },
+  {
+    "id": 67,
+    "name": "EPA cheripashka",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'EPA cheripashka' 2 marta uchradi"
+  },
+  {
+    "id": 68,
+    "name": "EPA cheripashka",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'EPA cheripashka' 2 marta uchradi"
+  },
+  {
+    "id": 61,
+    "name": "gonya",
+    "type": "Shubhali past narx",
+    "detail": "Sotuv narxi 15.0 so‘m (ehtimol xato yoki USD)"
+  },
+  {
+    "id": 80,
+    "name": "koksaroy",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'koksaroy' 2 marta uchradi"
+  },
+  {
+    "id": 82,
+    "name": "KOKSAROY",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'KOKSAROY' 2 marta uchradi"
+  },
+  {
+    "id": 253,
+    "name": "Krea",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'Krea' 6 marta uchradi"
+  },
+  {
+    "id": 159,
+    "name": "KREA",
+    "type": "Tannarx sotuvdan yuqori",
+    "detail": "Tannarx (50000.0) > Sotuv narxi (6500.0)"
+  },
+  {
+    "id": 159,
+    "name": "KREA",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'KREA' 6 marta uchradi"
+  },
+  {
+    "id": 86,
+    "name": "KREA",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'KREA' 6 marta uchradi"
+  },
+  {
+    "id": 150,
+    "name": "KREA",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'KREA' 6 marta uchradi"
+  },
+  {
+    "id": 215,
+    "name": "KREA",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'KREA' 6 marta uchradi"
+  },
+  {
+    "id": 203,
+    "name": "KREA",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'KREA' 6 marta uchradi"
+  },
+  {
+    "id": 136,
+    "name": "krea 005",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'krea 005' 2 marta uchradi"
+  },
+  {
+    "id": 109,
+    "name": "Krea 005",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'Krea 005' 2 marta uchradi"
+  },
+  {
+    "id": 202,
+    "name": "Krea 025",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'Krea 025' 2 marta uchradi"
+  },
+  {
+    "id": 144,
+    "name": "KREA 025",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'KREA 025' 2 marta uchradi"
+  },
+  {
+    "id": 125,
+    "name": "Krea 044",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'Krea 044' 2 marta uchradi"
+  },
+  {
+    "id": 182,
+    "name": "KREA 044",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'KREA 044' 2 marta uchradi"
+  },
+  {
+    "id": 152,
+    "name": "Krea 064",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'Krea 064' 2 marta uchradi"
+  },
+  {
+    "id": 138,
+    "name": "Krea 064",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'Krea 064' 2 marta uchradi"
+  },
+  {
+    "id": 228,
+    "name": "Krea 1905",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'Krea 1905' 2 marta uchradi"
+  },
+  {
+    "id": 243,
+    "name": "KREA 1905",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'KREA 1905' 2 marta uchradi"
+  },
+  {
+    "id": 126,
+    "name": "Krea 453",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'Krea 453' 2 marta uchradi"
+  },
+  {
+    "id": 197,
+    "name": "Krea 453",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'Krea 453' 2 marta uchradi"
+  },
+  {
+    "id": 209,
+    "name": "Krea 464",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'Krea 464' 2 marta uchradi"
+  },
+  {
+    "id": 146,
+    "name": "KREA 464",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'KREA 464' 2 marta uchradi"
+  },
+  {
+    "id": 96,
+    "name": "krea 500",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'krea 500' 2 marta uchradi"
+  },
+  {
+    "id": 102,
+    "name": "krea 500",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'krea 500' 2 marta uchradi"
+  },
+  {
+    "id": 156,
+    "name": "Krea 807",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'Krea 807' 2 marta uchradi"
+  },
+  {
+    "id": 185,
+    "name": "KREA 807",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'KREA 807' 2 marta uchradi"
+  },
+  {
+    "id": 23,
+    "name": "KREA kristal",
+    "type": "Tannarx sotuvdan yuqori",
+    "detail": "Tannarx (105000.0) > Sotuv narxi (20000.0)"
+  },
+  {
+    "id": 55,
+    "name": "mr.fix",
+    "type": "Nol qoldiq (Tugagan)",
+    "detail": "Omborda qoldiq 0 dona"
+  },
+  {
+    "id": 24,
+    "name": "nomalum1",
+    "type": "Tannarx sotuvdan yuqori",
+    "detail": "Tannarx (140000.0) > Sotuv narxi (30000.0)"
+  },
+  {
+    "id": 56,
+    "name": "Terafix",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'Terafix' 2 marta uchradi"
+  },
+  {
+    "id": 60,
+    "name": "TERAFIX",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'TERAFIX' 2 marta uchradi"
+  },
+  {
+    "id": 78,
+    "name": "YONGXIN",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'YONGXIN' 10 marta uchradi"
+  },
+  {
+    "id": 14,
+    "name": "YONGXIN",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'YONGXIN' 10 marta uchradi"
+  },
+  {
+    "id": 79,
+    "name": "YONGXIN",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'YONGXIN' 10 marta uchradi"
+  },
+  {
+    "id": 72,
+    "name": "YONGXIN",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'YONGXIN' 10 marta uchradi"
+  },
+  {
+    "id": 16,
+    "name": "YONGXIN",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'YONGXIN' 10 marta uchradi"
+  },
+  {
+    "id": 77,
+    "name": "YONGXIN",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'YONGXIN' 10 marta uchradi"
+  },
+  {
+    "id": 83,
+    "name": "YONGXIN",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'YONGXIN' 10 marta uchradi"
+  },
+  {
+    "id": 172,
+    "name": "YONGXIN",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'YONGXIN' 10 marta uchradi"
+  },
+  {
+    "id": 21,
+    "name": "YONGXIN",
+    "type": "Tannarx sotuvdan yuqori",
+    "detail": "Tannarx (95000.0) > Sotuv narxi (20000.0)"
+  },
+  {
+    "id": 21,
+    "name": "YONGXIN",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'YONGXIN' 10 marta uchradi"
+  },
+  {
+    "id": 174,
+    "name": "YONGXIN",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'YONGXIN' 10 marta uchradi"
+  },
+  {
+    "id": 118,
+    "name": "Yong xin 6",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'Yong xin 6' 2 marta uchradi"
+  },
+  {
+    "id": 124,
+    "name": "Yong xin 6",
+    "type": "Takroriy mahsulot nomi",
+    "detail": "Nomi 'Yong xin 6' 2 marta uchradi"
+  }
+]

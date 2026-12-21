@@ -20,6 +20,7 @@ CANCEL_RE = re.compile(r"\bbekor qil(ing|gin|insin)?\b(?!ingan)")
 PAY_RE = re.compile(r"\btolov\w*\b.*\b(qabul|kirit|yoz|qosh|qil)|qarzini toladi|qarzidan toladi|"
                     r"\btoladi\b|qarzini tolab|\btolov qabul")
 UPDATE_RE = re.compile(r"\b(ozgartir|ozgartiring|almashtir|yangila|yangilang|tuzat)\w*")
+ADD_PROD_RE = re.compile(r"\b(?:yangi\s+(?:mahsulot|tovar)|(?:mahsulot|tovar)\s+(?:qosh|yarat|kirit)\w*)\b")
 
 
 def plan(ai) -> object | None:
@@ -31,6 +32,10 @@ def plan(ai) -> object | None:
         return _cancel(ai)
     if UPDATE_RE.search(t) and (ai.has("telefon", "raqam", "nomer") or "ismini" in t or "familiya" in t):
         return _update_customer(ai)
+    if ADD_PROD_RE.search(t):
+        return _add_product(ai)
+    if UPDATE_RE.search(t) and ai.has("narx", "tannarx", "mahsulot", "tovar", "nomini"):
+        return _update_product(ai)
     if PAY_RE.search(t) and not ai.has("tarix", "royxat"):
         return _payment(ai)
     if SELL_RE.search(t):
@@ -290,3 +295,115 @@ def _cancel(ai):
     return _make(ai, tool.name, {"sale_id": sale.id, "reason": reason},
                  f"Bekor qilish: chek #{sale.id} ({som(sale.total)}), sabab: {reason}", rows,
                  "DIQQAT: chek bekor qilinadi. Rostdan ham bekor qilasizmi?")
+
+
+# ---------------------------------------------------------------- mahsulot qo'shish / yangilash
+def _add_product(ai):
+    from .namuna_ai import row, som
+    tool = tools.TOOLS["add_product"]
+    denied = _deny(ai, tool)
+    if denied:
+        return denied
+    nm = (re.search(r"(?:yangi\s+(?:mahsulot|tovar)(?:\s+(?:qo['‘’]?sh|yarat|kirit)\w*)?|(?:mahsulot|tovar)\s+(?:qo['‘’]?sh|yarat|kirit)\w*)\s*[:\-]?\s*([^,\n]+)", ai.raw, re.I)
+          or re.search(r"[«\"']([^«\"']{2,60})[»\"']", ai.raw))
+    name = nm[1].strip(" .,-:") if nm else ""
+    name = re.sub(r"\b(narx\w*|tannarx\w*|olcham\w*|qoldiq\w*|birlik\w*)\b.*$", "", name, flags=re.I).strip()
+    if len(name) < 2:
+        return _ask("Yangi mahsulot nomini yozing, masalan: «Yangi mahsulot qo‘sh: Krea 999, narxi 120000, o‘lchami 60x60».",
+                    tool.name)
+    price_mt = re.search(r"\bnarx\w*\s*[:\-=]?\s*([\d\s.,]+)(?:\s*(ming|mln|million))?", ai.raw, re.I)
+    price = Decimal(0)
+    if price_mt:
+        num = re.sub(r"[\s,]", "", price_mt[1])
+        try:
+            price = Decimal(num)
+            mult = (price_mt[2] or "").lower()
+            if mult == "ming":
+                price *= 1000
+            elif mult in ("mln", "million"):
+                price *= 1_000_000
+        except Exception:
+            price = Decimal(0)
+    if price <= 0:
+        price = tools.parse_amount(ai.raw) or Decimal(0)
+    if price <= 0:
+        return _ask(f"«{name}» mahsuloti uchun sotuv narxini kiriting, masalan: «narxi 120000».", tool.name)
+    cost_mt = re.search(r"\btannarx\w*\s*[:\-=]?\s*([\d\s.,]+)", ai.raw, re.I)
+    cost_price = Decimal(re.sub(r"[\s,]", "", cost_mt[1])) if cost_mt else Decimal(0)
+    sz_mt = re.search(r"(\d{2,3}(?:[.,]\d)?)\s*[x×*]\s*(\d{2,3}(?:[.,]\d)?)", ai.raw, re.I)
+    tile_l = Decimal(sz_mt[1].replace(",", ".")) if sz_mt else None
+    tile_w = Decimal(sz_mt[2].replace(",", ".")) if sz_mt else None
+    unit = "dona" if "dona" in ai.text else ("pachka" if "pachka" in ai.text else "m2")
+    stock_mt = re.search(r"\bqoldiq\w*\s*[:\-=]?\s*([\d.,]+)", ai.raw, re.I)
+    init_stock = Decimal(stock_mt[1].replace(",", ".")) if stock_mt else Decimal(0)
+    product_payload = {
+        "name": name[:128],
+        "unit": unit,
+        "price": str(price),
+        "cost_price": str(cost_price),
+        "tile_length": str(tile_l) if tile_l else None,
+        "tile_width": str(tile_w) if tile_w else None,
+        "initial_stock": str(init_stock),
+    }
+    rows = [
+        row("Mahsulot nomi", name),
+        row("Narxi", som(price), unit),
+    ]
+    if cost_price > 0:
+        rows.append(row("Tannarxi", som(cost_price)))
+    if tile_l and tile_w:
+        rows.append(row("O‘lchami", f"{tile_l}×{tile_w} sm"))
+    if init_stock > 0:
+        rows.append(row("Boshlang‘ich qoldiq", f"{init_stock} {unit}"))
+    return _make(ai, tool.name, {"product": product_payload},
+                 f"Yangi mahsulot: {name} — {som(price)}/{unit}", rows,
+                 f"«{name}» yangi mahsulot sifatida bazaga qo‘shiladi. Tasdiqlaysizmi?")
+
+
+def _update_product(ai):
+    from .namuna_ai import row, som
+    tool = tools.TOOLS["update_product"]
+    denied = _deny(ai, tool)
+    if denied:
+        return denied
+    prods = ai.db.execute(select(m.Product.id, m.Product.name).where(
+        m.Product.is_active.is_(True), m.Product.deleted_at.is_(None))).all()
+    hits, ids = ai._match(prods)
+    if not hits:
+        return _ask("Qaysi mahsulotni yangilaymiz? Nomini aniq yozing.", tool.name)
+    if len(ids) > 1:
+        names = ", ".join(p.name for p in ai.db.scalars(select(m.Product).where(m.Product.id.in_(ids[:6]))))
+        return _ask(f"Bir nechta mahsulot mos keldi: {names}. Qaysi biri?", tool.name)
+    p = ai.db.get(m.Product, ids[0])
+    changes = {}
+    rows = [row("Mahsulot", p.name, f"#{p.id}")]
+    cost_mt = re.search(r"\btannarx\w*\s*(?:ni)?\s*[:\-=]?\s*([\d\s.,]+)(?:\s*(ming|mln|million))?", ai.raw, re.I)
+    if cost_mt:
+        val = Decimal(re.sub(r"[\s,]", "", cost_mt[1]))
+        mult = (cost_mt[2] or "").lower()
+        if mult == "ming":
+            val *= 1000
+        elif mult in ("mln", "million"):
+            val *= 1_000_000
+        changes["cost_price"] = str(val)
+        rows.append(row("Tannarxi", som(val), f"hozir: {som(p.cost_price)}"))
+    price_mt = re.search(r"(?<!tan)\bnarx\w*\s*(?:ni)?\s*[:\-=]?\s*([\d\s.,]+)(?:\s*(ming|mln|million))?", ai.raw, re.I)
+    if price_mt:
+        val = Decimal(re.sub(r"[\s,]", "", price_mt[1]))
+        mult = (price_mt[2] or "").lower()
+        if mult == "ming":
+            val *= 1000
+        elif mult in ("mln", "million"):
+            val *= 1_000_000
+        changes["price"] = str(val)
+        rows.append(row("Sotuv narxi", som(val), f"hozir: {som(p.price)}"))
+    if not changes:
+        amt = tools.parse_amount(ai.raw)
+        if amt and amt > 0:
+            changes["price"] = str(amt)
+            rows.append(row("Sotuv narxi", som(amt), f"hozir: {som(p.price)}"))
+    if not changes:
+        return _ask(f"«{p.name}» ning nimasi o‘zgaradi? Masalan: «{p.name} narxini 135000 ga o‘zgartir».", tool.name)
+    return _make(ai, tool.name, {"product_id": p.id, "changes": changes},
+                 f"Mahsulot #{p.id} {p.name} yangilanishi", rows,
+                 f"«{p.name}» ma’lumoti yangilanadi. Tasdiqlaysizmi?")

@@ -3,13 +3,15 @@
 Ushbu hujjat loyihaning to'liq arxitekturasi, backend (FastAPI + PostgreSQL/SQLite), frontend (Flutter Desktop/Web) va barcha kodlarini o'z ichiga oladi.
 
 ## 📌 Loyiha haqida qisqacha:
-* **Nomi:** StoneX ERP (Namuna Tosh Markazi - NTM)
-* **Yo'nalishi:** Marmar, granit, bruschatka va tosh mahsulotlarini sotish, ombor, ishlab chiqarish, xizmatlar (kesish, silliqlash), xodimlar davomati/maoshi va yetkazib berish (logistika).
-* **Stack:**
-  * **Backend:** Python 3.11+, FastAPI, SQLAlchemy 2.0 ORM, PostgreSQL (Production: Render.com), SQLite (Local/Dev), Pydantic v2, JWT Auth.
-  * **Frontend:** Flutter 3.x (Windows Desktop, Web, Mobile), Provider State Management, Repository Pattern (API Client + Mock fallback).
+
+- **Nomi:** StoneX ERP (Namuna Tosh Markazi - NTM)
+- **Yo'nalishi:** Marmar, granit, bruschatka va tosh mahsulotlarini sotish, ombor, ishlab chiqarish, xizmatlar (kesish, silliqlash), xodimlar davomati/maoshi va yetkazib berish (logistika).
+- **Stack:**
+  - **Backend:** Python 3.11+, FastAPI, SQLAlchemy 2.0 ORM, PostgreSQL (Production: Render.com), SQLite (Local/Dev), Pydantic v2, JWT Auth.
+  - **Frontend:** Flutter 3.x (Windows Desktop, Web, Mobile), Provider State Management, Repository Pattern (API Client + Mock fallback).
 
 ## 👥 Foydalanuvchi rollari:
+
 1. `admin` (Xo'jayin) — Barcha bo'limlarga to'liq huquq (sozlamalar, kassa, xodimlar, narxlar, hisobotlar).
 2. `kassir` — POS savdo, buyurtmalar, to'lovlar, qarzlar, mijozlar, yetkazib berish.
 3. `ishchi` — Ishlab chiqarish topshiriqlari, tosh qayta ishlash hisoboti.
@@ -20,6 +22,7 @@ Ushbu hujjat loyihaning to'liq arxitekturasi, backend (FastAPI + PostgreSQL/SQLi
 ## 📁 Loyihadagi jami fayllar soni: 66
 
 ### Fayllar Mundarijasi:
+
 1. `app/lib/core/config.dart`
 2. `app/lib/core/format.dart`
 3. `app/lib/core/theme.dart`
@@ -107,7 +110,7 @@ class AppConfig {
 
 ## 📄 Fayl: `app/lib/core/format.dart`
 
-```dart
+````dart
 /// 1234567.5 -> "1 234 568 so'm". Faqat ko'rsatish uchun.
 String money(double v) => '${_group(v.round())} so‘m';
 
@@ -167,25 +170,18 @@ String formatDateTime(DateTime dt) {
   final min = dt.minute.toString().padLeft(2, '0');
   return '$d.$m.$y $h:$min';
 }
-
-/// Faqat sanani ko'rsatish uchun: 23.10.2026
 String formatDate(DateTime dt) {
   final d = dt.day.toString().padLeft(2, '0');
   final m = dt.month.toString().padLeft(2, '0');
   final y = dt.year;
   return '$d.$m.$y';
 }
-
-```
-
 ---
 
 ## 📄 Fayl: `app/lib/core/theme.dart`
 
 ```dart
 import 'package:flutter/material.dart';
-
-/// Vault / STONEX dizayn tizimi (zamonaviy quyuq grafit menyu + och kulrang panel + neon-laym urg‘ular).
 class AppColors {
   static const sidebar = Color(0xFF131517);
   static const sidebarSelected = Color(0xFF1E2124);
@@ -193,35 +189,24 @@ class AppColors {
   static const panel = Color(0xFFF5F6F8);
   static const darkCard = Color(0xFF131517);
   static const cardBg = Colors.white;
-
-  // Vault dizaynidagi xos Neon-Laym (sariq-yashil) urg‘u
   static const neonLime = Color(0xFFD4F638);
   static const neonLimeSoft = Color(0xFFF4FCD3);
   static const neonLimeDark = Color(0xFF3C4800);
-
-  // Standart yashil va ko‘rsatkichlar
   static const green = Color(0xFF10B981);
   static const greenBright = Color(0xFF22C55E);
   static const greenSoft = Color(0xFFDCFCE7);
-
-  // Matn va chegaralar
   static const ink = Color(0xFF111417);
   static const muted = Color(0xFF71767B);
   static const border = Color(0xFFE5E7EB);
   static const borderLight = Color(0xFFEEF0F3);
-
-  // Holatlar
   static const danger = Color(0xFFEF4444);
   static const dangerSoft = Color(0xFFFEE2E2);
   static const warning = Color(0xFFF59E0B);
   static const warningSoft = Color(0xFFFEF3C7);
   static const info = Color(0xFF3B82F6);
   static const infoSoft = Color(0xFFDBEAFE);
-}
-
 ThemeData buildTheme([Brightness brightness = Brightness.light]) {
   final isDark = brightness == Brightness.dark;
-
   final scheme = ColorScheme.fromSeed(
     seedColor: AppColors.neonLime,
     brightness: brightness,
@@ -232,7 +217,6 @@ ThemeData buildTheme([Brightness brightness = Brightness.light]) {
     error: AppColors.danger,
     onSurface: isDark ? const Color(0xFFF0F3F6) : AppColors.ink,
   );
-
   final base = ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
@@ -242,10 +226,8 @@ ThemeData buildTheme([Brightness brightness = Brightness.light]) {
     dialogTheme: DialogThemeData(backgroundColor: isDark ? const Color(0xFF161B22) : Colors.white),
     fontFamily: 'Inter',
   );
-
   final radius16 = BorderRadius.circular(16);
   final radius30 = BorderRadius.circular(30);
-
   return base.copyWith(
     textTheme: base.textTheme.apply(
       bodyColor: isDark ? const Color(0xFFF0F3F6) : AppColors.ink,
@@ -338,7 +320,7 @@ extension ThemeX on BuildContext {
   Color get cardBg => cardColor;
   Color get subtextColor => mutedColor;
 }
-```
+````
 
 ---
 
@@ -36132,8 +36114,6 @@ flutter:
     - assets/videos/
     - assets/app_icon.png
     - assets/icons/
-
-
 ```
 
 ---
@@ -39573,4 +39553,3 @@ httpx>=0.27   # faqat testlar uchun (TestClient)
 ```
 
 ---
-

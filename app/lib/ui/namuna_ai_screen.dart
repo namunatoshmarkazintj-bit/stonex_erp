@@ -1,9 +1,13 @@
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/api_client.dart';
 import '../data/app_updater.dart';
+import '../data/voice_service.dart';
 import 'namuna_ai_history.dart';
 import 'namuna_ai_panel.dart';
 import '../data/repository_factory.dart';
@@ -92,6 +96,9 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
   final _scroll = ScrollController();
   final _focus = FocusNode();
   bool _busy = false;
+  bool _ttsEnabled = false;
+  Uint8List? _pendingImageBytes;
+  String? _pendingImageName;
 
   List<_Message> get _messages => _history.putIfAbsent(widget.userId, () => []);
 
@@ -147,6 +154,10 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
 
   Future<void> _send(String raw) async {
     final question = raw.trim();
+    if (_pendingImageBytes != null) {
+      await _sendVision(question);
+      return;
+    }
     if (question.isEmpty || _busy) return;
     final messages = _messages;
     final previous = _previousQuestion;
@@ -180,6 +191,9 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     _scrollDown();
+    if (_ttsEnabled && !reply.isError) {
+      VoiceService.speak((reply.data['voice_text'] as String?) ?? reply.text);
+    }
     if (reply.data['navigate'] == true && reply.section != null) {
       _open(reply.section!);
     } else {
@@ -217,6 +231,178 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
     return RegExp(
             r'(dastur|ilova|programma|versiya).*(yangila|yangilan|update)|(yangila|update).*(dastur|ilova|programma)|yangi versiya|^update')
         .hasMatch(t);
+  }
+
+  Future<void> _pickImageForVision() async {
+    final res = await FilePicker.pickFile(
+      dialogTitle: 'Rasm yoki hujjat tanlang (Visual AI)',
+      type: FileType.custom,
+      allowedExtensions: ['png', 'jpg', 'jpeg', 'webp'],
+    );
+    if (res == null) return;
+    final bytes = await res.xFile.readAsBytes();
+    if (!mounted) return;
+    setState(() {
+      _pendingImageBytes = bytes;
+      _pendingImageName = res.name;
+    });
+    _focus.requestFocus();
+  }
+
+  Future<void> _sendVision(String question) async {
+    final bytes = _pendingImageBytes;
+    final name = _pendingImageName ?? 'rasm.png';
+    if (bytes == null || _busy) return;
+    final qText = question.isEmpty ? 'Rasmni tahlil qil: $name' : question;
+    _input.clear();
+    setState(() {
+      _busy = true;
+      _pendingImageBytes = null;
+      _pendingImageName = null;
+      _messages.add(_Message.user('🖼 $name${question.isEmpty ? '' : '\n$question'}'));
+    });
+    _scrollDown();
+
+    _Message reply;
+    try {
+      final res = await appApiClient.uploadFile(
+        '/ai/vision',
+        bytes,
+        name,
+        fields: {'question': qText},
+      );
+      reply = _Message.ai(Map<String, dynamic>.from(res as Map));
+    } on ApiException catch (e) {
+      reply = _Message.error(e.message);
+    } catch (_) {
+      reply = _Message.error('Rasm tahlilida xatolik yuz berdi.');
+    }
+    _messages.add(reply);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    _scrollDown();
+    if (_ttsEnabled && !reply.isError) {
+      VoiceService.speak(reply.text);
+    }
+  }
+
+  Future<void> _openVoiceDialog() async {
+    if (_busy) return;
+    final ctrl = TextEditingController();
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Ovozli yordamchi (O‘zbekcha)'),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Audio fayl yuklang yoki Windows diktovka (Win+H) / matn orqali buyruq bering:',
+                style: TextStyle(fontSize: 13),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: ctrl,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  hintText: 'Masalan: Bugungi tushumni ayt',
+                  border: OutlineInputBorder(),
+                ),
+                onSubmitted: (v) {
+                  Navigator.pop(ctx);
+                  _sendVoice(transcript: v);
+                },
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton.icon(
+            onPressed: () async {
+              final picked = await FilePicker.pickFile(
+                dialogTitle: 'Ovozli yozuv tanlang',
+                type: FileType.custom,
+                allowedExtensions: ['wav', 'mp3', 'm4a', 'ogg', 'webm'],
+              );
+              if (picked == null) return;
+              final bytes = await picked.xFile.readAsBytes();
+              if (ctx.mounted) Navigator.pop(ctx);
+              await _sendVoice(audioBytes: bytes, filename: picked.name);
+            },
+            icon: const Icon(Icons.audio_file_rounded),
+            label: const Text('Audio yuklash'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Bekor'),
+          ),
+          FilledButton.icon(
+            onPressed: () {
+              final v = ctrl.text.trim();
+              Navigator.pop(ctx);
+              if (v.isNotEmpty) _sendVoice(transcript: v);
+            },
+            icon: const Icon(Icons.mic_rounded),
+            label: const Text('Yuborish'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _sendVoice(
+      {String? transcript, List<int>? audioBytes, String filename = 'voice.wav'}) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _messages.add(_Message.user(
+          '🎙 ${transcript?.isNotEmpty == true ? transcript : filename}'));
+    });
+    _scrollDown();
+
+    _Message reply;
+    try {
+      Map<String, dynamic> data;
+      if (audioBytes != null) {
+        final res = await appApiClient.uploadFile(
+          '/ai/voice',
+          audioBytes,
+          filename,
+          fields: {'conversation_id': _conversationId},
+        );
+        data = Map<String, dynamic>.from(res as Map);
+      } else {
+        final res = await appApiClient.uploadFile(
+          '/ai/voice',
+          const [],
+          'text.txt',
+          fields: {
+            'transcript': transcript ?? '',
+            'conversation_id': _conversationId,
+          },
+        );
+        data = Map<String, dynamic>.from(res as Map);
+      }
+      reply = _Message.ai(data);
+    } on ApiException catch (e) {
+      reply = _Message.error(e.message);
+    } catch (_) {
+      reply = _Message.error('Ovozli buyruqda xatolik yuz berdi.');
+    }
+    _messages.add(reply);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    _scrollDown();
+    if (!reply.isError) {
+      final spoken = (reply.data['voice_text'] as String?) ?? reply.text;
+      VoiceService.speak(spoken);
+      if (reply.data['navigate'] == true && reply.section != null) {
+        _open(reply.section!);
+      }
+    }
   }
 
   void _open(String section) {
@@ -658,46 +844,107 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
   Widget _buildInput(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton(
-            tooltip: 'AI boshqaruv paneli',
-            onPressed: () => NamunaAiPanelDialog.show(context),
-            icon: Icon(Icons.insights_rounded, color: context.mutedColor),
-          ),
-          IconButton(
-            tooltip: 'Savollar tarixi',
-            onPressed: () => NamunaAiHistoryDialog.show(context),
-            icon: Icon(Icons.history_rounded, color: context.mutedColor),
-          ),
-          if (_messages.isNotEmpty)
-            IconButton(
-              tooltip: 'Suhbatni tozalash',
-              onPressed: _busy ? null : _newConversation,
-              icon:
-                  Icon(Icons.delete_sweep_outlined, color: context.mutedColor),
-            ),
-          Expanded(
-            child: TextField(
-              controller: _input,
-              focusNode: _focus,
-              maxLength: 300,
-              textInputAction: TextInputAction.send,
-              onSubmitted: _send,
-              style: TextStyle(fontSize: 14, color: context.inkColor),
-              decoration: InputDecoration(
-                counterText: '',
-                hintText: 'Savol yozing, masalan: Valining qarzi qancha?',
-                filled: true,
-                fillColor: context.cardColor,
+          if (_pendingImageName != null)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: context.cardColor,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: context.borderColor),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.image_rounded,
+                      size: 18, color: Color(0xFF10B981)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Tanlangan rasm: $_pendingImageName (savol yozib yuboring)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12.5, color: context.inkColor),
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                    onPressed: () => setState(() {
+                      _pendingImageBytes = null;
+                      _pendingImageName = null;
+                    }),
+                  ),
+                ],
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-          IconButton.filled(
-            tooltip: 'Yuborish',
-            onPressed: _busy ? null : () => _send(_input.text),
-            icon: const Icon(Icons.arrow_upward_rounded),
+          Row(
+            children: [
+              IconButton(
+                tooltip: 'AI boshqaruv paneli',
+                onPressed: () => NamunaAiPanelDialog.show(context),
+                icon: Icon(Icons.insights_rounded, color: context.mutedColor),
+              ),
+              IconButton(
+                tooltip: 'Savollar tarixi',
+                onPressed: () => NamunaAiHistoryDialog.show(context),
+                icon: Icon(Icons.history_rounded, color: context.mutedColor),
+              ),
+              IconButton(
+                tooltip: 'Rasm / Hujjat yuklash (Visual AI)',
+                onPressed: _busy ? null : _pickImageForVision,
+                icon: Icon(Icons.image_search_rounded, color: context.mutedColor),
+              ),
+              IconButton(
+                tooltip: 'Ovozli buyruq',
+                onPressed: _busy ? null : _openVoiceDialog,
+                icon: Icon(Icons.mic_rounded, color: context.mutedColor),
+              ),
+              IconButton(
+                tooltip: _ttsEnabled ? 'Ovozli javob yoqilgan' : 'Ovozli javob o‘chirilgan',
+                onPressed: () {
+                  setState(() => _ttsEnabled = !_ttsEnabled);
+                  if (!_ttsEnabled) VoiceService.stop();
+                },
+                icon: Icon(
+                  _ttsEnabled ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+                  color: _ttsEnabled ? const Color(0xFF10B981) : context.mutedColor,
+                ),
+              ),
+              if (_messages.isNotEmpty)
+                IconButton(
+                  tooltip: 'Suhbatni tozalash',
+                  onPressed: _busy ? null : _newConversation,
+                  icon: Icon(Icons.delete_sweep_outlined,
+                      color: context.mutedColor),
+                ),
+              Expanded(
+                child: TextField(
+                  controller: _input,
+                  focusNode: _focus,
+                  maxLength: 300,
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: _send,
+                  style: TextStyle(fontSize: 14, color: context.inkColor),
+                  decoration: InputDecoration(
+                    counterText: '',
+                    hintText: _pendingImageName != null
+                        ? 'Rasm bo‘yicha savol yozing (masalan: Omborda bormi?)'
+                        : 'Savol yozing, masalan: Valining qarzi qancha?',
+                    filled: true,
+                    fillColor: context.cardColor,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filled(
+                tooltip: 'Yuborish',
+                onPressed: _busy ? null : () => _send(_input.text),
+                icon: const Icon(Icons.arrow_upward_rounded),
+              ),
+            ],
           ),
         ],
       ),

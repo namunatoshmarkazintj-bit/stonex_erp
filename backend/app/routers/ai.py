@@ -10,7 +10,7 @@ import logging
 import time
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -20,7 +20,7 @@ from .. import roles
 from ..database import get_db
 from ..deps import get_current_user
 from ..ai_knowledge import builder as knowledge
-from ..services import ai_memory, ai_panel, ai_tools
+from ..services import ai_memory, ai_panel, ai_tools, ai_vision, ai_voice
 from ..services.namuna_ai import NamunaAI
 
 router = APIRouter(prefix="/ai", tags=["ai"])
@@ -350,3 +350,92 @@ def export_log(only: str | None = None, db: Session = Depends(get_db), _: m.User
     name = f"Namuna_AI_savollar_{datetime.now().strftime('%Y_%m_%d')}.csv"
     return Response(content="\ufeff" + buf.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@router.post("/voice")
+async def voice_command(
+    file: UploadFile | None = File(None),
+    transcript: str = Form(""),
+    history_json: str = Form("[]"),
+    conversation_id: str | None = Form(None),
+    db: Session = Depends(get_db),
+    user: m.User = Depends(_only_admin),
+):
+    """Ovozli buyruq (audio fayl yoki matn) -> STT -> NamunaAI -> o'zbekcha ovozli javob."""
+    t0 = time.perf_counter()
+    audio_bytes: bytes | None = None
+    filename = "voice.wav"
+    if file is not None:
+        filename = file.filename or "voice.wav"
+        audio_bytes = await file.read()
+        if len(audio_bytes) > 15 * 1024 * 1024:
+            raise HTTPException(400, "Audio fayl hajmi 15 MB dan oshmasligi kerak")
+
+    try:
+        hist = json.loads(history_json or "[]")
+        if not isinstance(hist, list):
+            hist = []
+    except ValueError:
+        hist = []
+
+    res = ai_voice.handle_voice_command(
+        db, user, transcript=transcript, audio_bytes=audio_bytes, filename=filename, conversation_id=conversation_id
+    )
+    ms = int((time.perf_counter() - t0) * 1000)
+    q_text = res["transcript"] or "[Ovozli buyruq]"
+    log = m.AiQuestionLog(
+        user_id=user.id,
+        user_name=user.full_name,
+        question=q_text[:500],
+        answer=res["answer"],
+        rows_json=json.dumps(res["rows"], ensure_ascii=False),
+        section=res["section"],
+        understood=not res["clarify"],
+        tool=res["tool"] or "voice",
+        duration_ms=ms,
+    )
+    db.add(log)
+    db.commit()
+    res["log_id"] = log.id
+    return res
+
+
+@router.post("/vision")
+async def vision_analyze(
+    file: UploadFile = File(...),
+    question: str = Form(""),
+    doc_hint: str | None = Form(None),
+    db: Session = Depends(get_db),
+    user: m.User = Depends(_only_admin),
+):
+    """Visual AI & OCR: rasm/hujjat tahlili, mahsulotni tanish va multimodal savol-javob."""
+    t0 = time.perf_counter()
+    data = await file.read()
+    if not data:
+        raise HTTPException(400, "Bo‘sh fayl yuborildi")
+    if len(data) > 10 * 1024 * 1024:
+        raise HTTPException(400, "Rasm hajmi 10 MB dan oshmasligi kerak")
+
+    res = ai_vision.analyze_image(
+        db,
+        user,
+        image_bytes=data,
+        filename=file.filename or "upload.png",
+        question=question,
+        doc_hint=doc_hint,
+    )
+    ms = int((time.perf_counter() - t0) * 1000)
+    log = m.AiQuestionLog(
+        user_id=user.id,
+        user_name=user.full_name,
+        question=(question or f"[Rasm: {file.filename or 'upload.png'}]")[:500],
+        answer=res["answer"],
+        rows_json=json.dumps(res["rows"], ensure_ascii=False),
+        understood=True,
+        tool=f"vision:{res['doc_type']}",
+        duration_ms=ms,
+    )
+    db.add(log)
+    db.commit()
+    res["log_id"] = log.id
+    return res
