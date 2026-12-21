@@ -64,8 +64,8 @@ def list_sales(limit: int = 200, status: str | None = None, customer_id: int | N
         stmt = stmt.where(m.Sale.status == status)
     if customer_id is not None:
         stmt = stmt.where(m.Sale.customer_id == customer_id)
-    elif user.role == roles.CASHIER:  # faqat kassir o'z savdolarini ko'radi (boshqaruvchi, haydovchi va admin buyurtmalarni ko'radi)
-        stmt = stmt.where(m.Sale.cashier_id == user.id)
+    # Kassir ham hamma cheklarni ko'radi (admin va boshqa xodimlarnikini ham), aks holda
+    # ro'yxatda raqamlar «yo'qolgandek» ko'rinadi; har chekda sotuvchi nomi yoziladi
     return [to_out(s) for s in db.scalars(stmt).all()]
 
 

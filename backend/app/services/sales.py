@@ -259,7 +259,9 @@ def create_sale(db: Session, cashier: m.User, data: SaleIn) -> m.Sale:
                            sale_id=sale.id, user_id=cashier.id)
     if paid > 0:
         p_method = getattr(data, "payment_method", "cash") or "cash"
-        db.add(m.Payment(sale_id=sale.id, amount=paid, received_by=cashier.id, method=p_method))
+        # Dastlabki to'lov chek bilan bir sanada (oflayn savdo keyin yuborilsa ham o'sha kunga tushadi)
+        db.add(m.Payment(sale_id=sale.id, amount=paid, received_by=cashier.id, method=p_method,
+                         created_at=sale.created_at))
 
     # Kassir narxni asl narxdan oshirgan bo'lsa rahbariyatga xabar (chekda ko'rinmaydi)
     for product, qty, old, new in raised:

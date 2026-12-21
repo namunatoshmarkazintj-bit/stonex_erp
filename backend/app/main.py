@@ -109,7 +109,7 @@ def root():
         "status": "online",
         "docs": "/docs",
         "ping": "/ping",
-        "version": "2.9-public-catalog",
+        "version": "3.0-ai-cash-report",
     }
 
 

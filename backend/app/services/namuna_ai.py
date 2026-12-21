@@ -423,8 +423,38 @@ class NamunaAI:
         refunds = self._sum(m.Expense.amount, m.Expense.type == "refund", *e)
         paid = self._sum(m.Payment.amount, *p.conds(m.Payment.created_at))
         count = self.db.scalar(select(func.count(m.Sale.id)).where(*live)) or 0
+        # Asosiy oyna kabi: shu davr cheklarining to'langan qismi va nasiyaga qolgani
+        paid_sales = debt = ZERO
+        debt_count = 0
+        for total, sale_paid in self.db.execute(select(m.Sale.total, m.Sale.paid).where(*live)):
+            total, sale_paid = Decimal(total or 0), Decimal(sale_paid or 0)
+            paid_sales += min(sale_paid, total)
+            if sale_paid < total:
+                debt += total - sale_paid
+                debt_count += 1
+        # Davrdan oldingi cheklarning qarzi uchun shu davrda kelgan to'lovlar
+        old_collected = ZERO
+        if p.given:
+            old_collected = self._sum(m.Payment.amount, *p.conds(m.Payment.created_at),
+                                      m.Payment.sale_id.in_(select(m.Sale.id).where(
+                                          m.Sale.created_at < datetime.combine(p.start, time.min))))
         return dict(revenue=revenue, cogs=cogs, expenses=expenses, refunds=refunds, cash=paid - refunds,
-                    net=revenue - cogs - expenses, count=count)
+                    net=revenue - cogs - expenses, count=count, paid_sales=paid_sales, debt=debt,
+                    debt_count=debt_count, old_collected=old_collected)
+
+    def _money_rows(self, t: dict) -> list[dict]:
+        """Savdo → to'langan → nasiya → eski qarzlardan → kassaga jami (Asosiy oyna bilan bir xil)."""
+        rows = [row("Savdo", som(t["revenue"]), f"{t['count']} ta chek"),
+                row("To‘langan (shu cheklardan)", som(t["paid_sales"])),
+                row("Nasiyaga qolgan", som(t["debt"]), f"{t['debt_count']} ta chek" if t["debt_count"] else None)]
+        if t["old_collected"]:
+            rows.append(row("Eski qarzlardan undirildi", som(t["old_collected"]),
+                            "oldingi cheklarning qarziga shu davrda to‘langan"))
+        if t["refunds"]:
+            rows.append(row("Mijozlarga qaytarilgan", "− " + som(t["refunds"])))
+        rows.append(row("Kassaga jami tushgan", som(t["cash"]),
+                        "shu davrdagi barcha to‘lovlar, qaytarilgan pul ayirilgan"))
+        return rows
 
     def _debt_rows(self) -> list:
         left = func.sum(m.Sale.total - m.Sale.paid)
@@ -443,23 +473,22 @@ class NamunaAI:
         n_prod = self.db.scalar(select(func.count(m.Product.id)).where(
             m.Product.is_active.is_(True), m.Product.deleted_at.is_(None))) or 0
         n_cust = self.db.scalar(select(func.count(m.Customer.id))) or 0
-        rows = [row("Savdo", som(t["revenue"]), f"{t['count']} ta chek"),
-                row("Kassaga tushgan pul", som(t["cash"])),
-                row("Tannarx", som(t["cogs"])), row("Xarajatlar", som(t["expenses"])),
-                row("Sof foyda", som(t["net"])),
-                row("Hozirgi qarzdorlik", som(sum((d[3] for d in debts), ZERO)), f"{len(debts)} ta mijoz"),
-                row("Mahsulot turlari", f"{n_prod} ta"), row("Mijozlar", f"{n_cust} ta")]
-        return Reply(f"{self.p.label}{since}: savdo {som(t['revenue'])}, sof foyda {som(t['net'])}.",
+        rows = self._money_rows(t) + [
+            row("Tannarx", som(t["cogs"])), row("Yalpi foyda", som(t["revenue"] - t["cogs"])),
+            row("Xarajatlar", som(t["expenses"])), row("Sof foyda", som(t["net"]), "xarajatlar ayirilgan"),
+            row("Umumiy qarzdorlik (hozir)", som(sum((d[3] for d in debts), ZERO)), f"{len(debts)} ta mijoz"),
+            row("Mahsulot turlari", f"{n_prod} ta"), row("Mijozlar", f"{n_cust} ta")]
+        return Reply(f"{self.p.label}{since}: savdo {som(t['revenue'])}, shundan to‘langan {som(t['paid_sales'])}, "
+                     f"nasiyaga {som(t['debt'])}; kassaga jami {som(t['cash'])} tushgan; sof foyda {som(t['net'])}.",
                      "finance", rows, suggestions=["Eng ko‘p sotilgan mahsulotlar", "Oyma-oy savdo", "Qarzdorlar"])
 
     def sales(self) -> Reply:
         t = self._totals()
         if not t["count"]:
             return Reply(f"{self.p.label}: savdo yo‘q.", "sales")
-        return Reply(f"{self.p.label}: {som(t['revenue'])} savdo, {t['count']} ta chek.", "sales", [
-            row("Savdo summasi", som(t["revenue"])), row("Cheklar soni", f"{t['count']} ta"),
-            row("O‘rtacha chek", som(t["revenue"] / t["count"])),
-            row("Kassaga tushgan pul", som(t["cash"]))],
+        return Reply(f"{self.p.label}: {som(t['revenue'])} savdo ({t['count']} ta chek), shundan to‘langan "
+                     f"{som(t['paid_sales'])}, nasiyaga {som(t['debt'])}.", "sales",
+                     self._money_rows(t) + [row("O‘rtacha chek", som(t["revenue"] / t["count"]))],
             suggestions=["Eng ko‘p sotilgan mahsulotlar", "O‘tgan oychi?"])
 
     def profit(self) -> Reply:
@@ -563,9 +592,14 @@ class NamunaAI:
             by[names.get((method or "cash").lower(), method)] += v or 0
         t = self._totals()
         rows = [row(k, som(v)) for k, v in sorted(by.items(), key=lambda x: -x[1])]
+        rows.append(row("Shu davr cheklaridan", som(t["cash"] + t["refunds"] - t["old_collected"])))
+        if t["old_collected"]:
+            rows.append(row("Eski qarzlardan undirildi", som(t["old_collected"])))
         if t["refunds"]:
             rows.append(row("Mijozlarga qaytarilgan", "− " + som(t["refunds"])))
-        return Reply(f"{self.p.label}: mijozlardan kassaga {som(t['cash'])} tushgan (xarajatlar ayirilmagan).",
+        rows.append(row("Nasiyaga qolgan (shu davr cheklari)", som(t["debt"])))
+        return Reply(f"{self.p.label}: kassaga jami {som(t['cash'])} tushgan, nasiyaga {som(t['debt'])} qolgan "
+                     f"(xarajatlar ayirilmagan).",
                      "finance", rows)
 
     def refunds(self) -> Reply:

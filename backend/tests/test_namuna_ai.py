@@ -78,6 +78,8 @@ class NamunaAITest(unittest.TestCase):
             db.add(m.Expense(type="expense", category="rent", amount=700))
             s = db.get(m.Sale, cls.s2)
             s.created_at = datetime.combine(m.get_server_now().date() - timedelta(days=1), datetime.min.time())
+            for pay in s.payments:  # haqiqatdagidek: to'lov chek bilan bir kunda
+                pay.created_at = s.created_at
             db.commit()
 
     @classmethod
@@ -104,11 +106,49 @@ class NamunaAITest(unittest.TestCase):
         res = self.ask("umumiy hisobot")
         for label, key in (("Savdo", "revenue"), ("Kassaga", "cash_collected"), ("Tannarx", "cogs"),
                            ("Xarajatlar", "expenses"), ("Sof foyda", "net_profit"),
-                           ("Hozirgi qarz", "receivables")):
+                           ("Umumiy qarzdorlik", "receivables")):
             self.assertEqual(self.val(res, label), som(f[key]), label)
         today = m.get_server_now().date().isoformat()
         f = self.c.get("/finance/summary", headers=self.h, params={"date_from": today, "date_to": today}).json()
-        self.assertEqual(self.val(self.ask("bugungi savdo qancha"), "Savdo summasi"), som(f["revenue"]))
+        self.assertEqual(self.val(self.ask("bugungi savdo qancha"), "Savdo"), som(f["revenue"]))
+
+    def test_paid_debt_and_old_collections_like_dashboard(self):
+        """Bugungi chek qisman nasiyada, eski chek qarzi bugun to'langan: Asosiy oyna kabi ajratiladi."""
+        pid = self.c.post("/products", headers=self.h, json={
+            "name": "Hisob tovari", "unit": "m2", "price": 1000, "cost_price": 500, "initial_stock": 50}).json()["id"]
+
+        def sell(qty, paid):
+            r = self.c.post("/sales", headers=self.h, json={
+                "items": [{"product_id": pid, "quantity": qty, "unit": "base"}], "paid_amount": paid,
+                "customer_name": "Hisob Mijozi", "customer_phone": "+998907778899"})
+            self.assertEqual(r.status_code, 201, r.text)
+            return r.json()["id"]
+        old = sell(3, 0)  # 3000 nasiya
+        with SessionLocal() as db:
+            db.get(m.Sale, old).created_at = m.get_server_now() - timedelta(days=3)
+            db.commit()
+        today = m.get_server_now().date().isoformat()
+        before = self.c.get("/finance/summary", headers=self.h, params={"date_from": today, "date_to": today}).json()
+        before_rows = {x["label"]: x["value"] for x in self.ask("bugungi hisobot")["rows"]}
+        sell(5, 2000)  # bugun: 5000, shundan 2000 to'landi, 3000 nasiya
+        self.assertEqual(self.c.post(f"/sales/{old}/payments", headers=self.h,
+                                     json={"amount": 3000, "method": "cash"}).status_code, 200)
+
+        res = self.ask("bugungi hisobot")
+        rows = {x["label"]: x["value"] for x in res["rows"]}
+        num = lambda v: int(v.replace("so‘m", "").replace("−", "").replace(" ", ""))  # noqa: E731
+        self.assertEqual(num(rows["Savdo"]) - num(before_rows["Savdo"]), 5000)
+        self.assertEqual(num(rows["To‘langan (shu cheklardan)"]) - num(before_rows["To‘langan (shu cheklardan)"]), 2000)
+        self.assertEqual(num(rows["Nasiyaga qolgan"]) - num(before_rows["Nasiyaga qolgan"]), 3000)
+        self.assertEqual(num(rows["Eski qarzlardan undirildi"]), 3000)
+        # Kassaga jami = to'langan + eski qarzlardan − qaytarilgan; Moliya bilan bir xil
+        after = self.c.get("/finance/summary", headers=self.h, params={"date_from": today, "date_to": today}).json()
+        self.assertEqual(rows["Kassaga jami tushgan"], som(after["cash_collected"]))
+        self.assertEqual(num(rows["Kassaga jami tushgan"]) - num(som(before["cash_collected"])), 5000)
+        self.assertIn("nasiyaga", res["answer"])
+        # Savdo javobi ham nasiyani ko'rsatadi
+        self.assertIn("Nasiyaga qolgan", [x["label"] for x in self.ask("bugungi savdo")["rows"]])
+        self.assertIn("Nasiyaga qolgan (shu davr cheklari)", [x["label"] for x in self.ask("bugun kassaga qancha tushdi")["rows"]])
 
     def test_names(self):
         res = self.ask("Valining qarzi qancha?")
