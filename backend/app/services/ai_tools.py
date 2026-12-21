@@ -85,6 +85,13 @@ TOOLS: dict[str, Tool] = {t.name: t for t in [
     Tool("analyze_debts", "report", "Qarzdorlik tahlili", ("GET", "/ai/insights")),
     Tool("get_most_profitable", "report", "Eng foydali mahsulotlar", ("GET", "/ai/insights")),
     Tool("explain_program", "read", "Dastur haqida", None),
+    # biznes bilimlari va xotira
+    Tool("convert_units", "read", "Birliklarni aylantirish (pachka, m2, dona)", ("GET", "/products")),
+    Tool("get_catalog_profile", "read", "Mahsulotlar tarkibi (turlar, o'lchamlar, sortlar)", ("GET", "/products")),
+    Tool("memory_show", "read", "Xotirani ko'rsatish", None),
+    Tool("memory_save", "memory", "Eslab qolish (faqat o'z xotirasi)", None),
+    Tool("memory_forget", "memory", "Xotiradan o'chirish (faqat o'z xotirasi)", None),
+    Tool("ask_section", "navigate", "Qaysi oynani ochishni so'rash", None),
     Tool("open_section", "navigate", "Oynani ochish", None),
     Tool("check_update", "read", "Dastur yangilanishi", None),
     # o'zgartiradigan amallar — faqat tasdiqdan keyin

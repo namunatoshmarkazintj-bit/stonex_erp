@@ -10,8 +10,10 @@ yoki admin uchun POST /ai/knowledge/refresh.
 """
 from __future__ import annotations
 
+import hashlib
 import inspect
 import json
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -19,10 +21,11 @@ from fastapi.routing import APIRoute
 
 from .. import roles
 from .business import DATA_DICTIONARY, METRICS, UNIT_RULES
+from .domains import DOMAINS, INFRA_ROUTERS, PRODUCT_RULES
 from .modules import KNOWN_ISSUES, MODULES
 
 KNOWLEDGE_FILE = Path(__file__).resolve().parent / "erp_knowledge.json"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 ROLE_TITLES = {
     "master": "Master (tizim muhandisi)", "admin": "Admin (xo'jayin)", "boshliq": "Boshliq",
@@ -129,9 +132,102 @@ def build() -> dict:
         "api": api,
         "tables": tables,
         "known_issues": KNOWN_ISSUES,
-        "business": {"data_dictionary": DATA_DICTIONARY, "unit_rules": UNIT_RULES, "metrics": METRICS},
-        "stats": {"api": len(api), "tables": len(tables), "modules": len(modules)},
+        "business": {"data_dictionary": DATA_DICTIONARY, "unit_rules": UNIT_RULES, "metrics": METRICS,
+                     "product_rules": PRODUCT_RULES},
+        "domains": DOMAINS,
+        "stats": {"api": len(api), "tables": len(tables), "modules": len(modules), "domains": len(DOMAINS)},
+        "fingerprint": fingerprint(api, tables),
     }
+
+
+def fingerprint(api: list[dict], tables: list[dict]) -> str:
+    """Kod tuzilmasining barmoq izi: API yo'llari + ruxsatlar + jadvallar va ustunlar + modullar."""
+    parts = sorted(f"{a['method']} {a['path']} {json.dumps(a['access'], sort_keys=True)}" for a in api)
+    parts += sorted(f"T {t['name']} " + ",".join(sorted(f"{c['name']}:{c['type']}" for c in t["columns"]))
+                    for t in tables)
+    parts += sorted(f"M {m['key']} {','.join(m['routers'])}" for m in MODULES)
+    return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()[:16]
+
+
+def _diff(saved: dict, live: dict) -> dict:
+    s_api = {f"{a['method']} {a['path']}": a["access"] for a in saved.get("api", [])}
+    l_api = {f"{a['method']} {a['path']}": a["access"] for a in live["api"]}
+    s_tab = {t["name"]: {c["name"] for c in t["columns"]} for t in saved.get("tables", [])}
+    l_tab = {t["name"]: {c["name"] for c in t["columns"]} for t in live["tables"]}
+    return {
+        "api_added": sorted(set(l_api) - set(s_api)), "api_removed": sorted(set(s_api) - set(l_api)),
+        "access_changed": sorted(k for k in set(s_api) & set(l_api) if s_api[k] != l_api[k]),
+        "tables_added": sorted(set(l_tab) - set(s_tab)), "tables_removed": sorted(set(s_tab) - set(l_tab)),
+        "columns_changed": sorted(f"{t}: +{sorted(l_tab[t] - s_tab[t])} −{sorted(s_tab[t] - l_tab[t])}"
+                                  for t in set(s_tab) & set(l_tab) if s_tab[t] != l_tab[t]),
+    }
+
+
+def verify(live: dict) -> list[str]:
+    """Qo'lda yozilgan bilimlarni ishlab turgan kod bilan tekshiradi. Qaytaradi: tasdiqlanmagan narsalar."""
+    problems = []
+    routers = {a["module"] for a in live["api"]}
+    covered = {r for mod in MODULES for r in mod["routers"]}
+    for r in sorted(routers - covered - set(INFRA_ROUTERS)):
+        problems.append(f"Yangi modul «{r}»: bilimlar bazasida tavsifi yo'q (AI u haqida taxmin qilmaydi)")
+    for mod in MODULES:
+        for r in mod["routers"]:
+            if r not in routers:
+                problems.append(f"«{mod['title']}»: router «{r}» kodda topilmadi")
+    names = {t["name"] for t in live["tables"]}
+    for mod in MODULES:
+        for t in mod["tables"]:
+            if t not in names:
+                problems.append(f"«{mod['title']}»: jadval «{t}» kodda yo'q")
+    keys = {mod["key"] for mod in MODULES}
+    for d in DOMAINS:
+        for k in d["modules"]:
+            if k not in keys:
+                problems.append(f"Bo'lim «{d['title']}»: modul «{k}» yo'q")
+    return problems
+
+
+def db_drift() -> list[str]:
+    """Haqiqiy bazada modelda bor-u bazada yo'q jadval va ustunlar (migratsiya qilinmagan)."""
+    from sqlalchemy import inspect as sa_inspect
+
+    from ..database import Base, engine
+    out = []
+    try:
+        insp = sa_inspect(engine)
+        existing = set(insp.get_table_names())
+        for name, t in Base.metadata.tables.items():
+            if name not in existing:
+                out.append(f"Bazada jadval yo'q: {name}")
+                continue
+            cols = {c["name"] for c in insp.get_columns(name)}
+            missing = [c.name for c in t.columns if c.name not in cols]
+            if missing:
+                out.append(f"{name}: bazada ustun yo'q — {', '.join(missing)}")
+    except Exception as e:  # noqa: BLE001
+        out.append(f"Bazani tekshirib bo'lmadi: {type(e).__name__}")
+    return out
+
+
+_status_cache: tuple[float, dict] | None = None
+
+
+def status(max_age: float = 60.0) -> dict:
+    """Saqlangan bilimlar ishlab turgan kod va bazaga mosmi. Mos bo'lmasa — eskirgan (haqiqat deb olinmaydi)."""
+    global _status_cache
+    if _status_cache and time.monotonic() - _status_cache[0] < max_age:
+        return _status_cache[1]
+    saved = load()
+    live = {"api": collect_api(), "tables": collect_tables()}
+    fp = fingerprint(live["api"], live["tables"])
+    diff = _diff(saved, live)
+    changes = sum(len(v) for v in diff.values())
+    out = {"status": "current" if saved.get("fingerprint") == fp and not changes else "stale",
+           "saved_fingerprint": saved.get("fingerprint"), "live_fingerprint": fp,
+           "generated_at": saved.get("generated_at"), "changes": changes, "diff": diff,
+           "unverified": verify({**live}), "db_drift": db_drift()}
+    _status_cache = (time.monotonic(), out)
+    return out
 
 
 def save(data: dict) -> Path:
@@ -154,9 +250,15 @@ def load() -> dict:
 
 
 def refresh() -> dict:
-    """Koddan qayta quradi, faylga yozadi va xotiradagisini almashtiradi."""
-    global _cache
+    """Koddan qayta quradi, tekshiradi (verify), faylga yozadi va xotiradagisini almashtiradi.
+    Tekshiruvdan o'tmagan qismlar «unverified» bo'lib qoladi — AI ularni fakt sifatida aytmaydi."""
+    global _cache, _status_cache
+    old = load()
     data = build()
+    data["unverified"] = verify(data)
+    data["previous"] = {"generated_at": old.get("generated_at"), "fingerprint": old.get("fingerprint"),
+                        "diff": _diff(old, data)}
+    _status_cache = None
     try:
         save(data)
     except OSError:

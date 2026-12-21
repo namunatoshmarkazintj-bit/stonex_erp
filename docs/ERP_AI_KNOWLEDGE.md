@@ -114,6 +114,11 @@ Manba: `backend/app/services/namuna_ai.py`, `backend/app/routers/ai.py`.
   topshiriqli so'rovlar, qisqartma va imlo xatolari, rolga qarab ruxsat, javob shakli sozlamasi, AI
   boshqaruv paneli (`GET /ai/panel`) va nazorat ostida o'rganish (`/ai/learning`, faqat admin tasdig'i
   bilan). To'liq tavsif: `docs/NAMUNA_AI_AGENT.md`. Testlar: `backend/tests/test_ai_final.py` (119 holat).
+- **Phase 1 (ilg'or bilim va xotira):** 12 bo'lim mexanizmi (`ai_knowledge/domains.py`: «Qarzdorlik qanday
+  ishlaydi?»), katalog tarkibi bazadan jonli («Qanday mahsulot turlari / o'lchamlar / sortlar bor?»), birlik
+  hisoblari mahsulotning o'z ma'lumoti bilan («5 pachka Krea 044 necha m2?»), 5 turdagi xotira
+  (`services/ai_memory.py`), ma'no bo'yicha qidiruv (`services/ai_semantic.py`), bilimlar holati va
+  tekshiruvi (`builder.status()`, `verify()`). Testlar: `backend/tests/test_ai_brain.py` (39 ta).
 - **Xotira:** savollar va javoblar `ai_question_logs`ga yoziladi; admin «Javob noto'g'ri» deb belgilaydi
   va tarixni CSV qilib oladi.
 
@@ -135,7 +140,7 @@ Manba: `backend/app/services/namuna_ai.py`, `backend/app/routers/ai.py`.
 
 <!-- AVTOMATIK QISM: BOSHI -->
 
-_Koddan avtomatik yig'ildi: 2026-12-21T16:57:28+00:00 (server versiyasi 3.1-ai-question-log). Qo'lda tahrirlamang — `python scripts/build_ai_knowledge.py` qayta yozadi._
+_Koddan avtomatik yig'ildi: 2026-12-21T17:18:15+00:00 (server versiyasi 3.1-ai-question-log). Qo'lda tahrirlamang — `python scripts/build_ai_knowledge.py` qayta yozadi._
 
 ### Modullar (17 ta)
 
@@ -263,7 +268,7 @@ Alohida analitika bo'limi YO'Q. Tahliliy ma'lumotlar: Asosiy oyna (kartalar, gra
 
 - **Menyu ruxsat kaliti:** yo‘q
 - **Ekranlar:** —
-- **Server routerlari:** finance, ai (28 ta yo'l)
+- **Server routerlari:** finance, ai (31 ta yo'l)
 - **Jadvallar:** —
 - **Bog'liq bo'limlar:** Asosiy oyna (Dashboard), Moliya, Namuna AI
 - _Manba: app/lib/ui/home_shell.dart (_destinationsFor)_
@@ -349,7 +354,7 @@ Admin savollariga dastur ma'lumotlaridan javob beradi (bazani faqat o'qiydi) va 
 
 - **Menyu ruxsat kaliti:** yo‘q
 - **Ekranlar:** `app/lib/ui/namuna_ai_screen.dart`, `app/lib/ui/namuna_ai_history.dart`, `app/lib/ui/namuna_ai_panel.dart`
-- **Server routerlari:** ai (19 ta yo'l)
+- **Server routerlari:** ai (22 ta yo'l)
 - **Jadvallar:** ai_question_logs, ai_actions, ai_contexts, ai_user_prefs, ai_learned_phrases, notifications, app_settings
 - **Bog'liq bo'limlar:** Asosiy oyna (Dashboard), Moliya, Savdolar (cheklar tarixi), Ombor
 - Faqat admin rolida ishlaydi (master ham kira olmaydi).
@@ -360,6 +365,9 @@ Admin savollariga dastur ma'lumotlaridan javob beradi (bazani faqat o'qiydi) va 
 - Suhbat konteksti (ai_contexts, 30 daqiqa): «endi faqat 1-sortlarini ko'rsat» oldingi so'rovni filtrlaydi; bir nechta topshiriqli so'rov («savdoni ko'rsatib, qarzdorlarni ham chiqar») qismlarga bo'linadi; qisqartma va imlo xatolari tushuniladi.
 - Doimiy xotira (ai_user_prefs): javob shakli (qisqa/oddiy/batafsil), ogohlantirishlar. Boshqaruv paneli: GET /ai/panel (faoliyat, vositalar, amallar, xatolar, tezlik, baholar, bilimlar holati, token sarfi = 0).
 - Nazorat ostida o'rganish (ai_learned_phrases): fikr-mulohazadan faqat taklif; admin tasdiqlamaguncha ishlatilmaydi; faqat o'qish/hisobot/oyna ochishga bog'lanadi. Kod va baza tuzilmasi o'zgarmaydi.
+- Xotira 5 turda (services/ai_memory.py, GET /ai/memory): qisqa (suhbat konteksti), uzoq (eslatma, afzallik, oxirgi va tez-tez savollar), biznes bilimlari, foydalanuvchi konteksti, amallar tarixi. Har foydalanuvchiniki alohida; parol, karta, pasport, token yozilmaydi.
+- Ma'no bo'yicha qidiruv (services/ai_semantic.py): «Omborda nima kam?», «Qaysi mahsulot tugayapti?», «Qayta olib kelish kerak bo'lgan mahsulotlar» — bitta niyat. Tashqi xizmatsiz.
+- Bilimlar holati (GET /ai/knowledge/status): kod yoki baza o'zgarsa bilim «eskirgan» bo'ladi va AI javobida ogohlantiradi; tavsifsiz yangi modul haqida taxmin qilmaydi.
 - _Manba: backend/app/routers/ai.py, backend/app/services/namuna_ai.py_
 
 ### Rollar
@@ -375,6 +383,8 @@ Admin savollariga dastur ma'lumotlaridan javob beradi (bazani faqat o'qiydi) va 
 
 ### Kod tahlilida topilgan kamchiliklar
 
+- **Pachka o'lchami yo'q mahsulot pachkada sotilsa 1.44 deb olinadi.** to_base_qty: box_m2 ham, pachkadagi dona va o'lcham ham bo'lmasa 1 pachka = 1.44 deb hisoblanadi — dona yoki kg mahsulotda ham. Ilova odatda pachkani faqat m2 mahsulotga taklif qiladi, lekin server buni tekshirmaydi. Namuna AI bu holatda taxmin qilmaydi, m2 da so'raydi. _(backend/app/services/sales.py (to_base_qty))_
+- **products.sort maydonida sortdan boshqa qiymatlar bor.** Bazadagi nusxada (2026-11-21, 191 mahsulot) sort maydonida «1», «2», «sort 1» bilan birga «125», «#500», «qora», «boz» kabi kod va ranglar ham bor. Namuna AI faqat 1, 1.5, 2, 3, oliy ni sort deb oladi. _(remote_products.json (serverdan olingan nusxa), backend/app/services/namuna_ai.py (sort_key))_
 - **Ba'zi API'lar rolni funksiya ichida tekshiradi.** Masalan GET /users: rahbar bo'lmaganlarga faqat ishchilar ro'yxati beriladi, lekin bu tekshiruv dekoratorda emas, funksiya ichida. Bilimlar bazasi uni «kirgan har kim» deb ko'rsatadi. Namuna AI xodim, maosh va davomat vositalarida aniq rollarni (master, admin, boshliq, ish_boshqaruvchi) ishlatadi. _(backend/app/routers/users.py (list_users), backend/app/services/ai_tools.py (Tool.roles))_
 - **Rollar ruxsatini har qanday xodim o'zgartira oladi.** POST /settings/permissions izohida «faqat Master va Admin» deyilgan, lekin kodda rol tekshiruvi yo'q. Ilova menyusiga ta'sir qiladi; server API'lari rolni alohida tekshiradi. _(backend/app/routers/settings.py (update_role_permissions))_
 - **Master parolini almashtirish ishlamaydi.** Ilova PATCH /users/change-password-master ni chaqiradi, serverda bunday yo'l yo'q. _(app/lib/ui/master_permissions_screen.dart:133)_
@@ -404,6 +414,132 @@ Admin savollariga dastur ma'lumotlaridan javob beradi (bazani faqat o'qiydi) va 
 - O'lcham bo'yi × eni sm da (tile_length × tile_width); 30×60 va 60×30 bir xil o'lcham deb olinadi.
 - Pul hamma joyda so'mda (sales.total); dollar to'lovlar paid_usd va currency_rate da alohida saqlanadi.
 
+### Mahsulot qoidalari
+
+- O'lcham bo'yi × eni sm da: 120×60, 60×60, 60×30 (30×60 va 60×30 bir xil o'lcham).
+- 1 dona m2 = bo'yi × eni / 10 000 (masalan 120×60 = 0.72 m2, 60×60 = 0.36 m2).
+- 1 pachka m2 = box_m2 (bo'lmasa pachkadagi dona × 1 dona m2). Masalan 2 ta 120×60 = 1.44 m2.
+- Dona bilan o'lchanadigan mahsulot (kley, bordyur va h.k.) m2 yoki pachkaga aylantirilmaydi.
+- Turli birlikdagi miqdorlar (m2, dona, kg) hech qachon qo'shilmaydi.
+- Sort: products.sort (1, 1.5, 2 ...). Ba'zi yozuvlarda bu maydonda kod yoki rang turadi — u sort hisoblanmaydi.
+- Tannarx xaridda o'rtacha usulda yangilanadi: (eski qoldiq × eski tannarx + yangi miqdor × xarid narxi) ÷ yangi qoldiq (routers/stock.py).
+- Sotuv narxi asosiy birlik uchun; sotuvda narx o'zgartirilsa (oshirilsa) rahbarga xabar boradi.
+
+### Bo'limlarning ishlash mexanizmi (12 ta)
+
+#### Ombor
+
+- Qoldiq products.stock ustunida, mahsulotning asosiy birligida (m2, dona, kg) saqlanadi.
+- Har o'zgarish stock_movements ga yoziladi va qoldiq shu zahoti o'zgaradi (services/stock.py add_movement).
+- Harakat turlari: opening (boshlang'ich), purchase (xarid +), sale (sotuv −), production (tayyor mahsulot +), raw_consumption (xomashyo sarfi −), waste (chiqindi), return (qaytarish/bekor qilish +), adjustment (inventarizatsiya tuzatishi ±).
+- Buyurtma (status=order) qoldiqni kamaytirmaydi, faqat reserved_qty ni band qiladi; topshirilganda sotuv harakati yoziladi.
+- Kam qolgan: stock ≤ min_stock (min_stock bo'lmasa 15).
+- Xaridni o'chirish qoldiq manfiy bo'lib qoladigan bo'lsa rad etiladi (routers/stock.py).
+
+Ma'lumot: products.stock, products.min_stock, products.reserved_qty, stock_movements. Manba: `backend/app/services/stock.py, backend/app/routers/stock.py`.
+
+#### Mahsulotlar
+
+- Mahsulot kartasi: nom, tur (category), birlik (unit), o'lcham bo'yi × eni sm da (tile_length × tile_width), pachkadagi dona (box_pieces), 1 pachka m2 (box_m2), 1 dona m2 (dona_m2), narx, tannarx, sort, rang.
+- Narx va tannarx asosiy birlik uchun (masalan 1 m2 uchun).
+- Narx yoki tannarx o'zgarsa product_price_logs ga yoziladi (narx tarixi).
+- O'chirish — savatga (deleted_at), keyin tiklash mumkin.
+- «Xizmat» turidagi mahsulotlar (razmer kesish, faska ...) ombor harakatisiz sotiladi.
+
+Ma'lumot: products, product_price_logs. Manba: `backend/app/routers/products.py, backend/app/models.py (Product)`.
+
+#### Savdo
+
+- Kassada miqdor m2, pachka yoki donada kiritiladi va asosiy birlikka aylantiriladi (services/sales.py to_base_qty).
+- Chek summasi = Σ (miqdor × narx) + xizmat haqi; tannarx = Σ (miqdor × sotuv paytidagi tannarx).
+- Internet orqali sotuvda narx tannarxdan past bo'lsa rad etiladi; oflayn savdo keyin yuborilsa qabul qilinadi.
+- So'mda to'lov butun so'mga yaxlitlanadi; to'lov chek summasidan oshmaydi.
+- Bekor qilishda tovar omborga qaytadi, to'langan pul «qaytarilgan» (expenses.type = refund) bo'lib yoziladi, chek summasi 0 bo'ladi.
+- Qisman qaytarishda (vozvrat) qator miqdori, chek summasi, tannarx va to'langan qismi kamayadi.
+- Oflayn savdolar offline_id bilan ikki marta yozilmaydi (sale_sync_keys).
+
+Ma'lumot: sales, sale_items, payments, sale_sync_keys. Manba: `backend/app/services/sales.py`.
+
+#### Mijozlar
+
+- Mijoz: ism, telefon, pasport, rasm. Kassada ism va telefon yozilsa mijoz yaratiladi.
+- Mijozning cheklari va qarzi sales jadvalidan hisoblanadi (alohida qarz ustuni yo'q).
+- Takroriy yozuvlar: telefonning oxirgi 9 raqami yoki ismi bir xil bo'lsa (Namuna AI tekshiradi).
+
+Ma'lumot: customers, sales.customer_id. Manba: `backend/app/routers/customers.py`.
+
+#### Qarzdorlik
+
+- Chek qarzi = sales.total − sales.paid; bekor qilingan cheklar hisobga olinmaydi.
+- To'lov muddati chek izohida «[Nasiya muddati: kk.oo.yyyy]» ko'rinishida saqlanadi; muddati o'tgani = shu sana bugundan oldin va qarz bor.
+- Qarz to'lovi payments ga yoziladi va sales.paid oshadi (services/sales.py add_payment).
+- Namuna AI orqali mijoz qarzi to'lansa, eng eski chekdan boshlab taqsimlanadi (faqat tasdiq bilan).
+- Ta'minotchiga qarzimiz alohida: xarid summasi − purchase_payments.
+
+Ma'lumot: sales.total, sales.paid, sales.note, payments, purchase_payments. Manba: `backend/app/services/sales.py, backend/app/routers/sales.py`.
+
+#### To'lovlar
+
+- To'lov usullari: naqd, karta, bank (eski yozuvlarda cash, card).
+- Savdodagi birinchi to'lov chek sanasi bilan yoziladi; keyingi qarz to'lovlari o'z sanasi bilan.
+- Tushum (kassaga kelgan pul) = davrdagi to'lovlar − mijozga qaytarilgan pul. Tushum foyda emas.
+- Dollarda to'lov paid_usd va currency_rate da alohida saqlanadi; hisob-kitob so'mda.
+
+Ma'lumot: payments, sales.paid_uzs, sales.paid_usd, sales.currency_rate, expenses (refund). Manba: `backend/app/services/sales.py, backend/app/routers/finance.py`.
+
+#### Ishlab chiqarish
+
+- Topshiriq holatlari: open (ochiq) → pending_approval (ishchi natijani kiritdi) → done (tasdiqlandi) yoki rejected (qaytarildi).
+- Tasdiqlanganda tayyor mahsulot omborga kiradi (production); mahsulotga xomashyo bog'langan bo'lsa xomashyo sarfi (raw_consumption) yoziladi.
+- Chiqindi waste_qty da saqlanadi; ishbay haq uchun products.cutting_rate.
+
+Ma'lumot: production_tasks, stock_movements (production, raw_consumption). Manba: `backend/app/routers/production.py`.
+
+#### Moliya
+
+- Savdo = bekor qilinmagan cheklar summasi (to'langan-to'lanmaganidan qat'i nazar).
+- Yalpi foyda = savdo − sotuv paytidagi tannarx; sof foyda = yalpi foyda − xarajatlar.
+- Tushum = to'lovlar − qaytarilgan pul; savdo, tushum va foyda uch xil tushuncha.
+- Formulalar /finance/summary va Asosiy oyna bilan bir xil.
+
+Ma'lumot: sales, payments, expenses. Manba: `backend/app/routers/finance.py`.
+
+#### Xarajatlar
+
+- expenses.type: expense (xarajat), income (boshqa kirim), refund (mijozga qaytarilgan pul).
+- Xarajat turi (category): salary (oylik maosh), rent (ijara), utilities (kommunal), transport, tax (soliq), other (boshqa) yoki erkin nom; to'lov usuli bilan saqlanadi.
+- Sof foydaga faqat type = expense kiradi; refund tushumdan ayiriladi.
+
+Ma'lumot: expenses. Manba: `backend/app/routers/finance.py, backend/app/services/refunds.py`.
+
+#### Analitika
+
+- Asosiy oyna va Moliya bo'limidagi kartalar va grafiklar.
+- Namuna AI tahlili (services/ai_insights.py): tugayotgan tovar, muddati o'tgan qarz, hisob xatolari, takroriy yozuvlar, savdo pasayishi, xarajat oshishi — daraja, dalil va tavsiya bilan.
+- Prognozlar (necha kunga yetadi) oxirgi 30 kunlik sotuvdan va taxminiy.
+
+Ma'lumot: sales, sale_items, payments, expenses, products. Manba: `backend/app/services/ai_insights.py`.
+
+#### Xodimlar
+
+- Rollar: master, admin, boshliq, kassir, ishchi, haydovchi, ish_boshqaruvchi, studio.
+- Maosh: salary va salary_type (oylik, kunlik, soatlik, reys bo'yicha).
+- Davomat attendance jadvalida (kelish, ketish, ishlangan soat).
+- Xodim o'chirilmaydi, arxivlanadi (is_archived).
+- Xodimlar ro'yxatini faqat rahbarlar to'liq ko'radi (routers/users.py ichida tekshiriladi).
+
+Ma'lumot: users, attendance. Manba: `backend/app/routers/users.py, backend/app/routers/attendance.py`.
+
+#### Sozlamalar
+
+- Umumiy sozlamalar app_settings jadvalida (kalit → qiymat).
+- Rollar menyusi ruxsatlari /settings/permissions orqali (ma'lum kamchilik: serverda rol tekshiruvi yo'q).
+- Zaxira nusxa (backup) alohida router orqali.
+- Namuna AI sozlamalari: javob shakli va ogohlantirishlar (ai_user_prefs, app_settings.ai_alerts).
+
+Ma'lumot: app_settings, ai_user_prefs. Manba: `backend/app/routers/settings.py, backend/app/routers/backup.py`.
+
+
 ### Ko'rsatkichlar formulalari
 
 - **Savdo (daromad):** Σ sales.total, status ≠ cancelled, created_at davr ichida
@@ -423,7 +559,7 @@ Admin savollariga dastur ma'lumotlaridan javob beradi (bazani faqat o'qiydi) va 
 - **Xarajat keskin oshishi:** tur bo'yicha oxirgi 30 kun vs oldingi 30 kun: +50% va kamida 100 000 so'm — ogohlantirish, +100% — jiddiy
 - **Haftalik:** «haftalik» = oxirgi 7 kun (Asosiy oyna kabi); «shu hafta» = dushanbadan bugungacha
 
-### API yo'llari (131 ta)
+### API yo'llari (134 ta)
 
 
 **auth**
@@ -631,6 +767,9 @@ Admin savollariga dastur ma'lumotlaridan javob beradi (bazani faqat o'qiydi) va 
 | POST | `/ai/actions/{action_id}/cancel` | admin — faqat admin (master ham emas) |  |
 | GET | `/ai/insights` | admin — faqat admin (master ham emas) | Biznes tahlili: topilgan muammolar (daraja, dalil, tavsiya). Faqat o'qiydi, hech narsa o'zgartirmaydi. |
 | GET | `/ai/daily-report` | admin — faqat admin (master ham emas) | Kunlik hisobot: savdo, tushum, xarajat, foyda, yangi mijozlar, qarzlar, ombor, ishlab chiqarish + metodika. |
+| GET | `/ai/memory` | admin — faqat admin (master ham emas) | Foydalanuvchining o'z xotirasi, 5 tur bo'yicha. Boshqa foydalanuvchining xotirasi ko'rinmaydi. |
+| DELETE | `/ai/memory/{note_id}` | admin — faqat admin (master ham emas) |  |
+| GET | `/ai/knowledge/status` | admin — faqat admin (master ham emas) | Bilimlar bazasi kod va bazaga mosmi: o'zgargan API/jadval/ustunlar, tavsifsiz yangi modullar, |
 | GET | `/ai/knowledge` | admin — faqat admin (master ham emas) | AI bilimlar bazasi: modullar, rollar, ma'lum kamchiliklar va statistika (API/jadval ro'yxatisiz). |
 | POST | `/ai/knowledge/refresh` | admin — faqat admin (master ham emas) | Bilimlar bazasini ishlab turgan koddan qayta quradi (bazadagi ma'lumotga tegmaydi). |
 | GET | `/ai/log/export` | admin — faqat admin (master ham emas) |  |
@@ -642,7 +781,7 @@ Admin savollariga dastur ma'lumotlaridan javob beradi (bazani faqat o'qiydi) va 
 | GET | `/public/catalog` | ochiq (loginsiz) |  |
 | GET | `/public/catalog/{product_id}` | ochiq (loginsiz) |  |
 
-### Ma'lumotlar bazasi jadvallari (25 ta)
+### Ma'lumotlar bazasi jadvallari (26 ta)
 
 - **users** (14 ustun): id, username, full_name, password_hash, role, salary, salary_type, is_active, can_login, is_on_shift, is_archived, archived_at, archived_by_name, created_at
 - **attendance** (9 ustun): id, user_id →users.id, date, check_in, check_out, worked_hours, status, note, created_at
@@ -667,6 +806,7 @@ Admin savollariga dastur ma'lumotlaridan javob beradi (bazani faqat o'qiydi) va 
 - **ai_question_logs** (17 ustun): id, user_id →users.id, user_name, question, previous, answer, rows_json, section, understood, marked_wrong, feedback, conversation_id, tool, duration_ms, rating, error, created_at
 - **ai_contexts** (5 ustun): id, user_id →users.id, conversation_id, state_json, updated_at
 - **ai_user_prefs** (4 ustun): user_id →users.id, answer_style, alerts_enabled, updated_at
+- **ai_memories** (5 ustun): id, user_id →users.id, kind, text, created_at
 - **ai_learned_phrases** (10 ustun): id, phrase, meaning, status, source, source_log_id, created_by_name, reviewed_by_name, created_at, reviewed_at
 - **ai_actions** (13 ustun): id, user_id →users.id, user_name, tool, question, params_json, summary, status, result_json, error, created_at, expires_at, executed_at
 

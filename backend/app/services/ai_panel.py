@@ -186,7 +186,8 @@ def panel(db: Session, days: int = 30) -> dict:
                               for x in errors[:10]]
                    + [{"question": a.question or a.summary, "error": a.error, "created_at": a.created_at.isoformat()}
                       for a in actions if a.status == "failed"][:10]},
-        "knowledge": {"generated_at": k.get("generated_at"), "server_version": k.get("server_version"),
+        "knowledge": {"status": builder.status()["status"],
+                      "generated_at": k.get("generated_at"), "server_version": k.get("server_version"),
                       "stats": k.get("stats"), "modules": len(k.get("modules") or []),
                       "known_issues": len(k.get("known_issues") or [])},
         "learning": {"pending": pending, "approved": approved},

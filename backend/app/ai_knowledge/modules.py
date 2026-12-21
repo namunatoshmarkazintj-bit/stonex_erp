@@ -304,6 +304,13 @@ MODULES: list[dict] = [
             "GET /ai/panel (faoliyat, vositalar, amallar, xatolar, tezlik, baholar, bilimlar holati, token sarfi = 0).",
             "Nazorat ostida o'rganish (ai_learned_phrases): fikr-mulohazadan faqat taklif; admin tasdiqlamaguncha "
             "ishlatilmaydi; faqat o'qish/hisobot/oyna ochishga bog'lanadi. Kod va baza tuzilmasi o'zgarmaydi.",
+            "Xotira 5 turda (services/ai_memory.py, GET /ai/memory): qisqa (suhbat konteksti), uzoq (eslatma, "
+            "afzallik, oxirgi va tez-tez savollar), biznes bilimlari, foydalanuvchi konteksti, amallar tarixi. "
+            "Har foydalanuvchiniki alohida; parol, karta, pasport, token yozilmaydi.",
+            "Ma'no bo'yicha qidiruv (services/ai_semantic.py): «Omborda nima kam?», «Qaysi mahsulot tugayapti?», "
+            "«Qayta olib kelish kerak bo'lgan mahsulotlar» — bitta niyat. Tashqi xizmatsiz.",
+            "Bilimlar holati (GET /ai/knowledge/status): kod yoki baza o'zgarsa bilim «eskirgan» bo'ladi va "
+            "AI javobida ogohlantiradi; tavsifsiz yangi modul haqida taxmin qilmaydi.",
         ],
         "source": "backend/app/routers/ai.py, backend/app/services/namuna_ai.py",
     },
@@ -311,6 +318,15 @@ MODULES: list[dict] = [
 
 # Kod tahlilida topilgan, hali tuzatilmagan xavf va kamchiliklar (2026-12-21)
 KNOWN_ISSUES: list[dict] = [
+    {"title": "Pachka o'lchami yo'q mahsulot pachkada sotilsa 1.44 deb olinadi",
+     "detail": "to_base_qty: box_m2 ham, pachkadagi dona va o'lcham ham bo'lmasa 1 pachka = 1.44 deb hisoblanadi — "
+               "dona yoki kg mahsulotda ham. Ilova odatda pachkani faqat m2 mahsulotga taklif qiladi, lekin server "
+               "buni tekshirmaydi. Namuna AI bu holatda taxmin qilmaydi, m2 da so'raydi.",
+     "source": "backend/app/services/sales.py (to_base_qty)"},
+    {"title": "products.sort maydonida sortdan boshqa qiymatlar bor",
+     "detail": "Bazadagi nusxada (2026-11-21, 191 mahsulot) sort maydonida «1», «2», «sort 1» bilan birga «125», "
+               "«#500», «qora», «boz» kabi kod va ranglar ham bor. Namuna AI faqat 1, 1.5, 2, 3, oliy ni sort deb oladi.",
+     "source": "remote_products.json (serverdan olingan nusxa), backend/app/services/namuna_ai.py (sort_key)"},
     {"title": "Ba'zi API'lar rolni funksiya ichida tekshiradi",
      "detail": "Masalan GET /users: rahbar bo'lmaganlarga faqat ishchilar ro'yxati beriladi, lekin bu tekshiruv "
                "dekoratorda emas, funksiya ichida. Bilimlar bazasi uni «kirgan har kim» deb ko'rsatadi. Namuna AI "

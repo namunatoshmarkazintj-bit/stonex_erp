@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT))
 os.environ["DATABASE_URL"] = "sqlite:///" + os.path.join(tempfile.mkdtemp(), "knowledge.db")
 os.environ.setdefault("ADMIN_PASSWORD", "faqat-hujjat-uchun")
 
-from app.ai_knowledge.builder import build, save  # noqa: E402
+from app.ai_knowledge.builder import build, save, verify  # noqa: E402
 
 DOC = ROOT.parent / "docs" / "ERP_AI_KNOWLEDGE.md"
 START, END = "<!-- AVTOMATIK QISM: BOSHI -->", "<!-- AVTOMATIK QISM: OXIRI -->"
@@ -57,6 +57,11 @@ def render(data: dict) -> str:
             "| Tushuncha | Bazada | Tafsilot |", "|---|---|---|"]
     out += [f"| {d['concept']} | {d['real']} | {d['detail'].replace('|', '/')} |" for d in b["data_dictionary"]]
     out += ["", "### O'lchov birliklari qoidalari", ""] + [f"- {u}" for u in b["unit_rules"]]
+    out += ["", "### Mahsulot qoidalari", ""] + [f"- {u}" for u in b.get("product_rules", [])]
+    out += ["", f"### Bo'limlarning ishlash mexanizmi ({len(data.get('domains', []))} ta)", ""]
+    for d in data.get("domains", []):
+        out += [f"#### {d['title']}", ""] + [f"- {x}" for x in d["mechanism"]]
+        out += ["", f"Ma'lumot: {', '.join(d['data'])}. Manba: `{d['source']}`.", ""]
     out += ["", "### Ko'rsatkichlar formulalari", ""] + [f"- **{x['title']}:** {x['formula']}" for x in b["metrics"]]
     out += ["", f"### API yo'llari ({data['stats']['api']} ta)", ""]
     module = None
@@ -75,8 +80,11 @@ def render(data: dict) -> str:
 
 def main() -> None:
     data = build()
+    data["unverified"] = verify(data)
     path = save(data)
     print(f"Bilimlar fayli: {path} ({data['stats']})")
+    for p in data["unverified"]:
+        print("  TASDIQLANMAGAN:", p)
     if DOC.exists():
         text = DOC.read_text(encoding="utf-8")
         if START in text and END in text:

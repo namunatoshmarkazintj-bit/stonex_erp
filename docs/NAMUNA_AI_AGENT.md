@@ -170,3 +170,39 @@ Sinov paytida topilib tuzatilgan xatolar:
 5. **Rejali hisobotlar:** kunlik hisobotni belgilangan vaqtda Telegram'ga yuborish (egasi ruxsati bilan).
 6. **Prognozni aniqlashtirish:** mavsum, buyurtmalar va ishlab chiqarish rejasini hisobga olish.
 7. **Ma'lum kamchiliklarni tuzatish** (`ERP_AI_KNOWLEDGE.md`, «Kod tahlilida topilgan kamchiliklar»).
+
+## 7. PHASE 1 — ilg'or bilim va xotira (qo'shimcha)
+
+| Qism | Fayl | Nima qiladi |
+|---|---|---|
+| Bo'limlar mexanizmi | `backend/app/ai_knowledge/domains.py` | 12 bo'lim (ombor, mahsulotlar, savdo, mijozlar, qarzdorlik, to'lovlar, ishlab chiqarish, moliya, xarajatlar, analitika, xodimlar, sozlamalar) qanday ishlashi, manbasi bilan |
+| Mahsulot qoidalari | `domains.py` (`PRODUCT_RULES`) | o'lcham, dona/pachka m2, birliklarni aralashtirmaslik, sort, tannarx (o'rtacha usul) |
+| Katalog tarkibi | `NamunaAI.catalog_profile` | turlar, birliklar, o'lchamlar, sortlar, pachkalar — har safar bazadan (eskirmaydi) |
+| Birlik hisoblari | `convert_qty`, `_units_route` | «5 pachka Krea 044 necha m2?» — faqat mahsulotning o'z ma'lumoti bilan; ma'lumot yo'q bo'lsa taxmin qilinmaydi |
+| Xotira (5 tur) | `backend/app/services/ai_memory.py`, `GET /ai/memory` | qisqa, uzoq, biznes bilimlari, foydalanuvchi konteksti, amallar tarixi |
+| Ma'no bo'yicha qidiruv | `backend/app/services/ai_semantic.py` | 20 niyat, 99 parafraza (+ asosiy savollar); tashqi xizmatsiz |
+| Bilimlarni yangilash | `builder.status()`, `verify()`, `GET /ai/knowledge/status` | kod/baza o'zgarsa «eskirgan»; tavsifsiz yangi modul haqida taxmin qilinmaydi |
+
+**Xotira qoidalari.**
+- «Eslab qol: …» faqat o'sha foydalanuvchining xotirasiga yoziladi. «qisqa / batafsil javob» desa, javob
+  shakli ham o'zgaradi.
+- «Nimani eslab qolding?» xotirani ko'rsatadi, «… ni unut» eslatmani o'chiradi.
+- Parol, karta raqami, pasport va kalitlar xotiraga yozilmaydi, jurnalda esa `[maxfiy]` qilib yashiriladi.
+- Bir foydalanuvchi boshqasining xotirasini va suhbat kontekstini ko'rmaydi.
+
+**Ma'no bo'yicha qidiruv qoidalari.**
+- Qoidalar javob topmasa ishlatiladi. Qoida faqat umumiy so'z («pul», «mahsulot») bo'yicha topgan bo'lsa ham
+  ishlatiladi.
+- Nom, chek raqami yoki amal bilan topilgan javob hech qachon almashtirilmaydi.
+- Javobda «… ma'nosida tushundim» deb ochiq aytiladi. Mazmunli so'z mos kelmasa, AI «tushunmadim» deydi
+  («ob-havo», «futbol» ga noto'g'ri javob bermaydi).
+
+**Testlar:** `backend/tests/test_ai_brain.py` — 39 ta, hammasi o'tdi.
+
+**Aniqlangan muammolar:**
+1. `products.sort` maydoniga ba'zi mahsulotlarda kod yoki rang yozilgan. 5-bosqichdagi sort filtri «125» ni
+   1-sort deb o'qirdi — tuzatildi.
+2. Kassada (`to_base_qty`) pachka o'lchami yo'q mahsulot pachkada sotilsa, 1 pachka 1.44 deb olinadi. Bu
+   kassa kodi, unga tegilmagan.
+3. «Qayta olib kelish …» gapi «olib» so'zi sabab oyna ochish buyrug'i deb tushunilardi — tuzatildi.
+4. Serverdan olingan nusxada (2026-11-21) «Marmar» turi yo'q. Joriy holatni AI har safar bazadan oladi.

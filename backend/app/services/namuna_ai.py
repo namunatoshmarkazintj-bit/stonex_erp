@@ -121,6 +121,31 @@ def qty_full(p, q) -> str:
     return base
 
 
+def convert_qty(p, amount: Decimal, src: str, dst: str) -> tuple[str, str | None]:
+    """Mahsulotning o'z ma'lumoti bilan birlik aylantirish: (natija, izoh). Taxmin qilinmaydi."""
+    base = (p.unit or "").lower()
+    if base not in ("m2", "m²", "kv.m"):
+        return (f"{qty(amount)} {src} — aylantirilmaydi",
+                f"bu mahsulot «{p.unit}» bilan o‘lchanadi; m2 va pachkaga aylantirilmaydi")
+    box, dona = box_m2_of(p), dona_m2_of(p)
+    need = {"pachka": box, "dona": dona}
+    for u in (src, dst):
+        if u in need and need[u] <= 0:
+            return ("ma’lumot yo‘q", f"mahsulotda {'pachka' if u == 'pachka' else 'dona'} o‘lchami kiritilmagan")
+    m2 = amount * (box if src == "pachka" else dona if src == "dona" else 1)
+    if dst == "m2":
+        val = m2
+    else:
+        val = m2 / (box if dst == "pachka" else dona)
+    note = None
+    if dst in ("pachka", "dona") and val != val.to_integral_value():
+        whole = int(val) + 1
+        note = f"butun {dst} bilan: {whole} {dst} = {qty(whole * (box if dst == 'pachka' else dona))} m2"
+    elif dst == "m2" and src == "pachka" and dona > 0:
+        note = f"≈ {qty(m2 / dona)} dona"
+    return f"{qty(val)} {dst}", note
+
+
 def size_text(p) -> str:
     if p.tile_length and p.tile_width:
         return f"{qty(p.tile_length)}×{qty(p.tile_width)}"
@@ -185,13 +210,27 @@ def split_tasks(raw: str) -> list[str]:
     return [p.strip() for p in _TASK_SEP.split(text) if p and len(p.strip().split()) >= 1 and p.strip(" ?.!")]
 
 
+_SORT_VALUE = re.compile(r"^(?:sort\s*)?(1[.,]5|[1-3]|oliy)(?:\s*-?\s*(?:sort|nav))?$")
+
+
 def sort_key(v) -> str | None:
-    """products.sort qiymatidan sort raqami: «1», «1-sort», «1.5» -> «1», «1.5»."""
-    mt = re.search(r"(1\.5|1,5|\d|oliy)", str(v or "").lower())
+    """products.sort dan sort: «1», «sort 1», «1-sort», «1.5» -> «1», «1.5». Boshqa qiymatlar («125», «#500»,
+    «qora» — haqiqiy bazada bu maydonga kod yoki rang ham yozilgan) sort hisoblanmaydi."""
+    mt = _SORT_VALUE.match(str(v or "").strip().lower())
     return mt[1].replace(",", ".") if mt else None
 
 
+GENERIC_TOOLS = {"get_products", "ask_section"}  # eng umumiy javoblar — ma'no aniqroq bo'lsa almashtiriladi
+AMBIGUOUS_NAV = {"olib"}
+# Bitta umumiy so'z («pul», «mijoz», «hisobot») bo'yicha topiladigan javoblar: aniq parafraza ularni almashtiradi.
+# Nom, chek raqami yoki amal bilan topilgan javoblar hech qachon almashtirilmaydi.
+KEYWORD_GUESS_TOOLS = {"get_cash_in", "get_products", "get_customers", "get_finance_summary", "ask_section"}
 SIZE_WORD = re.compile(r"\d+(?:[x×х]\d+)+")  # «60x60» nomda bo'lsa ham u o'lcham, mahsulot nomi emas
+def _redact(text):
+    from .ai_memory import redact
+    return redact(text)
+
+
 CONTEXT_TTL = timedelta(minutes=30)
 # Kontekst bilan qayta ishlatsa bo'ladigan javoblar (filtr: davr, tur, o'lcham, sort)
 REFINABLE = {"stock", "low_stock", "top_products", "products", "product_profit", "unsold", "stale_products",
@@ -239,12 +278,13 @@ class Reply:
     tool: str | None = None  # qaysi vosita (function) ishlatildi — app/services/ai_tools.py
     action: dict | None = None  # tasdiq kutayotgan amal (savdo, to'lov ...)
     clarify: bool = False  # aniqlashtiruvchi savol
+    interpreted: str | None = None  # ma'no bo'yicha tushunilgan savol (ai_semantic)
 
     def as_dict(self) -> dict:
         return {"answer": self.text, "rows": self.rows, "section": self.section,
                 "section_label": SECTIONS.get(self.section or ""), "navigate": self.navigate,
                 "understood": self.understood, "suggestions": self.suggestions, "tool": self.tool,
-                "action": self.action, "clarify": self.clarify}
+                "action": self.action, "clarify": self.clarify, "interpreted_as": self.interpreted}
 
 
 def _month_range(y: int, mo: int) -> tuple[date, date]:
@@ -388,7 +428,34 @@ class NamunaAI:
         self.fuzzy = False
 
     def _answer(self, text: str, period: Period | None = None, force_period: bool = False) -> Reply | None:
-        """Bitta savol: avval aniq so'zlar, topilmasa harf xatolari bilan («forda» -> «foyda»)."""
+        """Bitta savol: qoidalar (aniq so'zlar, keyin harf xatolari bilan), so'ng ma'no bo'yicha (ai_semantic).
+        Ma'no faqat qoidalar hech narsa topmaganda yoki «umumiy» javob berganda ishlatiladi."""
+        reply = self._rules(text, period, force_period)
+        own_period = self.p
+        from .ai_semantic import EXACT, STRONG, WEAK, index
+        sem = index(self.db).match(text) if self.toks else None
+        if sem is None or not sem.confident or normalize(sem.canonical) == text:
+            return reply
+        weak = reply is None and sem.score >= WEAK and sem.coverage >= 0.6
+        strong = (reply is not None and reply.tool in GENERIC_TOOLS and sem.score >= STRONG
+                  and sem.tool != reply.tool)
+        # Bankdagi parafrazaning o'zi (deyarli so'zma-so'z) — qoidadagi tasodifiy so'zdan («pul») ishonchliroq
+        exact = (reply is not None and sem.score >= EXACT and sem.tool != reply.tool and not reply.action
+                 and reply.tool in KEYWORD_GUESS_TOOLS)
+        if not (weak or strong or exact):
+            return reply
+        saved = (reply, self._last_call, self.p, self.category, self.size, self.size_ids, self.sort, self.sort_ids)
+        alt = self._rules(expand_abbrev(normalize(sem.canonical)), own_period if own_period.given else None,
+                          force_period=own_period.given)
+        if alt is None or not alt.understood:
+            reply, self._last_call, self.p, self.category, self.size, self.size_ids, self.sort, self.sort_ids = saved
+            return reply
+        alt.interpreted = sem.canonical
+        alt.text += f" (Savolingizni «{sem.canonical}» ma’nosida tushundim.)"
+        return alt
+
+    def _rules(self, text: str, period: Period | None = None, force_period: bool = False) -> Reply | None:
+        """Qoidalar: avval aniq so'zlar, topilmasa harf xatolari bilan («forda» -> «foyda»)."""
         self._set_text(text, period, force_period)
         self._last_call = None
         reply = self._route()
@@ -478,7 +545,7 @@ class NamunaAI:
         if self.user is None or call is None or call[0] not in REFINABLE or not hasattr(m, "AiContext"):
             return
         state = {"method": call[0], "args": [list(a) if isinstance(a, (set, list, tuple)) else a for a in call[1]],
-                 "question": self.raw, "tool": reply.tool,
+                 "question": _redact(self.raw), "tool": reply.tool,
                  "period": [self.p.start.isoformat(), self.p.end.isoformat(), self.p.label] if self.p.given else None,
                  "category": self.category, "size": [str(x) for x in self.size] if self.size else None,
                  "sort": self.sort}
@@ -583,14 +650,21 @@ class NamunaAI:
 
     def _route(self) -> Reply | None:
         # 1. Oynaga o'tish
-        if any(t in NAV_WORDS for t in self.toks):
+        if any(t in NAV_WORDS - AMBIGUOUS_NAV for t in self.toks) or self._olib_nav():
             sec = self._section()
             if sec:
                 return Reply(f"«{SECTIONS[sec]}» oynasini ochyapman.", sec, navigate=True)
-            return Reply("Qaysi oynani ochay?", rows=[], suggestions=[f"{v} och" for v in SECTIONS.values()])
+            # «olib kelish» oyna ochish emas: «olib» faqat «olib bor / o't / kir» bo'lsa
+            if any(t in NAV_WORDS - AMBIGUOUS_NAV for t in self.toks):
+                return Reply("Qaysi oynani ochay?", rows=[], suggestions=[f"{v} och" for v in SECTIONS.values()],
+                             tool="ask_section")
         if self.word("salom", "assalomu", "assalom", "yordam", "help") and len(self.toks) <= 4:
             return Reply("Assalomu alaykum! Men Namuna AI. Dasturdagi savdo, qarz, ombor, mijoz va boshqa "
                          "ma’lumotlarni aytib beraman, kerakli oynani ochaman.", suggestions=EXAMPLES)
+        # Xotira: «eslab qol», «nimani eslab qolding», «... ni unut» (faqat o'z xotirasi)
+        mem = self._memory_route()
+        if mem:
+            return mem
         # O'chirish AI orqali qilinmaydi (nom aytilgan bo'lsa ham)
         if self.has("ochir", "udali"):
             return Reply("AI orqali hech narsa o‘chirilmaydi (mahsulot, mijoz, chek, xodim). Buni tegishli "
@@ -606,6 +680,10 @@ class NamunaAI:
         insight = self._insight_route()
         if insight:
             return insight
+        # Biznes bilimlari: birliklarni aylantirish va katalog tarkibi (bazadan jonli)
+        biz = self._units_route() or self._catalog_route()
+        if biz:
+            return biz
         # 3. Dastur haqidagi savollar (bo'limlar, vazifalar, ruxsatlar) — bilimlar bazasidan
         about = self._about_program()
         if about:
@@ -743,6 +821,160 @@ class NamunaAI:
     def most_profitable(self) -> Reply:
         return self._insights().most_profitable(self.p if self.p.given else None)
 
+    # --- xotira (services/ai_memory.py)
+    _REMEMBER = re.compile(r"^\s*(?:eslab\s+qol\w*|esda\s+tut\w*|yodda\s+tut\w*|eslab\s+qo[‘'’`]?y\w*)\s*[:,-]?\s*(.*)$",
+                           re.I | re.S)
+
+    def _memory_route(self) -> Reply | None:
+        from . import ai_memory
+        t = self.text
+        mt = self._REMEMBER.match(self.raw or "")
+        show = any(c in t for c in ("nimani eslab qolding", "nima eslab qolding", "xotirangda nima", "xotirani korsat",
+                                    "xotirang", "men haqimda nima bilasan", "eslab qolganlaring"))
+        forget = re.search(r"\bunut\w*\b", t) or "xotiradan ochir" in t or "xotirani tozala" in t
+        if not (mt or show or forget):
+            return None
+        if self.user is None:
+            return Reply("Xotira faqat tizimga kirgan foydalanuvchi uchun ishlaydi.", tool="memory_show")
+        if mt:
+            ok, msg = ai_memory.remember(self.db, self.user, mt[1])
+            return Reply(msg, tool="memory_save", understood=True)
+        if forget:
+            what = re.sub(r"\b(ni|larni|ini)?\s*unut\w*\b|xotiradan ochir\w*|xotirani tozala\w*", " ", t)
+            n = ai_memory.forget(self.db, self.user, what)
+            return Reply(f"{n} ta eslatma o‘chirildi." if n else "Bunday eslatma topilmadi.", tool="memory_forget")
+        snap = ai_memory.snapshot(self.db, self.user)
+        lt = snap["long_term"]
+        rows = [row("ESLATMALAR (siz aytgan)", f"{len(lt['notes'])} ta")]
+        rows += [row(x["text"], "", "afzallik" if x["kind"] == "preference" else "eslatma") for x in lt["notes"][:10]]
+        rows.append(row("TEZ-TEZ SO‘RAYDIGANLARINGIZ", ""))
+        rows += [row(x["question"], f"{x['count']} marta") for x in lt["frequent"]]
+        uc = snap["user_context"]
+        rows += [row("Javob shakli", {"short": "qisqa", "detailed": "batafsil"}.get(uc["answer_style"], "oddiy")),
+                 row("Rolingiz", uc["role"], f"{uc['allowed_tools']} / {uc['total_tools']} vosita ochiq"),
+                 row("Oxirgi amallar", f"{len(snap['action_history'])} ta")]
+        return Reply("Sizning xotirangiz (faqat sizga ko‘rinadi):", None, rows, tool="memory_show")
+
+    # --- biznes bilimlari (bazadan jonli)
+    _UNIT_WORDS = {"pachka": "pachka", "pochka": "pachka", "quti": "pachka", "korobka": "pachka", "kv": "m2",
+                   "m2": "m2", "kvadrat": "m2", "metr": "m2", "dona": "dona", "ta": "dona", "plitka": "dona"}
+
+    def _unit_of(self, tok: str) -> str | None:
+        for w, u in self._UNIT_WORDS.items():
+            if tok == w or (len(w) >= 4 and tok.startswith(w)):
+                return u
+        return None
+
+    def _units_route(self) -> Reply | None:
+        """«5 pachka Krea 044 necha m2?», «60x60 1 pachkada nechta dona?», «10 kv necha pachka?»."""
+        t = self.text
+        if not re.search(r"\b(necha|nechta|qancha|nechchi)\b", t):
+            return None
+        toks = self.toks
+        units = [(i, self._unit_of(tk)) for i, tk in enumerate(toks) if self._unit_of(tk)]
+        if not units:
+            return None
+        q_idx = next(i for i, tk in enumerate(toks) if tk in ("necha", "nechta", "qancha", "nechchi"))
+        src = next(((i, u) for i, u in units if i < q_idx), None)
+        dst = next(((i, u) for i, u in units if i > q_idx), None)
+        if src is None or dst is None or src[1] == dst[1]:
+            return None
+        amount = Decimal(1)
+        if src[0] > 0 and re.fullmatch(r"\d+(?:\.\d+)?", toks[src[0] - 1]):
+            amount = Decimal(toks[src[0] - 1])
+        size, size_ids = self._size()
+        _, p_ids = self._match(self.db.execute(select(m.Product.id, m.Product.name).where(
+            m.Product.is_active.is_(True), m.Product.deleted_at.is_(None))).all())
+        ids = set(p_ids) or set(size_ids or ())
+        if not ids and self._category():
+            cat = self._category()
+            ids = {pid for pid, in self.db.execute(select(m.Product.id).where(
+                m.Product.category == cat, m.Product.is_active.is_(True), m.Product.deleted_at.is_(None)))}
+        if not ids:
+            return Reply("Qaysi mahsulot yoki o‘lcham uchun hisoblay? Masalan: «5 pachka Krea 044 necha m2?» yoki "
+                         "«60x60 1 pachkada nechta dona?».", tool="convert_units", clarify=True)
+        prods = self.db.scalars(select(m.Product).where(m.Product.id.in_(ids)).order_by(m.Product.name)).all()
+        rows, results = [], set()
+        for p in prods[:8]:
+            res = convert_qty(p, amount, src[1], dst[1])
+            rows.append(row(p.name, res[0], res[1]))
+            results.add(res[0])
+        a = qty(amount)
+        label = f"{a} {src[1]} → {dst[1]}"
+        if len(prods) == 1:
+            return Reply(f"{prods[0].name}: {a} {src[1]} = {rows[0]['value']}." + (f" {rows[0]['note']}" if rows[0]["note"] else ""),
+                         "products", rows, tool="convert_units")
+        if len(results) == 1:
+            return Reply(f"{label}: {next(iter(results))} (shu o‘lchamdagi {len(prods)} ta mahsulotda bir xil).",
+                         "products", rows, tool="convert_units")
+        return Reply(f"{label}: mahsulotlarning pachkasi har xil, shuning uchun har biri alohida. Aniq hisob uchun "
+                     "mahsulot nomini ayting.", "products", rows, tool="convert_units")
+
+    _CATALOG_CUES = ("mahsulot turlari", "tovar turlari", "qanday turlar", "qanday mahsulotlar bor", "qanday olcham",
+                     "olchamlar", "qanday razmer", "razmerlar", "qanday sort", "sortlar", "qanday birlik",
+                     "birliklar", "katalog tarkibi", "qanday kategoriya", "kategoriyalar", "qanday pachka")
+
+    def _catalog_route(self) -> Reply | None:
+        if not any(c in self.text for c in self._CATALOG_CUES):
+            return None
+        return self.catalog_profile()
+
+    def catalog_profile(self) -> Reply:
+        """Mahsulotlar tarkibi — bilimlar faylidan emas, har safar bazadan (eskirmaydi)."""
+        goods = [p for p in self.db.scalars(select(m.Product).where(m.Product.is_active.is_(True),
+                                                                     m.Product.deleted_at.is_(None)))
+                 if not self._is_service(p.category, p.name)]
+        if not goods:
+            return Reply("Dasturda hali mahsulot yo‘q.", "products", tool="get_catalog_profile")
+        from collections import Counter as _C
+        cats = _C(p.category or "Turi yozilmagan" for p in goods)
+        units = _C(p.unit or "?" for p in goods)
+        sizes = _C("×".join(qty(x) for x in sorted((_dec(p.tile_length), _dec(p.tile_width)), reverse=True))
+                   for p in goods if p.tile_length and p.tile_width)
+        sorts = _C(sort_key(p.sort) for p in goods if p.sort)
+        other_sort = sorts.pop(None, 0)
+        boxes = _C(qty(box_m2_of(p)) for p in goods if (p.unit or "").lower() in ("m2", "m²") and box_m2_of(p) > 0)
+        no_box = sum(1 for p in goods if (p.unit or "").lower() in ("m2", "m²") and box_m2_of(p) <= 0)
+        rows = [row("TURLARI", "")] + [row(k, f"{v} ta") for k, v in cats.most_common(10)]
+        rows += [row("O‘LCHOV BIRLIKLARI", "")] + [row(k, f"{v} ta") for k, v in units.most_common()]
+        rows += [row("O‘LCHAMLARI (sm)", "")] + [row(k, f"{v} ta") for k, v in sizes.most_common(8)]
+        if sorts or other_sort:
+            rows += [row("SORTLARI", "")] + [row(f"{k}-sort", f"{v} ta") for k, v in sorted(sorts.items())]
+            if other_sort:
+                rows.append(row("Sort maydonida boshqa qiymat", f"{other_sort} ta",
+                                "kod yoki rang yozilgan — sort deb hisoblanmaydi"))
+        if boxes or no_box:
+            rows += [row("1 PACHKA (m2)", "")] + [row(f"{k} m2", f"{v} ta") for k, v in boxes.most_common(5)]
+            if no_box:
+                rows.append(row("Pachka o‘lchami yo‘q", f"{no_box} ta", "pachka bilan sotishda m2 da kiriting"))
+        return Reply(f"Dasturda {len(goods)} xil mahsulot: " + ", ".join(f"{k} — {v}" for k, v in cats.most_common(4))
+                     + ".", "products", rows, tool="get_catalog_profile")
+
+    def _domain_help(self, d: dict) -> Reply:
+        rows = [row("Qanday ishlaydi", "", x) for x in d["mechanism"]]
+        rows.append(row("Ma’lumotlar", "", ", ".join(d["data"])))
+        rows.append(row("Manba", "", d["source"]))
+        section = next((k for k in d.get("modules", []) if k in SECTIONS), None)
+        return Reply(f"{d['title']} bo‘limi shunday ishlaydi:", section, rows, suggestions=d.get("questions", [])[:3])
+
+    def _knowledge_warning(self, reply: Reply) -> Reply:
+        """Bilimlar kodga mos bo'lmasa (kod yoki baza o'zgargan) — javob «tekshirilmagan» deb belgilanadi."""
+        try:
+            from ..ai_knowledge.builder import status
+            st = status()
+        except Exception:  # noqa: BLE001
+            return reply
+        if st["status"] != "current":
+            reply.rows.insert(0, row("Diqqat", "", f"Bilimlar bazasi koddan keyin yangilanmagan ({st['changes']} ta "
+                                                   "o‘zgarish). Bu tavsif eskirgan bo‘lishi mumkin — admin "
+                                                   "«bilimlarni yangilash»ni bossin."))
+        return reply
+
+    def _olib_nav(self) -> bool:
+        toks = self.toks
+        return any(t == "olib" and i + 1 < len(toks) and toks[i + 1].startswith(("bor", "ot", "kir", "chiq"))
+                   for i, t in enumerate(toks))
+
     def _plan_action(self) -> Reply | None:
         """Savdo, to'lov, mijozni tahrirlash, chekni bekor qilish — faqat reja (ai_planner)."""
         from .ai_planner import plan
@@ -773,13 +1005,19 @@ class NamunaAI:
                     return self._role_help(k, code)
         if cue_module:
             best = None
+            for d in k.get("domains", []):
+                for w in d["words"] + [d["title"]]:
+                    w = normalize(w)
+                    if w and w in t and (best is None or len(w) > best[0]):
+                        best = (len(w), "domain", d)
             for mod in k["modules"]:
                 for w in mod["words"]:
                     w = normalize(w)
                     if w in t and (best is None or len(w) > best[0]):
-                        best = (len(w), mod)
+                        best = (len(w), "module", mod)
             if best:
-                return self._module_help(best[1])
+                reply = self._domain_help(best[2]) if best[1] == "domain" else self._module_help(best[2])
+                return self._knowledge_warning(reply)
         if cue_list or cue_module:
             return Reply(f"Dasturda {len(k['modules'])} ta asosiy bo‘lim bor. Birortasi haqida so‘rang, "
                          "masalan: «Ombor bo‘limi nima qiladi?»", None,

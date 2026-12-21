@@ -1,6 +1,6 @@
 {
- "schema_version": 1,
- "generated_at": "2026-12-21T16:57:28+00:00",
+ "schema_version": 2,
+ "generated_at": "2026-12-21T17:18:15+00:00",
  "server_version": "3.1-ai-question-log",
  "roles": [
   {
@@ -555,6 +555,9 @@
     "POST /ai/actions/{action_id}/cancel",
     "GET /ai/insights",
     "GET /ai/daily-report",
+    "GET /ai/memory",
+    "DELETE /ai/memory/{note_id}",
+    "GET /ai/knowledge/status",
     "GET /ai/knowledge",
     "POST /ai/knowledge/refresh",
     "GET /ai/log/export"
@@ -882,7 +885,10 @@
     "Ogohlantirishlar (backend/app/services/ai_events.py): savdoda yangi nasiya va qoldiq eng kam miqdordan pastga tushishi yoki tugashi; kuniga bir marta jiddiy muammolar. Faqat bildirishnoma (kind = ai_alert), faqat master/admin/boshliq ko'radi. AI hech qanday qarorni o'zi bajarmaydi.",
     "Suhbat konteksti (ai_contexts, 30 daqiqa): «endi faqat 1-sortlarini ko'rsat» oldingi so'rovni filtrlaydi; bir nechta topshiriqli so'rov («savdoni ko'rsatib, qarzdorlarni ham chiqar») qismlarga bo'linadi; qisqartma va imlo xatolari tushuniladi.",
     "Doimiy xotira (ai_user_prefs): javob shakli (qisqa/oddiy/batafsil), ogohlantirishlar. Boshqaruv paneli: GET /ai/panel (faoliyat, vositalar, amallar, xatolar, tezlik, baholar, bilimlar holati, token sarfi = 0).",
-    "Nazorat ostida o'rganish (ai_learned_phrases): fikr-mulohazadan faqat taklif; admin tasdiqlamaguncha ishlatilmaydi; faqat o'qish/hisobot/oyna ochishga bog'lanadi. Kod va baza tuzilmasi o'zgarmaydi."
+    "Nazorat ostida o'rganish (ai_learned_phrases): fikr-mulohazadan faqat taklif; admin tasdiqlamaguncha ishlatilmaydi; faqat o'qish/hisobot/oyna ochishga bog'lanadi. Kod va baza tuzilmasi o'zgarmaydi.",
+    "Xotira 5 turda (services/ai_memory.py, GET /ai/memory): qisqa (suhbat konteksti), uzoq (eslatma, afzallik, oxirgi va tez-tez savollar), biznes bilimlari, foydalanuvchi konteksti, amallar tarixi. Har foydalanuvchiniki alohida; parol, karta, pasport, token yozilmaydi.",
+    "Ma'no bo'yicha qidiruv (services/ai_semantic.py): «Omborda nima kam?», «Qaysi mahsulot tugayapti?», «Qayta olib kelish kerak bo'lgan mahsulotlar» — bitta niyat. Tashqi xizmatsiz.",
+    "Bilimlar holati (GET /ai/knowledge/status): kod yoki baza o'zgarsa bilim «eskirgan» bo'ladi va AI javobida ogohlantiradi; tavsifsiz yangi modul haqida taxmin qilmaydi."
    ],
    "source": "backend/app/routers/ai.py, backend/app/services/namuna_ai.py",
    "api": [
@@ -902,6 +908,9 @@
     "POST /ai/actions/{action_id}/cancel",
     "GET /ai/insights",
     "GET /ai/daily-report",
+    "GET /ai/memory",
+    "DELETE /ai/memory/{note_id}",
+    "GET /ai/knowledge/status",
     "GET /ai/knowledge",
     "POST /ai/knowledge/refresh",
     "GET /ai/log/export"
@@ -2576,6 +2585,45 @@
    "method": "GET",
    "path": "/ai/daily-report",
    "summary": "Kunlik hisobot: savdo, tushum, xarajat, foyda, yangi mijozlar, qarzlar, ombor, ishlab chiqarish + metodika.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "GET",
+   "path": "/ai/memory",
+   "summary": "Foydalanuvchining o'z xotirasi, 5 tur bo'yicha. Boshqa foydalanuvchining xotirasi ko'rinmaydi.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "DELETE",
+   "path": "/ai/memory/{note_id}",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "GET",
+   "path": "/ai/knowledge/status",
+   "summary": "Bilimlar bazasi kod va bazaga mosmi: o'zgargan API/jadval/ustunlar, tavsifsiz yangi modullar,",
    "access": {
     "level": "roles",
     "roles": [
@@ -4571,6 +4619,48 @@
    ]
   },
   {
+   "name": "ai_memories",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "user_id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": [
+      "users.id"
+     ]
+    },
+    {
+     "name": "kind",
+     "type": "VARCHAR(16)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "text",
+     "type": "VARCHAR(500)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
    "name": "ai_learned_phrases",
    "columns": [
     {
@@ -4745,6 +4835,16 @@
   }
  ],
  "known_issues": [
+  {
+   "title": "Pachka o'lchami yo'q mahsulot pachkada sotilsa 1.44 deb olinadi",
+   "detail": "to_base_qty: box_m2 ham, pachkadagi dona va o'lcham ham bo'lmasa 1 pachka = 1.44 deb hisoblanadi — dona yoki kg mahsulotda ham. Ilova odatda pachkani faqat m2 mahsulotga taklif qiladi, lekin server buni tekshirmaydi. Namuna AI bu holatda taxmin qilmaydi, m2 da so'raydi.",
+   "source": "backend/app/services/sales.py (to_base_qty)"
+  },
+  {
+   "title": "products.sort maydonida sortdan boshqa qiymatlar bor",
+   "detail": "Bazadagi nusxada (2026-11-21, 191 mahsulot) sort maydonida «1», «2», «sort 1» bilan birga «125», «#500», «qora», «boz» kabi kod va ranglar ham bor. Namuna AI faqat 1, 1.5, 2, 3, oliy ni sort deb oladi.",
+   "source": "remote_products.json (serverdan olingan nusxa), backend/app/services/namuna_ai.py (sort_key)"
+  },
   {
    "title": "Ba'zi API'lar rolni funksiya ichida tekshiradi",
    "detail": "Masalan GET /users: rahbar bo'lmaganlarga faqat ishchilar ro'yxati beriladi, lekin bu tekshiruv dekoratorda emas, funksiya ichida. Bilimlar bazasi uni «kirgan har kim» deb ko'rsatadi. Namuna AI xodim, maosh va davomat vositalarida aniq rollarni (master, admin, boshliq, ish_boshqaruvchi) ishlatadi.",
@@ -4975,11 +5075,390 @@
     ],
     "formula": "«haftalik» = oxirgi 7 kun (Asosiy oyna kabi); «shu hafta» = dushanbadan bugungacha"
    }
+  ],
+  "product_rules": [
+   "O'lcham bo'yi × eni sm da: 120×60, 60×60, 60×30 (30×60 va 60×30 bir xil o'lcham).",
+   "1 dona m2 = bo'yi × eni / 10 000 (masalan 120×60 = 0.72 m2, 60×60 = 0.36 m2).",
+   "1 pachka m2 = box_m2 (bo'lmasa pachkadagi dona × 1 dona m2). Masalan 2 ta 120×60 = 1.44 m2.",
+   "Dona bilan o'lchanadigan mahsulot (kley, bordyur va h.k.) m2 yoki pachkaga aylantirilmaydi.",
+   "Turli birlikdagi miqdorlar (m2, dona, kg) hech qachon qo'shilmaydi.",
+   "Sort: products.sort (1, 1.5, 2 ...). Ba'zi yozuvlarda bu maydonda kod yoki rang turadi — u sort hisoblanmaydi.",
+   "Tannarx xaridda o'rtacha usulda yangilanadi: (eski qoldiq × eski tannarx + yangi miqdor × xarid narxi) ÷ yangi qoldiq (routers/stock.py).",
+   "Sotuv narxi asosiy birlik uchun; sotuvda narx o'zgartirilsa (oshirilsa) rahbarga xabar boradi."
   ]
  },
+ "domains": [
+  {
+   "key": "stock",
+   "title": "Ombor",
+   "words": [
+    "ombor",
+    "sklad",
+    "qoldiq",
+    "kirim chiqim"
+   ],
+   "modules": [
+    "stock",
+    "purchases",
+    "products"
+   ],
+   "mechanism": [
+    "Qoldiq products.stock ustunida, mahsulotning asosiy birligida (m2, dona, kg) saqlanadi.",
+    "Har o'zgarish stock_movements ga yoziladi va qoldiq shu zahoti o'zgaradi (services/stock.py add_movement).",
+    "Harakat turlari: opening (boshlang'ich), purchase (xarid +), sale (sotuv −), production (tayyor mahsulot +), raw_consumption (xomashyo sarfi −), waste (chiqindi), return (qaytarish/bekor qilish +), adjustment (inventarizatsiya tuzatishi ±).",
+    "Buyurtma (status=order) qoldiqni kamaytirmaydi, faqat reserved_qty ni band qiladi; topshirilganda sotuv harakati yoziladi.",
+    "Kam qolgan: stock ≤ min_stock (min_stock bo'lmasa 15).",
+    "Xaridni o'chirish qoldiq manfiy bo'lib qoladigan bo'lsa rad etiladi (routers/stock.py)."
+   ],
+   "data": [
+    "products.stock",
+    "products.min_stock",
+    "products.reserved_qty",
+    "stock_movements"
+   ],
+   "questions": [
+    "Omborda nima kam?",
+    "60x60 qancha qoldi?",
+    "Ombor qiymati qancha?"
+   ],
+   "source": "backend/app/services/stock.py, backend/app/routers/stock.py"
+  },
+  {
+   "key": "products",
+   "title": "Mahsulotlar",
+   "words": [
+    "mahsulot",
+    "tovar",
+    "katalog"
+   ],
+   "modules": [
+    "products"
+   ],
+   "mechanism": [
+    "Mahsulot kartasi: nom, tur (category), birlik (unit), o'lcham bo'yi × eni sm da (tile_length × tile_width), pachkadagi dona (box_pieces), 1 pachka m2 (box_m2), 1 dona m2 (dona_m2), narx, tannarx, sort, rang.",
+    "Narx va tannarx asosiy birlik uchun (masalan 1 m2 uchun).",
+    "Narx yoki tannarx o'zgarsa product_price_logs ga yoziladi (narx tarixi).",
+    "O'chirish — savatga (deleted_at), keyin tiklash mumkin.",
+    "«Xizmat» turidagi mahsulotlar (razmer kesish, faska ...) ombor harakatisiz sotiladi."
+   ],
+   "data": [
+    "products",
+    "product_price_logs"
+   ],
+   "questions": [
+    "Krea 044 narxi qancha?",
+    "Qanday mahsulot turlari bor?"
+   ],
+   "source": "backend/app/routers/products.py, backend/app/models.py (Product)"
+  },
+  {
+   "key": "sales",
+   "title": "Savdo",
+   "words": [
+    "savdo",
+    "sotuv",
+    "chek",
+    "kassa",
+    "pos"
+   ],
+   "modules": [
+    "pos",
+    "sales",
+    "orders"
+   ],
+   "mechanism": [
+    "Kassada miqdor m2, pachka yoki donada kiritiladi va asosiy birlikka aylantiriladi (services/sales.py to_base_qty).",
+    "Chek summasi = Σ (miqdor × narx) + xizmat haqi; tannarx = Σ (miqdor × sotuv paytidagi tannarx).",
+    "Internet orqali sotuvda narx tannarxdan past bo'lsa rad etiladi; oflayn savdo keyin yuborilsa qabul qilinadi.",
+    "So'mda to'lov butun so'mga yaxlitlanadi; to'lov chek summasidan oshmaydi.",
+    "Bekor qilishda tovar omborga qaytadi, to'langan pul «qaytarilgan» (expenses.type = refund) bo'lib yoziladi, chek summasi 0 bo'ladi.",
+    "Qisman qaytarishda (vozvrat) qator miqdori, chek summasi, tannarx va to'langan qismi kamayadi.",
+    "Oflayn savdolar offline_id bilan ikki marta yozilmaydi (sale_sync_keys)."
+   ],
+   "data": [
+    "sales",
+    "sale_items",
+    "payments",
+    "sale_sync_keys"
+   ],
+   "questions": [
+    "Bugungi savdo qancha?",
+    "#12 chek",
+    "Eng ko'p sotilgan mahsulotlar"
+   ],
+   "source": "backend/app/services/sales.py"
+  },
+  {
+   "key": "customers",
+   "title": "Mijozlar",
+   "words": [
+    "mijoz",
+    "klient",
+    "xaridor"
+   ],
+   "modules": [
+    "customers"
+   ],
+   "mechanism": [
+    "Mijoz: ism, telefon, pasport, rasm. Kassada ism va telefon yozilsa mijoz yaratiladi.",
+    "Mijozning cheklari va qarzi sales jadvalidan hisoblanadi (alohida qarz ustuni yo'q).",
+    "Takroriy yozuvlar: telefonning oxirgi 9 raqami yoki ismi bir xil bo'lsa (Namuna AI tekshiradi)."
+   ],
+   "data": [
+    "customers",
+    "sales.customer_id"
+   ],
+   "questions": [
+    "Ali Testov",
+    "Takroriy mijozlar bormi?",
+    "Eng yaxshi mijozlar"
+   ],
+   "source": "backend/app/routers/customers.py"
+  },
+  {
+   "key": "debts",
+   "title": "Qarzdorlik",
+   "words": [
+    "qarz",
+    "nasiya",
+    "qarzdor"
+   ],
+   "modules": [
+    "debts"
+   ],
+   "mechanism": [
+    "Chek qarzi = sales.total − sales.paid; bekor qilingan cheklar hisobga olinmaydi.",
+    "To'lov muddati chek izohida «[Nasiya muddati: kk.oo.yyyy]» ko'rinishida saqlanadi; muddati o'tgani = shu sana bugundan oldin va qarz bor.",
+    "Qarz to'lovi payments ga yoziladi va sales.paid oshadi (services/sales.py add_payment).",
+    "Namuna AI orqali mijoz qarzi to'lansa, eng eski chekdan boshlab taqsimlanadi (faqat tasdiq bilan).",
+    "Ta'minotchiga qarzimiz alohida: xarid summasi − purchase_payments."
+   ],
+   "data": [
+    "sales.total",
+    "sales.paid",
+    "sales.note",
+    "payments",
+    "purchase_payments"
+   ],
+   "questions": [
+    "Kim eng ko'p qarzdor?",
+    "Muddati o'tgan qarzlar",
+    "Ta'minotchiga qarzimiz"
+   ],
+   "source": "backend/app/services/sales.py, backend/app/routers/sales.py"
+  },
+  {
+   "key": "payments",
+   "title": "To'lovlar",
+   "words": [
+    "tolov",
+    "tushum",
+    "naqd",
+    "karta",
+    "bank"
+   ],
+   "modules": [
+    "pos",
+    "debts",
+    "finance"
+   ],
+   "mechanism": [
+    "To'lov usullari: naqd, karta, bank (eski yozuvlarda cash, card).",
+    "Savdodagi birinchi to'lov chek sanasi bilan yoziladi; keyingi qarz to'lovlari o'z sanasi bilan.",
+    "Tushum (kassaga kelgan pul) = davrdagi to'lovlar − mijozga qaytarilgan pul. Tushum foyda emas.",
+    "Dollarda to'lov paid_usd va currency_rate da alohida saqlanadi; hisob-kitob so'mda."
+   ],
+   "data": [
+    "payments",
+    "sales.paid_uzs",
+    "sales.paid_usd",
+    "sales.currency_rate",
+    "expenses (refund)"
+   ],
+   "questions": [
+    "Bugungi tushum",
+    "Naqd va karta to'lovlar",
+    "To'lov tarixi"
+   ],
+   "source": "backend/app/services/sales.py, backend/app/routers/finance.py"
+  },
+  {
+   "key": "production",
+   "title": "Ishlab chiqarish",
+   "words": [
+    "ishlab chiqarish",
+    "sex",
+    "topshiriq"
+   ],
+   "modules": [
+    "production"
+   ],
+   "mechanism": [
+    "Topshiriq holatlari: open (ochiq) → pending_approval (ishchi natijani kiritdi) → done (tasdiqlandi) yoki rejected (qaytarildi).",
+    "Tasdiqlanganda tayyor mahsulot omborga kiradi (production); mahsulotga xomashyo bog'langan bo'lsa xomashyo sarfi (raw_consumption) yoziladi.",
+    "Chiqindi waste_qty da saqlanadi; ishbay haq uchun products.cutting_rate."
+   ],
+   "data": [
+    "production_tasks",
+    "stock_movements (production, raw_consumption)"
+   ],
+   "questions": [
+    "Ishlab chiqarish holati",
+    "Tasdiq kutayotgan topshiriqlar"
+   ],
+   "source": "backend/app/routers/production.py"
+  },
+  {
+   "key": "finance",
+   "title": "Moliya",
+   "words": [
+    "moliya",
+    "foyda",
+    "daromad"
+   ],
+   "modules": [
+    "finance",
+    "dashboard"
+   ],
+   "mechanism": [
+    "Savdo = bekor qilinmagan cheklar summasi (to'langan-to'lanmaganidan qat'i nazar).",
+    "Yalpi foyda = savdo − sotuv paytidagi tannarx; sof foyda = yalpi foyda − xarajatlar.",
+    "Tushum = to'lovlar − qaytarilgan pul; savdo, tushum va foyda uch xil tushuncha.",
+    "Formulalar /finance/summary va Asosiy oyna bilan bir xil."
+   ],
+   "data": [
+    "sales",
+    "payments",
+    "expenses"
+   ],
+   "questions": [
+    "Shu oydagi foyda",
+    "Umumiy hisobot",
+    "Kunlik hisobot"
+   ],
+   "source": "backend/app/routers/finance.py"
+  },
+  {
+   "key": "expenses",
+   "title": "Xarajatlar",
+   "words": [
+    "xarajat",
+    "chiqim",
+    "rasxod"
+   ],
+   "modules": [
+    "finance"
+   ],
+   "mechanism": [
+    "expenses.type: expense (xarajat), income (boshqa kirim), refund (mijozga qaytarilgan pul).",
+    "Xarajat turi (category): salary (oylik maosh), rent (ijara), utilities (kommunal), transport, tax (soliq), other (boshqa) yoki erkin nom; to'lov usuli bilan saqlanadi.",
+    "Sof foydaga faqat type = expense kiradi; refund tushumdan ayiriladi."
+   ],
+   "data": [
+    "expenses"
+   ],
+   "questions": [
+    "Xarajatlar",
+    "Shu oyda nimaga ko'p xarajat qildik?"
+   ],
+   "source": "backend/app/routers/finance.py, backend/app/services/refunds.py"
+  },
+  {
+   "key": "analytics",
+   "title": "Analitika",
+   "words": [
+    "analitika",
+    "tahlil",
+    "statistika"
+   ],
+   "modules": [
+    "analytics",
+    "dashboard",
+    "ai"
+   ],
+   "mechanism": [
+    "Asosiy oyna va Moliya bo'limidagi kartalar va grafiklar.",
+    "Namuna AI tahlili (services/ai_insights.py): tugayotgan tovar, muddati o'tgan qarz, hisob xatolari, takroriy yozuvlar, savdo pasayishi, xarajat oshishi — daraja, dalil va tavsiya bilan.",
+    "Prognozlar (necha kunga yetadi) oxirgi 30 kunlik sotuvdan va taxminiy."
+   ],
+   "data": [
+    "sales",
+    "sale_items",
+    "payments",
+    "expenses",
+    "products"
+   ],
+   "questions": [
+    "Muammolar bormi?",
+    "Nega savdo kamaydi?",
+    "Qaysi mahsulotlar foydaliroq?"
+   ],
+   "source": "backend/app/services/ai_insights.py"
+  },
+  {
+   "key": "users",
+   "title": "Xodimlar",
+   "words": [
+    "xodim",
+    "ishchi",
+    "maosh",
+    "davomat"
+   ],
+   "modules": [
+    "users"
+   ],
+   "mechanism": [
+    "Rollar: master, admin, boshliq, kassir, ishchi, haydovchi, ish_boshqaruvchi, studio.",
+    "Maosh: salary va salary_type (oylik, kunlik, soatlik, reys bo'yicha).",
+    "Davomat attendance jadvalida (kelish, ketish, ishlangan soat).",
+    "Xodim o'chirilmaydi, arxivlanadi (is_archived).",
+    "Xodimlar ro'yxatini faqat rahbarlar to'liq ko'radi (routers/users.py ichida tekshiriladi)."
+   ],
+   "data": [
+    "users",
+    "attendance"
+   ],
+   "questions": [
+    "Xodimlar",
+    "Bugun kim kelmadi?"
+   ],
+   "source": "backend/app/routers/users.py, backend/app/routers/attendance.py"
+  },
+  {
+   "key": "settings",
+   "title": "Sozlamalar",
+   "words": [
+    "sozlama",
+    "ruxsat",
+    "zaxira nusxa",
+    "backup"
+   ],
+   "modules": [
+    "settings"
+   ],
+   "mechanism": [
+    "Umumiy sozlamalar app_settings jadvalida (kalit → qiymat).",
+    "Rollar menyusi ruxsatlari /settings/permissions orqali (ma'lum kamchilik: serverda rol tekshiruvi yo'q).",
+    "Zaxira nusxa (backup) alohida router orqali.",
+    "Namuna AI sozlamalari: javob shakli va ogohlantirishlar (ai_user_prefs, app_settings.ai_alerts)."
+   ],
+   "data": [
+    "app_settings",
+    "ai_user_prefs"
+   ],
+   "questions": [
+    "Kassir nimalar qila oladi?",
+    "AI sozlamalari"
+   ],
+   "source": "backend/app/routers/settings.py, backend/app/routers/backup.py"
+  }
+ ],
  "stats": {
-  "api": 131,
-  "tables": 25,
-  "modules": 17
- }
+  "api": 134,
+  "tables": 26,
+  "modules": 17,
+  "domains": 12
+ },
+ "fingerprint": "24725fe79d0e7be5",
+ "unverified": []
 }

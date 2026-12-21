@@ -20,7 +20,7 @@ from .. import roles
 from ..database import get_db
 from ..deps import get_current_user
 from ..ai_knowledge import builder as knowledge
-from ..services import ai_panel, ai_tools
+from ..services import ai_memory, ai_panel, ai_tools
 from ..services.namuna_ai import NamunaAI
 
 router = APIRouter(prefix="/ai", tags=["ai"])
@@ -58,6 +58,7 @@ class AskOut(BaseModel):
     action: dict | None = None  # tasdiq kutayotgan amal: POST /ai/actions/{id}/confirm
     clarify: bool = False  # aniqlashtiruvchi savol
     context_used: bool = False  # oldingi so'rov filtrlandi («endi faqat 1-sortlarini»)
+    interpreted_as: str | None = None  # ma'no bo'yicha tushunilgan savol
     duration_ms: int | None = None
 
 
@@ -120,7 +121,8 @@ def ask(data: AskIn, db: Session = Depends(get_db), user: m.User = Depends(_only
     try:
         log = m.AiQuestionLog(
             user_id=user.id, user_name=user.full_name or user.username,
-            question=data.question.strip()[:300], previous=(data.previous or None),
+            # Maxfiy qismlar (parol, karta, pasport) jurnalga yozilmaydi
+            question=ai_memory.redact(data.question.strip())[:300], previous=ai_memory.redact(data.previous or None),
             answer=out["answer"], rows_json=json.dumps(out["rows"], ensure_ascii=False),
             section=out["section"], understood=bool(out["understood"]),
             conversation_id=data.conversation_id, tool=(out.get("tool") or None) and out["tool"][:64],
@@ -292,6 +294,25 @@ def _done_text(a: dict) -> str:
     return "Bajarildi."
 
 
+@router.get("/memory")
+def my_memory(conversation_id: str | None = None, db: Session = Depends(get_db), user: m.User = Depends(_only_admin)):
+    """Foydalanuvchining o'z xotirasi, 5 tur bo'yicha. Boshqa foydalanuvchining xotirasi ko'rinmaydi."""
+    return ai_memory.snapshot(db, user, conversation_id)
+
+
+@router.delete("/memory/{note_id}")
+def delete_memory(note_id: int, db: Session = Depends(get_db), user: m.User = Depends(_only_admin)):
+    ai_memory.delete_note(db, user, note_id)
+    return {"status": "ok"}
+
+
+@router.get("/knowledge/status")
+def knowledge_status(_: m.User = Depends(_only_admin)):
+    """Bilimlar bazasi kod va bazaga mosmi: o'zgargan API/jadval/ustunlar, tavsifsiz yangi modullar,
+    bazada yetishmayotgan ustunlar. «stale» bo'lsa AI eski bilimni fakt sifatida aytmaydi."""
+    return knowledge.status(max_age=0)
+
+
 @router.get("/knowledge")
 def knowledge_summary(_: m.User = Depends(_only_admin)):
     """AI bilimlar bazasi: modullar, rollar, ma'lum kamchiliklar va statistika (API/jadval ro'yxatisiz)."""
@@ -304,7 +325,8 @@ def knowledge_summary(_: m.User = Depends(_only_admin)):
 def knowledge_refresh(_: m.User = Depends(_only_admin)):
     """Bilimlar bazasini ishlab turgan koddan qayta quradi (bazadagi ma'lumotga tegmaydi)."""
     k = knowledge.refresh()
-    return {"generated_at": k["generated_at"], "server_version": k["server_version"], "stats": k["stats"]}
+    return {"generated_at": k["generated_at"], "server_version": k["server_version"], "stats": k["stats"],
+            "unverified": k.get("unverified", []), "changes_since_previous": k.get("previous", {}).get("diff")}
 
 
 def _cell(v) -> str:

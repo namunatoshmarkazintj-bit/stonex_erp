@@ -438,6 +438,17 @@ class AiUserPref(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
 
 
+class AiMemory(Base):
+    """Uzoq muddatli xotira: foydalanuvchi «eslab qol» degan eslatma va afzalliklar. Faqat egasiga ko'rinadi;
+    maxfiy ma'lumot (parol, karta, pasport) yozilmaydi (services/ai_memory.py)."""
+    __tablename__ = "ai_memories"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(16), default="note")  # note | preference
+    text: Mapped[str] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class AiLearnedPhrase(Base):
     """Nazorat ostida o'rganish: «bu ibora = shu savol». Faqat admin tasdiqlagani (approved) ishlatiladi;
     kod va baza tuzilmasi o'zgarmaydi, ibora faqat o'qish/hisobot/oyna ochish savoliga bog'lanadi."""
