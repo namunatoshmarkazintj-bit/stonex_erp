@@ -200,6 +200,28 @@ class NamunaAITest(unittest.TestCase):
         self.assertFalse(res["understood"])
         self.assertEqual(res["rows"], [])
 
+    def test_production_log_fixes(self):
+        # 1. Aniq chek raqami bo'yicha qidiruv
+        r_chek = self.ask("menga 1 chi chekni chiqarib ber")
+        self.assertTrue(r_chek["understood"])
+        self.assertEqual(r_chek["tool"], "get_sale_by_id")
+        self.assertIn("#1", r_chek["answer"])
+
+        # 2. Xodimlar oylik hisob-kitobi va "bularning oyliklarichi"
+        r_sal1 = self.ask("men ishchilarimga oylik bermoqchiman umumiy hisob kitoblari bilan chiqarib ber")
+        self.assertTrue(r_sal1["understood"])
+        self.assertEqual(r_sal1["tool"], "get_employees")
+        self.assertIn("oylik", r_sal1["answer"].lower())
+
+        r_sal2 = self.ask("bularning oyliklarichi")
+        self.assertTrue(r_sal2["understood"])
+        self.assertEqual(r_sal2["tool"], "get_employees")
+
+        # 3. "menga bu savolim uchun ovozli javob ber" savdo emas, ovozli yordamchi javobi
+        r_voice = self.ask("menga bu savolim uchun ovozli javob ber")
+        self.assertTrue(r_voice["understood"])
+        self.assertEqual(r_voice["tool"], "voice_help")
+
     def test_questions_are_logged_marked_and_exported(self):
         res = self.ask("bugungi savdo qancha")
         self.assertTrue(res["log_id"])

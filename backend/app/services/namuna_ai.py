@@ -770,7 +770,15 @@ class NamunaAI:
             if has("sotil"):
                 return self.top_products(least=True)
             return self.low_stock()
-        if has("xodim", "ishchi", "kassir", "maosh", "sotuvchi") or (word("oylik") and len(self.toks) <= 2):
+        if has("ovozli", "ovozda", "ovoz bilan") and not has("savdo", "tushum", "qarz", "ombor", "foyda", "mahsulot"):
+            return Reply(
+                "Ovozli javobni yoqish uchun kiritish panelidagi ovoz (🔊) yoki mikrofon (🎙) tugmasini bosing — "
+                "shunda har bir javob o‘zbek tilida ovozda ham o‘qib beriladi.",
+                rows=[row("Ovozli javob", "🔊 tugmasi"), row("Ovozli buyruq", "🎙 tugmasi")],
+                tool="voice_help",
+            )
+        if has("xodim", "ishchi", "kassir", "maosh", "sotuvchi") or (
+                has("oylik") and not has("savdo", "foyda", "xarajat", "tushum", "statistika")):
             return self.staff()
         if has("mijoz", "xaridor", "klient"):
             return self.top_customers() if most else self.customers()
@@ -792,6 +800,12 @@ class NamunaAI:
             return self.cash()
         if has("umumiy", "hisobot", "statistika", "holat", "xulosa", "barcha", "hamma"):
             return self.summary()
+        chek_mt = (re.search(r"[#№]\s*(\d{1,8})", self.raw)
+                   or re.search(r"\b(\d{1,8})\s*(?:-|\s)?(?:chi|raqamli|sonli)?\s*chek", self.raw, re.I)
+                   or re.search(r"\bchek\w*\s*(?:raqami\s*)?(\d{1,8})\b", self.raw, re.I))
+        if chek_mt:
+            sid = int(next(g for g in chek_mt.groups() if g is not None))
+            return self.sale_by_id(sid)
         if has("savdo", "sotuv", "sotil", "sotdik", "daromad", "chek"):
             return self.sales()
         if self._section():
@@ -1213,6 +1227,9 @@ class NamunaAI:
         c_hits, c_ids = self._match(db.execute(select(m.Customer.id, m.Customer.name)).all())
         p_hits, p_ids = self._match(db.execute(select(m.Product.id, m.Product.name).where(
             m.Product.is_active.is_(True), m.Product.deleted_at.is_(None))).all())
+        if self.has("xodim", "ishchi", "maosh") and not self.has("mijoz", "qarz", "nasiya", "xaridor", "mahsulot", "tovar", "kafel", "marmar", "ombor"):
+            c_hits, c_ids = 0, []
+            p_hits, p_ids = 0, []
         u_hits, u_ids = self._match(db.execute(select(m.User.id, m.User.full_name).where(
             m.User.is_archived.is_(False), m.User.role != "master")).all())
         if self.has("mijoz", "qarz", "nasiya", "xaridor") and c_hits:
@@ -1303,6 +1320,31 @@ class NamunaAI:
         return Reply(f"{self.p.label}{since}: savdo {som(t['revenue'])}, shundan to‘langan {som(t['paid_sales'])}, "
                      f"nasiyaga {som(t['debt'])}; kassaga jami {som(t['cash'])} tushgan; sof foyda {som(t['net'])}.",
                      "finance", rows, suggestions=["Eng ko‘p sotilgan mahsulotlar", "Oyma-oy savdo", "Qarzdorlar"])
+
+    def sale_by_id(self, sale_id: int) -> Reply:
+        s = self.db.get(m.Sale, sale_id)
+        if s is None:
+            return Reply(f"#{sale_id} raqamli chek topilmadi.", "sales", tool="get_sale_by_id")
+        items = self.db.scalars(select(m.SaleItem).where(m.SaleItem.sale_id == s.id)).all()
+        who = s.customer.name if s.customer else "Nomsiz mijoz"
+        debt = max(Decimal(s.total or 0) - Decimal(s.paid or 0), Decimal(0))
+        status_uz = {"completed": "Yakunlangan", "order": "Buyurtma", "cancelled": "Bekor qilingan"}.get(s.status, s.status)
+        rows_out = [
+            row("Chek raqami", f"#{s.id}", f"{s.created_at:%d.%m.%Y %H:%M}" if s.created_at else status_uz),
+            row("Mijoz", who, status_uz),
+            row("Jami summa", som(s.total), f"To‘langan: {som(s.paid)}"),
+        ]
+        if debt > 0:
+            rows_out.append(row("Qarz (nasiya)", som(debt)))
+        for it in items[:10]:
+            rows_out.append(row(it.product_name, f"{qty(it.quantity, '')} × {som(it.unit_price)}", som(it.line_total)))
+        return Reply(
+            f"Chek #{s.id} ({who}, {status_uz}): jami {som(s.total)}, to‘langan {som(s.paid)}"
+            + (f", qarz {som(debt)}." if debt > 0 else "."),
+            "sales",
+            rows_out,
+            tool="get_sale_by_id",
+        )
 
     def sales(self) -> Reply:
         t = self._totals()
@@ -1817,6 +1859,29 @@ class NamunaAI:
 
     def staff(self) -> Reply:
         people, sold = self._staff_list(), self._cashier()
+        if self.has("oylik", "maosh", "ish haq", "hisob") and not self.has("savdo", "sotuv", "sotgan"):
+            total_base = sum((Decimal(u.salary or 0) for u in people), Decimal(0))
+            paid_salary = self.db.scalar(
+                select(func.coalesce(func.sum(m.Expense.amount), 0)).where(
+                    m.Expense.type == "expense", m.Expense.category == "salary",
+                    *([m.Expense.created_at >= self.p.start, m.Expense.created_at < self.p.end] if self.p.start else []),
+                )
+            ) or Decimal(0)
+            rows_out = [
+                row(u.full_name, som(u.salary) if u.salary else "Belgilanmagan",
+                    f"{self.ROLES.get(u.role, u.role)} • {self.SALARY.get(u.salary_type, u.salary_type)}")
+                for u in people
+            ]
+            rows_out.append(row("Jami belgilangan oylik", som(total_base), f"{len(people)} ta faol xodim"))
+            if paid_salary > 0:
+                rows_out.append(row(f"{self.p.label} to‘langan oylik", som(paid_salary)))
+            return Reply(
+                f"{len(people)} ta faol xodim bo‘yicha jami belgilangan oylik {som(total_base)}"
+                + (f"; {self.p.label.lower()} to‘langan oylik {som(paid_salary)}." if paid_salary > 0 else "."),
+                "users",
+                rows_out,
+                tool="get_employees",
+            )
         if self.has("savdo", "sotuv", "sotgan", "sotdi", "sotuvchi", "kassir"):
             people = sorted((u for u in people if u.id in sold), key=lambda u: -sold[u.id][0])
             return Reply(f"{self.p.label}: xodimlar bo‘yicha savdo.", "users",
