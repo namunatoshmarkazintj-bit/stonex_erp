@@ -22,6 +22,7 @@ void main() {
         'navigate': nav,
         'understood': true,
         'suggestions': <String>[],
+        if (!nav) 'log_id': 7,
       };
     }
 
@@ -42,6 +43,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Savdo 5 000 so‘m'), findsOneWidget);
     expect(find.text('2 ta'), findsOneWidget);
+    expect(find.text('Javob noto‘g‘ri'), findsOneWidget);
+    expect(find.byTooltip('Savollar tarixi'), findsOneWidget);
     expect(opened, isEmpty);
 
     await tester.tap(find.text('Savdolar oynasini ochish'));

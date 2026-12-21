@@ -200,6 +200,26 @@ class NamunaAITest(unittest.TestCase):
         self.assertFalse(res["understood"])
         self.assertEqual(res["rows"], [])
 
+    def test_questions_are_logged_marked_and_exported(self):
+        res = self.ask("bugungi savdo qancha")
+        self.assertTrue(res["log_id"])
+        bad = self.ask("ob-havo qanaqa")
+        r = self.c.post(f"/ai/log/{res['log_id']}/feedback", headers=self.h,
+                        json={"wrong": True, "comment": "Nasiya ko'rinmadi"})
+        self.assertEqual(r.status_code, 200, r.text)
+        wrong = self.c.get("/ai/log", headers=self.h, params={"only": "wrong"}).json()
+        self.assertEqual([x["id"] for x in wrong], [res["log_id"]])
+        self.assertEqual(wrong[0]["feedback"], "Nasiya ko'rinmadi")
+        self.assertEqual(wrong[0]["rows"], res["rows"])
+        not_und = [x["id"] for x in self.c.get("/ai/log", headers=self.h, params={"only": "not_understood"}).json()]
+        self.assertIn(bad["log_id"], not_und)
+        self.assertNotIn(res["log_id"], not_und)
+        csv_text = self.c.get("/ai/log/export", headers=self.h).text
+        self.assertIn("bugungi savdo qancha", csv_text)
+        self.assertIn("Nasiya ko'rinmadi", csv_text)
+        for path in ("/ai/log", "/ai/log/export"):
+            self.assertEqual(self.c.get(path, headers=self.login("aikassir")).status_code, 403)
+
     def test_read_only(self):
         with SessionLocal() as db:
             NamunaAI(db).ask("umumiy hisobot")

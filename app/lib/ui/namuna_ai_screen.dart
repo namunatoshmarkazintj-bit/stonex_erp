@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../data/api_client.dart';
 import '../data/app_updater.dart';
+import 'namuna_ai_history.dart';
 import '../data/repository_factory.dart';
 
 typedef AskNamunaAi = Future<Map<String, dynamic>> Function(
@@ -53,6 +54,8 @@ class NamunaAiScreen extends StatefulWidget {
 class _NamunaAiScreenState extends State<NamunaAiScreen> {
   // Boshqa oynaga o'tib qaytganda suhbat saqlanib turadi (faqat xotirada)
   static final Map<int, List<_Message>> _history = {};
+  // «Javob noto'g'ri» deb belgilangan savollar (qayta bosilmasin)
+  static final Set<int> _markedWrong = {};
 
   static const _starters = [
     'Umumiy hisobot',
@@ -88,8 +91,8 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
 
   Future<Map<String, dynamic>> _askServer(
       String question, String? previous) async {
-    final res = await appApiClient.post('/ai/ask',
-        body: {'question': question, 'previous': previous});
+    final res = await appApiClient
+        .post('/ai/ask', body: {'question': question, 'previous': previous});
     return Map<String, dynamic>.from(res as Map);
   }
 
@@ -142,8 +145,7 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
       return;
     }
     try {
-      reply = _Message.ai(
-          await (widget.ask ?? _askServer)(question, previous));
+      reply = _Message.ai(await (widget.ask ?? _askServer)(question, previous));
     } on ApiException catch (e) {
       reply = _Message.error(e.status == 404
           ? 'Server hali yangilanmagan. Birozdan keyin qayta urinib ko‘ring.'
@@ -164,14 +166,15 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
 
   static bool _isUpdateCommand(String q) {
     final t = q.toLowerCase().replaceAll(RegExp(r"[‘’ʻʼ'`]"), '');
-    return RegExp(r'(dastur|ilova|programma|versiya).*(yangila|yangilan|update)|(yangila|update).*(dastur|ilova|programma)|yangi versiya|^update')
+    return RegExp(
+            r'(dastur|ilova|programma|versiya).*(yangila|yangilan|update)|(yangila|update).*(dastur|ilova|programma)|yangi versiya|^update')
         .hasMatch(t);
   }
 
   void _open(String section) {
     if (widget.onOpen(section)) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Bu bo‘lim sizning menyuingizda yo‘q.')));
+    ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Bu bo‘lim sizning menyuingizda yo‘q.')));
   }
 
   @override
@@ -275,8 +278,8 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
         child: Container(
           margin: const EdgeInsets.only(left: 48, bottom: 12),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-              color: bg, borderRadius: BorderRadius.circular(16)),
+          decoration:
+              BoxDecoration(color: bg, borderRadius: BorderRadius.circular(16)),
           child: Text(msg.text, style: TextStyle(color: fg, fontSize: 14)),
         ),
       );
@@ -316,6 +319,31 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
                   foregroundColor: context.inkColor,
                   side: BorderSide(color: context.borderColor),
                 ),
+              ),
+            ],
+            if (msg.data['log_id'] is int) ...[
+              const SizedBox(height: 4),
+              Align(
+                alignment: Alignment.centerRight,
+                child: _markedWrong.contains(msg.data['log_id'])
+                    ? Text('Noto‘g‘ri deb belgilandi, tahlil qilinadi',
+                        style: TextStyle(
+                            fontSize: 11.5, color: context.mutedColor))
+                    : TextButton.icon(
+                        onPressed: () async {
+                          final id = msg.data['log_id'] as int;
+                          if (await markAiAnswerWrong(context, id) && mounted) {
+                            setState(() => _markedWrong.add(id));
+                          }
+                        },
+                        icon:
+                            const Icon(Icons.thumb_down_alt_outlined, size: 15),
+                        label: const Text('Javob noto‘g‘ri',
+                            style: TextStyle(fontSize: 12)),
+                        style: TextButton.styleFrom(
+                            foregroundColor: context.mutedColor,
+                            visualDensity: VisualDensity.compact),
+                      ),
               ),
             ],
             if (last && msg.suggestions.isNotEmpty) ...[
@@ -369,12 +397,17 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       child: Row(
         children: [
+          IconButton(
+            tooltip: 'Savollar tarixi',
+            onPressed: () => NamunaAiHistoryDialog.show(context),
+            icon: Icon(Icons.history_rounded, color: context.mutedColor),
+          ),
           if (_messages.isNotEmpty)
             IconButton(
               tooltip: 'Suhbatni tozalash',
               onPressed: _busy ? null : () => setState(_messages.clear),
-              icon: Icon(Icons.delete_sweep_outlined,
-                  color: context.mutedColor),
+              icon:
+                  Icon(Icons.delete_sweep_outlined, color: context.mutedColor),
             ),
           Expanded(
             child: TextField(

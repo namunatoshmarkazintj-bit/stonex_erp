@@ -392,3 +392,20 @@ class StudioDesign(Base):
 
 
 
+
+
+class AiQuestionLog(Base):
+    """Namuna AI'ga berilgan savollar va javoblar: AI xatolarini keyin tahlil qilish uchun."""
+    __tablename__ = "ai_question_logs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    user_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    question: Mapped[str] = mapped_column(String(300))
+    previous: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    answer: Mapped[str] = mapped_column(Text)
+    rows_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    section: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    understood: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    marked_wrong: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    feedback: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
