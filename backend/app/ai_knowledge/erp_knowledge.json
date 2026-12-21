@@ -1,6 +1,6 @@
 {
  "schema_version": 2,
- "generated_at": "2026-12-21T18:13:36+00:00",
+ "generated_at": "2026-12-21T18:32:13+00:00",
  "server_version": "3.1-ai-question-log",
  "roles": [
   {
@@ -576,7 +576,15 @@
     "DELETE /ai/agent/tasks/{task_id}",
     "GET /ai/agent/recovery",
     "POST /ai/agent/tasks/{task_id}/retry",
-    "GET /ai/agent/audit"
+    "GET /ai/agent/audit",
+    "GET /ai/control-center",
+    "GET /ai/memory/all",
+    "DELETE /ai/memory/{mem_id}",
+    "POST /ai/memory/business-rule",
+    "PUT /ai/memory/fix",
+    "GET /ai/models",
+    "PUT /ai/models",
+    "GET /ai/evaluation"
    ]
   },
   {
@@ -945,7 +953,15 @@
     "DELETE /ai/agent/tasks/{task_id}",
     "GET /ai/agent/recovery",
     "POST /ai/agent/tasks/{task_id}/retry",
-    "GET /ai/agent/audit"
+    "GET /ai/agent/audit",
+    "GET /ai/control-center",
+    "GET /ai/memory/all",
+    "DELETE /ai/memory/{mem_id}",
+    "POST /ai/memory/business-rule",
+    "PUT /ai/memory/fix",
+    "GET /ai/models",
+    "PUT /ai/models",
+    "GET /ai/evaluation"
    ]
   }
  ],
@@ -2902,6 +2918,110 @@
    "module": "ai",
    "method": "GET",
    "path": "/ai/agent/audit",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "GET",
+   "path": "/ai/control-center",
+   "summary": "Phase 5: Yagona AI Boshqaruv Markazi (12 bo'lim).",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "GET",
+   "path": "/ai/memory/all",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "DELETE",
+   "path": "/ai/memory/{mem_id}",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "POST",
+   "path": "/ai/memory/business-rule",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "PUT",
+   "path": "/ai/memory/fix",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "GET",
+   "path": "/ai/models",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "PUT",
+   "path": "/ai/models",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "GET",
+   "path": "/ai/evaluation",
    "summary": "",
    "access": {
     "level": "roles",
@@ -5310,6 +5430,186 @@
      "fk": []
     }
    ]
+  },
+  {
+   "name": "ai_token_usage",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "user_id",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": [
+      "users.id"
+     ]
+    },
+    {
+     "name": "provider",
+     "type": "VARCHAR(32)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "model_name",
+     "type": "VARCHAR(64)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "endpoint",
+     "type": "VARCHAR(48)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "prompt_tokens",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "completion_tokens",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "total_tokens",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "estimated_cost_usd",
+     "type": "NUMERIC(14, 2)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "latency_ms",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "ai_self_evaluations",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "log_id",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "audit_id",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "command",
+     "type": "TEXT",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "function_name",
+     "type": "VARCHAR(64)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "understood_ok",
+     "type": "BOOLEAN",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "correct_function",
+     "type": "BOOLEAN",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "result_accurate",
+     "type": "BOOLEAN",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "error_occurred",
+     "type": "BOOLEAN",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "user_confirmed",
+     "type": "BOOLEAN",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "score_pct",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "suggestion",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
   }
  ],
  "known_issues": [
@@ -5932,38 +6232,32 @@
   }
  ],
  "stats": {
-  "api": 150,
-  "tables": 28,
+  "api": 158,
+  "tables": 30,
   "modules": 17,
   "domains": 12
  },
- "fingerprint": "ee354dea5f71593c",
+ "fingerprint": "168efaa2c14fc31e",
  "unverified": [],
  "previous": {
-  "generated_at": "2026-12-21T18:03:00+00:00",
-  "fingerprint": "7a29b5018007b890",
+  "generated_at": "2026-12-21T18:13:36+00:00",
+  "fingerprint": "ee354dea5f71593c",
   "diff": {
    "api_added": [
-    "DELETE /ai/agent/tasks/{task_id}",
-    "GET /ai/agent/advisor",
-    "GET /ai/agent/audit",
-    "GET /ai/agent/autonomy",
-    "GET /ai/agent/recovery",
-    "GET /ai/agent/tasks",
-    "PATCH /ai/agent/tasks/{task_id}/toggle",
-    "POST /ai/agent/execute",
-    "POST /ai/agent/proactive-scan",
-    "POST /ai/agent/tasks",
-    "POST /ai/agent/tasks/run-due",
-    "POST /ai/agent/tasks/{task_id}/retry",
-    "POST /ai/agent/tasks/{task_id}/run",
-    "PUT /ai/agent/autonomy"
+    "DELETE /ai/memory/{mem_id}",
+    "GET /ai/control-center",
+    "GET /ai/evaluation",
+    "GET /ai/memory/all",
+    "GET /ai/models",
+    "POST /ai/memory/business-rule",
+    "PUT /ai/memory/fix",
+    "PUT /ai/models"
    ],
    "api_removed": [],
    "access_changed": [],
    "tables_added": [
-    "ai_audit_logs",
-    "ai_automation_tasks"
+    "ai_self_evaluations",
+    "ai_token_usage"
    ],
    "tables_removed": [],
    "columns_changed": []

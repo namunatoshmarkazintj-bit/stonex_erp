@@ -20,7 +20,17 @@ from .. import roles
 from ..database import get_db
 from ..deps import get_current_user
 from ..ai_knowledge import builder as knowledge
-from ..services import ai_agent, ai_memory, ai_panel, ai_tools, ai_vision, ai_voice
+from ..services import (
+    ai_agent,
+    ai_evaluation,
+    ai_memory,
+    ai_models,
+    ai_panel,
+    ai_security,
+    ai_tools,
+    ai_vision,
+    ai_voice,
+)
 from ..services.namuna_ai import NamunaAI
 
 router = APIRouter(prefix="/ai", tags=["ai"])
@@ -105,31 +115,54 @@ class ReviewIn(BaseModel):
 
 @router.post("/ask", response_model=AskOut)
 def ask(data: AskIn, db: Session = Depends(get_db), user: m.User = Depends(_only_admin)):
+    ai_security.check_rate_limit(user.id, db)
+    clean_q = ai_security.validate_and_sanitize_input(db, user, data.question)
     started = time.perf_counter()
     error = None
-    try:
-        ai = NamunaAI(db, user=user)
-        ai.style = ai_panel.get_pref(db, user).answer_style
-        out = ai.ask(data.question, data.previous, data.conversation_id)
-    except Exception as e:  # noqa: BLE001 — xato jurnalga yoziladi, foydalanuvchiga tushunarli javob
-        db.rollback()
-        logging.getLogger(__name__).exception("Namuna AI xatosi")
-        error = f"{type(e).__name__}: {e}"[:1000]
-        out = {"answer": "Ichki xato yuz berdi, javob berolmadim. Xato AI panelidagi «Xatolar» ro‘yxatiga yozildi.",
-               "rows": [], "section": None, "section_label": None, "navigate": False, "understood": False,
-               "suggestions": [], "tool": None, "action": None, "clarify": False}
+    cached = None if (data.previous or data.conversation_id) else ai_models.cache_get(user.id, clean_q)
+    if cached is not None:
+        out = cached
+    else:
+        try:
+            ai = NamunaAI(db, user=user)
+            ai.style = ai_panel.get_pref(db, user).answer_style
+            out = ai.ask(clean_q, data.previous, data.conversation_id)
+            if not data.previous and not data.conversation_id:
+                ai_models.cache_put(user.id, clean_q, out)
+        except Exception as e:  # noqa: BLE001 — xato jurnalga yoziladi, foydalanuvchiga tushunarli javob
+            db.rollback()
+            logging.getLogger(__name__).exception("Namuna AI xatosi")
+            error = f"{type(e).__name__}: {e}"[:1000]
+            out = {"answer": "Ichki xato yuz berdi, javob berolmadim. Xato AI panelidagi «Xatolar» ro‘yxatiga yozildi.",
+                   "rows": [], "section": None, "section_label": None, "navigate": False, "understood": False,
+                   "suggestions": [], "tool": None, "action": None, "clarify": False}
     out["duration_ms"] = int((time.perf_counter() - started) * 1000)
     try:
         log = m.AiQuestionLog(
             user_id=user.id, user_name=user.full_name or user.username,
             # Maxfiy qismlar (parol, karta, pasport) jurnalga yozilmaydi
-            question=ai_memory.redact(data.question.strip())[:300], previous=ai_memory.redact(data.previous or None),
+            question=ai_memory.redact(clean_q)[:300], previous=ai_memory.redact(data.previous or None),
             answer=out["answer"], rows_json=json.dumps(out["rows"], ensure_ascii=False),
             section=out["section"], understood=bool(out["understood"]),
             conversation_id=data.conversation_id, tool=(out.get("tool") or None) and out["tool"][:64],
             duration_ms=out["duration_ms"], error=error,
         )
         db.add(log)
+        db.flush()
+        ai_models.record_token_usage(
+            db, user_id=user.id, endpoint="/ai/ask",
+            prompt_text=clean_q, completion_text=out.get("answer") or "",
+            latency_ms=out["duration_ms"],
+        )
+        ai_evaluation.evaluate_interaction(
+            db,
+            command=clean_q,
+            function_name=out.get("tool") or ("unknown" if not out.get("understood") else "answer"),
+            understood_ok=bool(out.get("understood")),
+            result_accurate=error is None and bool(out.get("answer")),
+            error_occurred=error is not None,
+            log_id=log.id,
+        )
         db.commit()
         out["log_id"] = log.id
         ai_panel.auto_suggest(db, user, log)
@@ -570,3 +603,172 @@ def retry_agent_task(task_id: int, db: Session = Depends(get_db), user: m.User =
 @router.get("/agent/audit")
 def agent_audit(limit: int = 100, db: Session = Depends(get_db), _: m.User = Depends(_only_admin)):
     return ai_agent.list_audit_logs(db, limit)
+
+
+# ---------------------------------------------------------------- Phase 5: Unified AI Control Center, Memory, Models & Self-Evaluation
+class ModelConfigIn(BaseModel):
+    provider: str
+    model_name: str
+
+
+class BusinessRuleIn(BaseModel):
+    key: str = Field(min_length=2, max_length=120)
+    value: str = Field(min_length=2, max_length=1000)
+
+
+class FixKnowledgeIn(BaseModel):
+    phrase_id: int | None = None
+    phrase: str = Field(min_length=2, max_length=300)
+    correct_meaning: str = Field(min_length=2, max_length=300)
+
+
+@router.get("/control-center")
+def control_center(days: int = 30, db: Session = Depends(get_db), user: m.User = Depends(_only_admin)):
+    """Phase 5: Yagona AI Boshqaruv Markazi (12 bo'lim)."""
+    panel_data = ai_panel.panel(db, days)
+    model_cfg = ai_models.get_active_config(db)
+    usage = ai_models.get_usage_stats(db)
+    eval_data = ai_evaluation.evaluation_summary(db, limit=20)
+    kb_stat = knowledge.status(max_age=0)
+    tasks = db.scalars(select(m.AiAutomationTask).order_by(m.AiAutomationTask.id.desc()).limit(50)).all()
+    audits = ai_agent.list_audit_logs(db, limit=30)
+    vision_logs = db.scalars(
+        select(m.AiQuestionLog)
+        .where(m.AiQuestionLog.tool.like("vision:%"))
+        .order_by(m.AiQuestionLog.id.desc())
+        .limit(20)
+    ).all()
+    mem_count = db.scalars(select(m.AiMemory).where(m.AiMemory.user_id == user.id)).all()
+    ctx_count = db.scalars(select(m.AiContext).where(m.AiContext.user_id == user.id)).all()
+
+    return {
+        "overall_status": {
+            "status": "healthy" if kb_stat.get("status") == "current" else "needs_refresh",
+            "autonomy_level": ai_agent.get_autonomy_level(db),
+            "modules_active": 14,
+            "modules": [
+                "AI Brain", "ERP Knowledge Base", "Long-term Memory",
+                "Database Intelligence", "Business Intelligence", "Predictive AI",
+                "Function Calling", "ERP Control", "Voice Assistant",
+                "Visual AI", "Autonomous Agent", "Smart Automation",
+                "Security Layer", "Audit System",
+            ],
+        },
+        "memory_summary": {
+            "long_term_items": len(mem_count),
+            "short_term_contexts": len(ctx_count),
+            "learned_phrases": len(db.scalars(select(m.AiLearnedPhrase)).all()),
+        },
+        "knowledge_base": kb_stat,
+        "completed_tasks": audits,
+        "automations": [ai_agent.task_out(t) for t in tasks],
+        "voice_settings": {
+            "tts_engine": "Windows SpeechSynthesizer (O'zbekcha formatlash)",
+            "stt_engine": "Gemini Multimodal Audio" if model_cfg["gemini_ready"] else "Matn/Diktovka (GEMINI_API_KEY kutilmoqda)",
+            "gemini_ready": model_cfg["gemini_ready"],
+        },
+        "vision_history": [
+            {
+                "id": v.id,
+                "question": v.question,
+                "tool": v.tool,
+                "answer": v.answer[:240],
+                "created_at": v.created_at.isoformat() if v.created_at else None,
+            }
+            for v in vision_logs
+        ],
+        "errors": panel_data.get("errors", []),
+        "api_model_status": model_cfg,
+        "token_usage": usage,
+        "response_speed": {
+            "avg_ms": usage["avg_latency_ms"],
+            "cache_hits": usage["cache_hits"],
+        },
+        "activity_stats": {
+            "panel": panel_data,
+            "self_evaluation": eval_data,
+        },
+    }
+
+
+@router.get("/memory/all")
+def list_all_memory(db: Session = Depends(get_db), user: m.User = Depends(_only_admin)):
+    long_term = db.scalars(
+        select(m.AiMemory).where(m.AiMemory.user_id == user.id).order_by(m.AiMemory.id.desc()).limit(200)
+    ).all()
+    phrases = db.scalars(select(m.AiLearnedPhrase).order_by(m.AiLearnedPhrase.id.desc()).limit(200)).all()
+    return {
+        "memories": [
+            {
+                "id": x.id,
+                "kind": x.kind,
+                "fact_key": x.text.split(":", 1)[0] if ":" in x.text else x.kind,
+                "fact_value": x.text,
+                "created_at": x.created_at.isoformat() if x.created_at else None,
+            }
+            for x in long_term
+        ],
+        "phrases": [ai_panel.phrase_out(p) for p in phrases],
+    }
+
+
+@router.delete("/memory/{mem_id}")
+def delete_memory_item(mem_id: int, db: Session = Depends(get_db), user: m.User = Depends(_only_admin)):
+    x = db.get(m.AiMemory, mem_id)
+    if x is None or x.user_id != user.id:
+        raise HTTPException(404, "Xotira yozuvi topilmadi")
+    db.delete(x)
+    db.commit()
+    return {"deleted": True, "id": mem_id}
+
+
+@router.post("/memory/business-rule", status_code=201)
+def add_business_rule(data: BusinessRuleIn, db: Session = Depends(get_db), user: m.User = Depends(_only_admin)):
+    txt = f"{data.key.strip()}: {ai_memory.redact(data.value.strip())}"[:500]
+    x = m.AiMemory(
+        user_id=user.id,
+        kind="business_rule",
+        text=txt,
+    )
+    db.add(x)
+    db.commit()
+    db.refresh(x)
+    return {"id": x.id, "kind": x.kind, "fact_key": data.key.strip(), "fact_value": x.text}
+
+
+@router.put("/memory/fix")
+def fix_knowledge_phrase(data: FixKnowledgeIn, db: Session = Depends(get_db), user: m.User = Depends(_only_admin)):
+    if data.phrase_id is not None:
+        return ai_panel.review_phrase(db, user, data.phrase_id, approve=True, meaning=data.correct_meaning)
+    x = ai_panel.suggest_phrase(db, data.phrase, data.correct_meaning, "manual_fix", user)
+    if x is None:
+        raise HTTPException(409, "Bu ibora allaqachon mavjud")
+    return ai_panel.review_phrase(db, user, x.id, approve=True, meaning=data.correct_meaning)
+
+
+@router.get("/models")
+def get_models(db: Session = Depends(get_db), _: m.User = Depends(_only_admin)):
+    return {
+        "config": ai_models.get_active_config(db),
+        "usage": ai_models.get_usage_stats(db),
+    }
+
+
+@router.put("/models")
+def update_model(data: ModelConfigIn, db: Session = Depends(get_db), user: m.User = Depends(_only_admin)):
+    try:
+        cfg = ai_models.set_active_config(db, data.provider, data.model_name)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    ai_agent.record_audit(
+        db, user=user, command=f"Model -> {data.provider}/{data.model_name}",
+        function_name="set_active_model", autonomy_level=ai_agent.get_autonomy_level(db),
+        changed_data=cfg, result_summary=cfg["model_name"], approved_by=user,
+    )
+    db.commit()
+    return cfg
+
+
+@router.get("/evaluation")
+def get_evaluation(limit: int = 50, db: Session = Depends(get_db), _: m.User = Depends(_only_admin)):
+    return ai_evaluation.evaluation_summary(db, limit=limit)

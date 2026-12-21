@@ -25,6 +25,8 @@ class _NamunaAiPanelDialogState extends State<NamunaAiPanelDialog> {
   Map<String, dynamic>? _panel;
   Map<String, dynamic>? _settings;
   List<Map<String, dynamic>>? _learning;
+  Map<String, dynamic>? _controlCenter;
+  Map<String, dynamic>? _memoryAll;
   String? _error;
   bool _busy = false;
 
@@ -41,6 +43,8 @@ class _NamunaAiPanelDialogState extends State<NamunaAiPanelDialog> {
         return appApiClient.put(path, body: body);
       case 'POST':
         return appApiClient.post(path, body: body);
+      case 'DELETE':
+        return appApiClient.delete(path);
       default:
         return appApiClient.get(path);
     }
@@ -55,10 +59,19 @@ class _NamunaAiPanelDialogState extends State<NamunaAiPanelDialog> {
         _call('GET', '/ai/learning'),
       ]);
       if (!mounted) return;
+      final cc = widget.load == null
+          ? await appApiClient.get('/ai/control-center').catchError((_) => null)
+          : null;
+      final mem = widget.load == null
+          ? await appApiClient.get('/ai/memory/all').catchError((_) => null)
+          : null;
+      if (!mounted) return;
       setState(() {
         _panel = Map<String, dynamic>.from(results[0] as Map);
         _settings = Map<String, dynamic>.from(results[1] as Map);
         _learning = (results[2] as List).cast<Map<String, dynamic>>();
+        _controlCenter = cc is Map ? Map<String, dynamic>.from(cc) : null;
+        _memoryAll = mem is Map ? Map<String, dynamic>.from(mem) : null;
       });
     } on ApiException catch (e) {
       if (mounted) {
@@ -111,7 +124,7 @@ class _NamunaAiPanelDialogState extends State<NamunaAiPanelDialog> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 820, maxHeight: 720),
         child: DefaultTabController(
-          length: 5,
+          length: 6,
           child: Column(
             children: [
               Padding(
@@ -144,6 +157,7 @@ class _NamunaAiPanelDialogState extends State<NamunaAiPanelDialog> {
                 Tab(text: 'Xatolar'),
                 Tab(text: 'O‘rganish'),
                 Tab(text: 'Sozlamalar'),
+                Tab(text: 'Ekotizim & Xotira'),
               ]),
               Expanded(child: _body(context)),
             ],
@@ -168,7 +182,100 @@ class _NamunaAiPanelDialogState extends State<NamunaAiPanelDialog> {
       _errors(context, p),
       _learningTab(context),
       _settingsTab(context),
+      _ecosystemTab(context),
     ]);
+  }
+
+  Widget _ecosystemTab(BuildContext context) {
+    final cc = _controlCenter;
+    if (cc == null) {
+      return const Center(child: Text('Ekotizim ma’lumotlari yuklanmadi.'));
+    }
+    final overall = (cc['overall_status'] as Map?) ?? const {};
+    final model = (cc['api_model_status'] as Map?) ?? const {};
+    final tokens = (cc['token_usage'] as Map?) ?? const {};
+    final speed = (cc['response_speed'] as Map?) ?? const {};
+    final eval = ((cc['activity_stats'] as Map?)?['self_evaluation'] as Map?) ?? const {};
+    final memories = ((_memoryAll?['memories'] as List?) ?? const []).cast<Map<String, dynamic>>();
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        _tile(context, 'Ekotizim holati', '${overall['status']}',
+            note: '${overall['modules_active']} ta modul faol • Level ${overall['autonomy_level']}'),
+        _tile(context, 'Model provayderi', '${model['provider']} / ${model['model_name']}',
+            note: model['gemini_ready'] == true ? 'Gemini API ulangan' : 'Lokal gibrid rejim'),
+        _tile(context, 'Token sarfi va tezlik',
+            '${tokens['total_tokens'] ?? 0} token • ${speed['avg_ms'] ?? 0} ms',
+            note: 'Kesh: ${speed['cache_hits'] ?? 0} • Taxminiy xarajat: \$${tokens['estimated_cost_usd'] ?? 0}'),
+        _tile(context, 'O‘z-o‘zini baholash (Self-Evaluation)',
+            '${eval['avg_score_pct'] ?? 0}%',
+            note: 'Baholangan: ${eval['total_evaluated'] ?? 0} • Xato: ${eval['error_count'] ?? 0}'),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: Text('Xotira va biznes qoidalar (${memories.length})',
+                  style: TextStyle(fontWeight: FontWeight.w700, color: context.inkColor)),
+            ),
+            OutlinedButton.icon(
+              onPressed: _addRuleDialog,
+              icon: const Icon(Icons.add_rounded, size: 16),
+              label: const Text('Qoida qo‘shish'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        for (final mem in memories.take(15))
+          Card(
+            child: ListTile(
+              title: Text('${mem['fact_key']} [${mem['kind']}]'),
+              subtitle: Text('${mem['fact_value']}'),
+              trailing: IconButton(
+                icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                onPressed: () async {
+                  await _call('DELETE', '/ai/memory/${mem['id']}');
+                  await _reload();
+                },
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _addRuleDialog() async {
+    final kCtrl = TextEditingController();
+    final vCtrl = TextEditingController();
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Yangi biznes qoidasi'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: kCtrl, decoration: const InputDecoration(labelText: 'Qoida nomi')),
+            const SizedBox(height: 8),
+            TextField(controller: vCtrl, decoration: const InputDecoration(labelText: 'Mazmuni'), maxLines: 2),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Bekor')),
+          FilledButton(
+            onPressed: () async {
+              if (kCtrl.text.trim().isEmpty || vCtrl.text.trim().isEmpty) return;
+              Navigator.pop(ctx);
+              await _call('POST', '/ai/memory/business-rule', body: {
+                'key': kCtrl.text.trim(),
+                'value': vCtrl.text.trim(),
+              });
+              await _reload();
+            },
+            child: const Text('Saqlash'),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _tile(BuildContext context, String label, String value,

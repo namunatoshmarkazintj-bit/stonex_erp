@@ -524,3 +524,37 @@ class AiAuditLog(Base):
     task_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     idempotency_key: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class AiTokenUsage(Base):
+    """AI model provayderi, token sarfi va javob tezligi statistikasi."""
+    __tablename__ = "ai_token_usage"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    provider: Mapped[str] = mapped_column(String(32), default="local_hybrid", index=True)
+    model_name: Mapped[str] = mapped_column(String(64), default="namuna-local-v5")
+    endpoint: Mapped[str] = mapped_column(String(48), default="/ai/ask")
+    prompt_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    completion_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    total_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    estimated_cost_usd: Mapped[Decimal] = mapped_column(MONEY, default=0)
+    latency_ms: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class AiSelfEvaluation(Base):
+    """AI o'z javobini baholash (Self-Evaluation) va yaxshilash takliflari."""
+    __tablename__ = "ai_self_evaluations"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    log_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    audit_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    command: Mapped[str] = mapped_column(Text)
+    function_name: Mapped[str] = mapped_column(String(64))
+    understood_ok: Mapped[bool] = mapped_column(Boolean, default=True)
+    correct_function: Mapped[bool] = mapped_column(Boolean, default=True)
+    result_accurate: Mapped[bool] = mapped_column(Boolean, default=True)
+    error_occurred: Mapped[bool] = mapped_column(Boolean, default=False)
+    user_confirmed: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    score_pct: Mapped[int] = mapped_column(Integer, default=100)
+    suggestion: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
