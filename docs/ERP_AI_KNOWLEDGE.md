@@ -1,0 +1,570 @@
+# ERP_AI_KNOWLEDGE — Namuna Tosh Jilo (StoneX ERP) bilimlar bazasi
+
+Bu hujjat Namuna AI yordamchisi va dasturchilar uchun. Undagi har bir fakt **koddan tasdiqlangan**:
+qo'lda yozilgan qismlarda manba fayl ko'rsatilgan, pastdagi «Avtomatik qism» esa ishlab turgan
+koddan skript bilan olinadi. Tasdiqlab bo'lmagan narsalar «Aniqlanmagan» bo'limida alohida yozilgan.
+
+- **Mashina o'qiydigan nusxa:** `backend/app/ai_knowledge/erp_knowledge.json` — Namuna AI server
+  ishga tushganda shu tayyor faylni o'qiydi, tizimni har safar boshidan o'rganmaydi.
+- **Yangilash:** `backend` papkasida `python scripts/build_ai_knowledge.py` (JSON va pastdagi
+  avtomatik qism yangilanadi) yoki admin uchun `POST /ai/knowledge/refresh`.
+- **Modullar tavsifini o'zgartirish:** `backend/app/ai_knowledge/modules.py` (qo'lda tekshiriladi).
+
+## 1. Umumiy arxitektura
+
+| Qism | Texnologiya | Manba |
+|---|---|---|
+| Ilova (kompyuter, telefon, sayt) | Flutter/Dart; Windows EXE, Android APK, veb | `app/lib/main.dart`, `app/pubspec.yaml` |
+| Holat boshqaruvi | `provider` + ChangeNotifier: Auth, AppLock (PIN), Cart, Currency, Theme | `app/lib/main.dart` |
+| Ma'lumot qatlami | Repository naqshi: `Api*Repository` (server), `Mock*Repository` (testlar) | `app/lib/data/repositories.dart`, `api_repositories.dart` |
+| Oflayn ish | Savdolar navbatga yoziladi va `offline_id` bilan bir marta yuboriladi; mahsulot va mijozlar keshlanadi | `app/lib/data/offline_sync_engine.dart`, `offline_cache_store.dart` |
+| Server | FastAPI + SQLAlchemy 2.0, Pydantic | `backend/app/main.py`, `backend/requirements.txt` |
+| Ma'lumotlar bazasi | `DATABASE_URL` orqali (testlarda SQLite) | `backend/app/config.py`, `backend/app/database.py` |
+| Vaqt | Server vaqti Toshkent (UTC+5), bazada vaqt mintaqasiz saqlanadi | `backend/app/models.py` (`get_server_now`) |
+| Joylashtirish | GitHub `main` → Render (server, `render.yaml`) va Vercel (sayt, `public/`) | `render.yaml`, `vercel.json` |
+| Ilova yangilanishi | GitHub Releases'dagi `version.json`; Windows o'zini almashtiradi, Android o'rnatish oynasini ochadi | `app/lib/data/app_updater.dart`, `app/lib/core/app_version.dart` |
+
+Server bazani ishga tushishda o'zi yaratadi va yetishmayotgan ustunlarni qo'shadi
+(`Base.metadata.create_all` + `ensure_migrations`, `backend/app/database.py`).
+
+## 2. Kirish (authentication) va ruxsatlar (authorization)
+
+- **Kirish:** `POST /auth/login` → 12 soatlik access token (`TOKEN_MINUTES`, standart 720) va 30 kunlik
+  refresh token (`REFRESH_MINUTES`, standart 43200). Ilova eskirgan access tokenni `POST /auth/refresh`
+  bilan login so'ramasdan yangilaydi. Parol o'zgarsa yoki xodim bloklansa/arxivlansa, refresh ishlamaydi
+  (`backend/app/routers/auth.py`, `backend/app/security.py`).
+- **Himoya:** 10 daqiqada 8 marta xato paroldan keyin 5 daqiqa blok; eski/soxta parollar bilan urinishda
+  adminga «Shubhali kirish urinishi» xabari (`backend/app/routers/auth.py`).
+- **Parollar** PBKDF2 xesh bilan saqlanadi; admin va master xeshlari muhit o'zgaruvchilaridan bir marta
+  qo'yiladi (`backend/app/security.py`, `backend/app/account_secrets.py`).
+- **PIN qulf** faqat ilovada (qurilmada) ishlaydi, serverga bog'liq emas (`app/lib/ui/pin_lock_screen.dart`).
+- **Ruxsat ikki qavatli:**
+  1. **Server** — har bir API'da rol tekshiriladi (`require_roles`, `backend/app/deps.py`); `master` roli
+     har doim o'tadi. Namuna AI faqat `admin` (master ham emas).
+  2. **Ilova menyusi** — `role_permissions` jadvali (`app_settings`), master «Ruxsatlar matritsasi»da
+     sozlaydi; kalit topilmasa «ruxsat bor» deb olinadi (`app/lib/data/role_permissions_store.dart`).
+  Menyudan yashirilgan bo'lim server tomonida ham yopiq bo'lishi shart emas — haqiqiy chegara serverda.
+
+## 3. Asosiy biznes jarayonlari (koddan)
+
+1. **Savdo** (`backend/app/services/sales.py` → `create_sale`): mahsulotlar qulflanadi; miqdor bazaviy
+   birlikka o'tkaziladi (m2/dona/pachka); narx tannarxdan past bo'lsa — rad; narx oshirilsa — rahbariyatga
+   xabar; nasiya yoki buyurtma bo'lsa mijoz majburiy; omborda yetarli bo'lishi shart (xizmatlardan
+   tashqari); `sales`, `sale_items`, `stock_movements` (sale), `payments` yoziladi. Dastlabki to'lov chek
+   sanasi bilan yoziladi.
+2. **Nasiya va qarz to'lovi** (`add_payment`): qarz = `total − paid`; to'lov `payments` ga yoziladi va
+   `sales.paid` oshadi.
+3. **Buyurtma** (`status='order'`, `fulfill_order`): tovar topshirilganda ombordan chiqadi.
+4. **Bekor qilish** (`cancel_order`): tovar omborga qaytadi (`return`), to'langan pul `expenses`ga
+   `type='refund'` bo'lib yoziladi; faqat admin tiklay oladi (`restore_cancelled`).
+5. **Qaytarish (vozvrat)** (`process_return`): muddat chek izohidagi «[Qaytarish: N kun]» dan
+   (standart 14 kun); qaytgan tovar omborga, qaytarilgan pul `refund` chiqimiga.
+6. **Xarid** (`backend/app/routers/stock.py` → `purchase`): qoldiq oshadi, tannarx o'rtacha tortilgan
+   usulda yangilanadi, narx o'zgarishi `product_price_logs`ga; ta'minotchi qarzi `purchase_payments` bilan
+   to'lanadi.
+7. **Ishlab chiqarish** (`backend/app/routers/production.py`): topshiriq → ishchi hisoboti → OTK tasdig'i;
+   tasdiqda tayyor mahsulot omborga kiradi, xomashyo biriktirilgan bo'lsa sarfi yoziladi.
+8. **Maosh** (`backend/app/routers/attendance.py` → `pay_salary`): «Ish haqi / Avans» chiqimi yoziladi.
+9. **Moliya formulalari** (`backend/app/routers/finance.py` → `summary`): savdo = bekor qilinmagan cheklar
+   summasi; kassaga tushgan = to'lovlar − qaytarilgan; sof foyda = savdo − tannarx − xarajatlar;
+   qarzdorlik — davrga bog'liq bo'lmagan umumiy qarz.
+
+## 4. Namuna AI nimani tushunadi
+
+Manba: `backend/app/services/namuna_ai.py`, `backend/app/routers/ai.py`.
+
+- **Ma'lumot savollari** (bazani faqat o'qiydi): umumiy hisobot, savdo, foyda, kassa (to'langan, nasiya,
+  eski qarzlardan undirilgan, qaytarilgan), qarzdorlar, ta'minotchi qarzi, xarajatlar, xaridlar, ombor,
+  kam qolgan va sotilmagan tovarlar, eng ko'p sotilgan mahsulotlar va mijozlar, xodimlar, davomat, maosh,
+  buyurtmalar, bekor qilingan cheklar, yetkazish, ishlab chiqarish, dollar kursi, oyma-oy taqqoslash;
+  nom bo'yicha mijoz, mahsulot, xodim, chek raqami; davrlar (bugun, kecha, hafta, oy, yil, sana, oy nomi).
+- **Dastur haqidagi savollar** (shu bilimlar bazasidan): «Qanday bo'limlar bor?», «Ombor bo'limi nima
+  qiladi?», «Kassir nimalar qila oladi?».
+- **Buyruqlar:** «X oynasini och», «dasturni yangila».
+- **Xotira:** savollar va javoblar `ai_question_logs`ga yoziladi; admin «Javob noto'g'ri» deb belgilaydi
+  va tarixni CSV qilib oladi.
+
+## 5. Aniqlanmagan yoki AI hali tushunmaydigan narsalar
+
+- **Ishlab turgan baza turi va ma'lumotlari** tekshirilmagan: kod `DATABASE_URL` bilan PostgreSQL ham,
+  MySQL ham bo'lishi mumkinligini ko'rsatadi; jadval tuzilmasi faqat `models.py` dan olingan.
+- AI **erkin matnni** to'liq tushunmaydi: kalit so'zlar va nomlar bo'yicha ishlaydi, murakkab yoki ko'p
+  shartli savollarni («Valining o'tgan oydagi karta bilan to'lagan nasiyasi») ajrata olmaydi.
+- AI **hech narsani o'zgartirmaydi** (savdo yaratish, narx o'zgartirish va h.k. yo'q) — bu ataylab.
+- Ilova ichidagi hisob-kitoblarning bir qismi (masalan, Asosiy oynadagi davr kartalari) **ilovada**
+  bajariladi va server formulalaridan farq qilishi mumkin (modullar bo'limidagi eslatmalarga qarang).
+- Namuna Kafel (alohida dastur) bu hujjatga kirmaydi.
+
+## 6. Avtomatik qism (koddan)
+
+<!-- AVTOMATIK QISM: BOSHI -->
+
+_Koddan avtomatik yig'ildi: 2026-12-21T14:37:33+00:00 (server versiyasi 3.1-ai-question-log). Qo'lda tahrirlamang — `python scripts/build_ai_knowledge.py` qayta yozadi._
+
+### Modullar (17 ta)
+
+#### Asosiy oyna (Dashboard)
+
+Davr (bugun/hafta/oy/yil/barchasi) bo'yicha savdo, kassaga tushgan pul, nasiya va sof foyda kartalari; savdo grafigi; ombor holati; so'nggi buyurtmalar; ishlab chiqarish navbati.
+
+- **Menyu ruxsat kaliti:** `dashboard`
+- **Ekranlar:** `app/lib/ui/dashboard_screen.dart`
+- **Server routerlari:** finance, sales, products, production (38 ta yo'l)
+- **Jadvallar:** sales, payments, expenses, products, production_tasks
+- **Bog'liq bo'limlar:** Moliya, Savdolar (cheklar tarixi), Nasiyalar (mijozlar qarzi), Ombor, Ishlab chiqarish (sex)
+- «Barchasi» davrida raqamlar /finance/summary dan olinadi; boshqa davrlarda ilova cheklar ro'yxatidan o'zi hisoblaydi (to'langan qism = kassaga, qolgani = nasiya).
+- Davr kartasidagi «Sof foyda» xarajatlarni ayirmaydi; tannarxi yo'q tovarda tannarx narxning 65% i deb olinadi. Moliya va Namuna AI esa haqiqiy tannarx va xarajatlar bilan hisoblaydi.
+- _Manba: app/lib/ui/dashboard_screen.dart (_getPeriodFinanceStats)_
+
+#### Savdo (POS / kassa)
+
+Chek yaratish: mahsulot tanlash yoki QR skanerlash, miqdor (m2/dona/pachka), sort, narxni qalam bilan o'zgartirish, xizmatlar (kesish, faska, silliqlash), to'lov (naqd/karta, so'm/dollar), nasiya yoki buyurtma.
+
+- **Menyu ruxsat kaliti:** `pos`
+- **Ekranlar:** `app/lib/ui/pos_screen.dart`, `app/lib/ui/stone_services_dialog.dart`, `app/lib/ui/receipt_dialog.dart`, `app/lib/ui/qr_scanner_screen.dart`
+- **Server routerlari:** sales, products, customers, settings (36 ta yo'l)
+- **Jadvallar:** sales, sale_items, payments, stock_movements, customers, notifications, sale_sync_keys
+- **Bog'liq bo'limlar:** Ombor, Mijozlar, Nasiyalar (mijozlar qarzi), Buyurtmalar, Moliya
+- Nasiya yoki buyurtma uchun mijoz majburiy (server 400 qaytaradi).
+- Narx tannarxdan past bo'lsa sotuv bloklanadi; narx oshirilsa rahbariyatga xabar ketadi.
+- Internet yo'q bo'lsa savdo ilova navbatiga yoziladi va keyin offline_id bilan bir marta yuboriladi.
+- Omborda yetarli bo'lmasa sotib bo'lmaydi; xizmat mahsulotlari omborga ta'sir qilmaydi.
+- _Manba: backend/app/services/sales.py (create_sale), app/lib/data/api_repositories.dart (createSale)_
+
+#### Buyurtmalar
+
+status='order' bo'lgan cheklar: avans olinadi, tovar keyin topshiriladi (fulfill).
+
+- **Menyu ruxsat kaliti:** `orders`
+- **Ekranlar:** `app/lib/ui/orders_screen.dart`
+- **Server routerlari:** sales (10 ta yo'l)
+- **Jadvallar:** sales, sale_items, payments, stock_movements
+- **Bog'liq bo'limlar:** Savdo (POS / kassa), Yetkazib berish, Ishlab chiqarish (sex)
+- Topshirilganda (/sales/{id}/fulfill) tovar ombordan chiqadi va qabul qiluvchi yoziladi.
+- _Manba: backend/app/services/sales.py (fulfill_order)_
+
+#### Yetkazib berish
+
+Haydovchi, mashina, manzil va yuk ro'yxati bilan yetkazish; holatlar: yuklanmoqda, yo'lda, yetkazildi, bekor qilindi.
+
+- **Menyu ruxsat kaliti:** `deliveries`
+- **Ekranlar:** `app/lib/ui/deliveries_screen.dart`
+- **Server routerlari:** deliveries (8 ta yo'l)
+- **Jadvallar:** deliveries, delivery_items, sales
+- **Bog'liq bo'limlar:** Buyurtmalar, Savdolar (cheklar tarixi)
+- Yetkazishni o'chirish faqat admin; qolgan amallar har qanday kirgan xodimga ochiq.
+- _Manba: backend/app/routers/deliveries.py_
+
+#### Savdolar (cheklar tarixi)
+
+Barcha cheklar: qidirish, chekni qayta chop etish, bekor qilish (sabab bilan), qaytarish (vozvrat), tiklash.
+
+- **Menyu ruxsat kaliti:** `sales`
+- **Ekranlar:** `app/lib/ui/sales_history_screen.dart`, `app/lib/ui/return_product_dialog.dart`, `app/lib/ui/cancel_reason_dialog.dart`
+- **Server routerlari:** sales (10 ta yo'l)
+- **Jadvallar:** sales, sale_items, payments, expenses, stock_movements
+- **Bog'liq bo'limlar:** Moliya, Ombor, Nasiyalar (mijozlar qarzi)
+- Bekor qilish: tovar omborga qaytadi, to'langan pul «refund» chiqimi bo'lib yoziladi.
+- Qaytarish muddati chek izohidagi «[Qaytarish: N kun]» dan olinadi (bo'lmasa 14 kun).
+- Bekor qilingan chekni tiklash faqat admin.
+- Kassir ham hamma xodimlarning cheklarini ko'radi (sotuvchi nomi bilan).
+- _Manba: backend/app/services/sales.py (cancel_order, process_return, restore_cancelled), backend/app/routers/sales.py (list_sales)_
+
+#### Mijozlar
+
+Mijoz kartasi: ism, telefon, pasport, rasm; xaridlar tarixi va qarzi.
+
+- **Menyu ruxsat kaliti:** `customers`
+- **Ekranlar:** `app/lib/ui/customers_screen.dart`
+- **Server routerlari:** customers (6 ta yo'l)
+- **Jadvallar:** customers, sales
+- **Bog'liq bo'limlar:** Savdolar (cheklar tarixi), Nasiyalar (mijozlar qarzi), AI Reklama Studio
+- Mijozni o'chirish faqat admin.
+- _Manba: backend/app/routers/customers.py_
+
+#### Nasiyalar (mijozlar qarzi)
+
+To'lanmagan cheklar: qarz undirish (qisman ham), SMS eslatma yuborish.
+
+- **Menyu ruxsat kaliti:** `debts`
+- **Ekranlar:** `app/lib/ui/debts_screen.dart`, `app/lib/core/sms.dart`
+- **Server routerlari:** sales (10 ta yo'l)
+- **Jadvallar:** sales, payments, customers, notifications
+- **Bog'liq bo'limlar:** Savdolar (cheklar tarixi), Mijozlar, Moliya
+- Qarz = chek summasi − to'langan; bekor qilingan cheklar hisobga olinmaydi.
+- _Manba: backend/app/routers/sales.py (/sales/debts), backend/app/services/sales.py (add_payment)_
+
+#### Xaridlar (ta'minotchidan kirim)
+
+Ta'minotchidan tovar kirimi: miqdor, tannarx, to'lov turi, ta'minotchiga qarz va uni to'lash.
+
+- **Menyu ruxsat kaliti:** `purchases`
+- **Ekranlar:** `app/lib/ui/purchases_screen.dart`
+- **Server routerlari:** stock (7 ta yo'l)
+- **Jadvallar:** stock_movements, purchase_payments, products, product_price_logs
+- **Bog'liq bo'limlar:** Ombor, Mahsulotlar, Moliya
+- Tannarx o'rtacha tortilgan usulda yangilanadi; narx o'zgarishlari tarixga yoziladi.
+- «Barcha xaridlarni o'chirish» (/stock/clean-purchases) qoldiqni ham kamaytiradi: xavfli amal.
+- _Manba: backend/app/routers/stock.py (purchase, pay_purchase_debt, clean_all_purchases)_
+
+#### Moliya
+
+Davr bo'yicha savdo, kassaga tushgan pul, tannarx, xarajatlar, sof foyda; kirim-chiqim jurnali; davrlarni solishtirish; nimadan ko'p pul tushgani; CSV eksport; dollar kursi.
+
+- **Menyu ruxsat kaliti:** `finance`
+- **Ekranlar:** `app/lib/ui/finance_screen.dart`
+- **Server routerlari:** finance (9 ta yo'l)
+- **Jadvallar:** sales, payments, expenses
+- **Bog'liq bo'limlar:** Asosiy oyna (Dashboard), Savdolar (cheklar tarixi), Xodimlar, davomat va maosh, Xaridlar (ta'minotchidan kirim)
+- Kassaga tushgan = to'lovlar − mijozlarga qaytarilgan (refund); sof foyda = savdo − tannarx − xarajat.
+- Qarzdorlik (receivables) davrga bog'liq emas: hozirgi umumiy qarz.
+- Dollar kursi Markaziy bankdan (cbu.uz) 10 daqiqa keshlab olinadi.
+- _Manba: backend/app/routers/finance.py (summary)_
+
+#### Analitika
+
+Alohida analitika bo'limi YO'Q. Tahliliy ma'lumotlar: Asosiy oyna (kartalar, grafik), Moliya (/finance/monthly-comparison, /finance/revenue-breakdown) va Namuna AI.
+
+- **Menyu ruxsat kaliti:** yo‘q
+- **Ekranlar:** —
+- **Server routerlari:** finance, ai (15 ta yo'l)
+- **Jadvallar:** —
+- **Bog'liq bo'limlar:** Asosiy oyna (Dashboard), Moliya, Namuna AI
+- _Manba: app/lib/ui/home_shell.dart (_destinationsFor)_
+
+#### Mahsulotlar
+
+Mahsulot kartasi: nom, tur, kod/QR, birlik, o'lchamlar (bo'yi, eni, qalinlik, pachka), narx, sort narxlari, tannarx, rasm; o'chirish (savatga), tiklash, narx tarixi.
+
+- **Menyu ruxsat kaliti:** `products`
+- **Ekranlar:** `app/lib/ui/products_screen.dart`, `app/lib/ui/deleted_products_screen.dart`, `app/lib/ui/price_history_dialog.dart`
+- **Server routerlari:** products (14 ta yo'l)
+- **Jadvallar:** products, product_price_logs, stock_movements
+- **Bog'liq bo'limlar:** Ombor, Savdo (POS / kassa), Xaridlar (ta'minotchidan kirim), AI Reklama Studio
+- Mahsulot qo'shish/tahrirlash/o'chirish faqat admin (server).
+- _Manba: backend/app/routers/products.py_
+
+#### Ombor
+
+Qoldiqlar, kam qolgan/tugaganlar, ombor harakatlari tarixi, inventarizatsiya (tuzatish).
+
+- **Menyu ruxsat kaliti:** `stock`
+- **Ekranlar:** `app/lib/ui/stock_screen.dart`
+- **Server routerlari:** stock (7 ta yo'l)
+- **Jadvallar:** products, stock_movements
+- **Bog'liq bo'limlar:** Mahsulotlar, Xaridlar (ta'minotchidan kirim), Savdo (POS / kassa), Ishlab chiqarish (sex)
+- Qoldiq products.stock ustunida saqlanadi; har o'zgarish stock_movements ga yoziladi (opening, purchase, sale, production, raw_consumption, return, adjustment).
+- Tuzatish va xarid faqat admin yoki ish boshqaruvchi.
+- _Manba: backend/app/models.py (MV_*), backend/app/services/stock.py, backend/app/routers/stock.py_
+
+#### Ishlab chiqarish (sex)
+
+Ishchiga topshiriq (kesish o'lchami, reja), ishchi hisobot beradi, ish boshqaruvchi/admin sifat nazoratidan (OTK) o'tkazib tasdiqlaydi yoki qaytaradi.
+
+- **Menyu ruxsat kaliti:** `production`
+- **Ekranlar:** `app/lib/ui/production_screen.dart`
+- **Server routerlari:** production (5 ta yo'l)
+- **Jadvallar:** production_tasks, stock_movements, products, notifications
+- **Bog'liq bo'limlar:** Ombor, Buyurtmalar, Xodimlar, davomat va maosh
+- Tasdiqlanganda tayyor mahsulot omborga kiradi (production); mahsulotga xomashyo (raw_material_id) biriktirilgan bo'lsa, xomashyo sarfi ham yoziladi (raw_consumption).
+- _Manba: backend/app/routers/production.py (approve, _apply_production_and_bom)_
+
+#### Xodimlar, davomat va maosh
+
+Xodim qo'shish/tahrirlash/arxivlash, login va parol, smena; davomat (kelish/ketish), bonus, maosh to'lash va maosh hisoboti.
+
+- **Menyu ruxsat kaliti:** `users`
+- **Ekranlar:** `app/lib/ui/users_screen.dart`, `app/lib/ui/archived_users_screen.dart`
+- **Server routerlari:** users, attendance (18 ta yo'l)
+- **Jadvallar:** users, attendance, expenses
+- **Bog'liq bo'limlar:** Moliya, Ishlab chiqarish (sex)
+- Maosh to'langanda «Ish haqi / Avans» chiqimi yoziladi.
+- Xodim ro'yxatini faqat master, admin, boshliq va ish boshqaruvchi to'liq ko'radi.
+- _Manba: backend/app/routers/users.py, backend/app/routers/attendance.py (pay_salary)_
+
+#### AI Reklama Studio
+
+Mahsulot katalogi (old/orqa/yon rasmlar), tayyor mahsulotlar, AI interyer dizayn, galereya, mijoz dizaynlari va reklama posterlari. Alohida «--studio» rejimida ham ochiladi.
+
+- **Menyu ruxsat kaliti:** `studio`
+- **Ekranlar:** `app/lib/ui/studio/`
+- **Server routerlari:** studio (16 ta yo'l)
+- **Jadvallar:** studio_product_meta, studio_finished_products, studio_designs
+- **Bog'liq bo'limlar:** Mahsulotlar, Mijozlar, Savdo (POS / kassa)
+- AI kalit (GEMINI_API_KEY) serverda bo'lmasa demo rejimda ishlaydi.
+- _Manba: backend/app/routers/studio.py, backend/app/services/ai_studio.py_
+
+#### Sozlamalar
+
+Kunduzgi/tungi rejim, PIN qulf, chek printeri, korxona rekvizitlari, xizmat narxlari, rollar ruxsatlari (master), zaxira nusxa, dastur versiyasi va yangilanish.
+
+- **Menyu ruxsat kaliti:** yo‘q
+- **Ekranlar:** `app/lib/ui/home_shell.dart (sozlamalar oynasi)`, `app/lib/ui/master_permissions_screen.dart`, `app/lib/ui/backup_restore_dialog.dart`
+- **Server routerlari:** settings, backup (9 ta yo'l)
+- **Jadvallar:** app_settings
+- **Bog'liq bo'limlar:** Xodimlar, davomat va maosh
+- Zaxira (SQL/Excel) va tiklash faqat admin/master.
+- Ilova menyusi app_settings dagi role_permissions jadvaliga qarab ko'rsatiladi; server esa har bir API'da rolni alohida tekshiradi.
+- _Manba: backend/app/routers/settings.py, backend/app/routers/backup.py_
+
+#### Namuna AI
+
+Admin savollariga dastur ma'lumotlaridan javob beradi (bazani faqat o'qiydi) va oynalarni ochadi; savollar tarixi va «javob noto'g'ri» belgilari saqlanadi.
+
+- **Menyu ruxsat kaliti:** yo‘q
+- **Ekranlar:** `app/lib/ui/namuna_ai_screen.dart`, `app/lib/ui/namuna_ai_history.dart`
+- **Server routerlari:** ai (6 ta yo'l)
+- **Jadvallar:** ai_question_logs
+- **Bog'liq bo'limlar:** Asosiy oyna (Dashboard), Moliya, Savdolar (cheklar tarixi), Ombor
+- Faqat admin rolida ishlaydi (master ham kira olmaydi).
+- _Manba: backend/app/routers/ai.py, backend/app/services/namuna_ai.py_
+
+### Rollar
+
+- `master` — Master (tizim muhandisi)
+- `admin` — Admin (xo'jayin)
+- `boshliq` — Boshliq
+- `kassir` — Kassir
+- `ishchi` — Ishchi
+- `haydovchi` — Haydovchi
+- `ish_boshqaruvchi` — Ish boshqaruvchi
+- `studio` — Reklama Studio (monitor)
+
+### Kod tahlilida topilgan kamchiliklar
+
+- **Rollar ruxsatini har qanday xodim o'zgartira oladi.** POST /settings/permissions izohida «faqat Master va Admin» deyilgan, lekin kodda rol tekshiruvi yo'q. Ilova menyusiga ta'sir qiladi; server API'lari rolni alohida tekshiradi. _(backend/app/routers/settings.py (update_role_permissions))_
+- **Master parolini almashtirish ishlamaydi.** Ilova PATCH /users/change-password-master ni chaqiradi, serverda bunday yo'l yo'q. _(app/lib/ui/master_permissions_screen.dart:133)_
+- **Ruxsat kaliti yo'q bo'lsa «ruxsat bor» deb olinadi.** RolePermissionsStore.can kalit topilmasa true qaytaradi: kassir va ish boshqaruvchida 'studio' kaliti yo'q, shuning uchun AI REKLAMA STUDIO menyusi ularga ko'rinadi. _(app/lib/data/role_permissions_store.dart (can, _defaultPermissions))_
+- **/setup-db ochiq.** Baza bo'sh bo'lsagina ishlaydi va javobda boshlang'ich parollarni qaytaradi; ma'lumot bor bazada hech narsa qilmaydi. _(backend/app/main.py (setup_db))_
+
+### API yo'llari (118 ta)
+
+
+**auth**
+
+| Usul | Yo'l | Kim ishlata oladi | Izoh |
+|---|---|---|---|
+| POST | `/auth/login` | ochiq (loginsiz) |  |
+| POST | `/auth/refresh` | ochiq (loginsiz) | Ilova login so'ramasdan sessiyani uzaytiradi. Bloklangan xodim yoki parol |
+| GET | `/auth/me` | har qanday kirgan xodim |  |
+
+**users**
+
+| Usul | Yo'l | Kim ishlata oladi | Izoh |
+|---|---|---|---|
+| GET | `/users` | har qanday kirgan xodim |  |
+| GET | `/users/archived` | admin, master | Arxivlangan (o'chirilgan) xodimlar ro'yxati. |
+| POST | `/users` | admin, master |  |
+| PATCH | `/users/{user_id}` | admin, master |  |
+| PATCH | `/users/{user_id}/shift` | har qanday kirgan xodim |  |
+| DELETE | `/users/{user_id}` | admin, master | Xodimni arxivga o'tkazish (dasturga kirishi taqiqlanadi, kim va qachon o'chirgani saqlanadi). |
+| POST | `/users/{user_id}/restore` | admin, master | Arxivlangan xodimni qayta tiklash. |
+| DELETE | `/users/{user_id}/permanent` | admin, master | Foydalanuvchini bazadan butunlay o'chirish. |
+
+**products**
+
+| Usul | Yo'l | Kim ishlata oladi | Izoh |
+|---|---|---|---|
+| GET | `/products/price-history` | admin, master | Barcha mahsulotlar narxi o'zgarishlari (oxirgilari birinchi). |
+| GET | `/products/{product_id}/price-history` | admin, master | Bitta mahsulot narxi va tannarxi o'zgarishlari tarixi. |
+| GET | `/products/` | har qanday kirgan xodim |  |
+| GET | `/products` | har qanday kirgan xodim |  |
+| GET | `/products/by-code/{code}` | har qanday kirgan xodim |  |
+| POST | `/products/upload-image` | admin, master |  |
+| POST | `/products/{product_id}/image` | admin, master |  |
+| POST | `/products` | admin, master |  |
+| PATCH | `/products/{product_id}` | admin, master |  |
+| GET | `/products/deleted` | admin, master | O'chirilgan (arxivlangan) mahsulotlar ro'yxati (tozalanganlar bundan mustasno). |
+| POST | `/products/{product_id}/restore` | admin, master | O'chirilgan mahsulotni qayta tiklash. |
+| DELETE | `/products/deleted/purge-all` | admin, master | O'chirilganlar ro'yxatini tozalash (bazadagi ma'lumot serverda saqlanib qoladi). |
+| DELETE | `/products/{product_id}/purge` | admin, master | Bitta o'chirilgan mahsulotni ro'yxatdan tozalash (bazadagi ma'lumot serverda saqlanib qoladi). |
+| DELETE | `/products/{product_id}` | admin, master | Mahsulotni savatga / arxivga o'tkazish (kim va qachon o'chirgani saqlanadi). |
+
+**stock**
+
+| Usul | Yo'l | Kim ishlata oladi | Izoh |
+|---|---|---|---|
+| GET | `/stock/movements` | har qanday kirgan xodim |  |
+| POST | `/stock/purchase` | admin, ish_boshqaruvchi, master | Xarid kirimi. Tannarx — o'rtacha tortilgan (weighted average) usulida yangilanadi. |
+| POST | `/stock/adjust` | admin, ish_boshqaruvchi, master |  |
+| POST | `/stock/clean-purchases` | admin, ish_boshqaruvchi, master | Barcha xarid (purchase) yozuvlarini o'chirish; kirim qilingan miqdor qoldiqdan ayiriladi. |
+| POST | `/stock/movements/{movement_id}/pay` | admin, ish_boshqaruvchi, master | Xarid qarzini to'lash (qisman ham). Summa berilmasa qolgan qarz to'liq to'lanadi. |
+| PUT | `/stock/movements/{movement_id}` | admin, ish_boshqaruvchi, master | Xaridni tahrirlash. Miqdor/narx o'zgarsa qoldiq va o'rtacha tannarx qayta hisoblanadi. |
+| DELETE | `/stock/movements/{movement_id}` | admin, ish_boshqaruvchi, master | Bitta ombor harakatini (masalan, noto'g'ri kiritilgan xaridni) o'chirish. |
+
+**customers**
+
+| Usul | Yo'l | Kim ishlata oladi | Izoh |
+|---|---|---|---|
+| GET | `/customers` | admin, boshliq, kassir, master |  |
+| GET | `/customers/{id}` | admin, boshliq, kassir, master |  |
+| POST | `/customers` | admin, boshliq, kassir, master |  |
+| PUT | `/customers/{id}` | admin, boshliq, kassir, master |  |
+| POST | `/customers/upload-image` | admin, boshliq, kassir, master |  |
+| DELETE | `/customers/{id}` | admin, master |  |
+
+**sales**
+
+| Usul | Yo'l | Kim ishlata oladi | Izoh |
+|---|---|---|---|
+| POST | `/sales` | admin, boshliq, haydovchi, ish_boshqaruvchi, kassir, master |  |
+| GET | `/sales` | admin, boshliq, haydovchi, ish_boshqaruvchi, kassir, master |  |
+| GET | `/sales/debts` | admin, boshliq, haydovchi, ish_boshqaruvchi, kassir, master |  |
+| GET | `/sales/inspect-recent-sales` | admin, master | Oxirgi savdolarni, ularning mahsulotlarini va ombor harakatlarini ko'rish. |
+| GET | `/sales/{sale_id}` | admin, boshliq, haydovchi, ish_boshqaruvchi, kassir, master |  |
+| POST | `/sales/{sale_id}/payments` | admin, boshliq, haydovchi, ish_boshqaruvchi, kassir, master |  |
+| POST | `/sales/{sale_id}/fulfill` | admin, boshliq, haydovchi, ish_boshqaruvchi, kassir, master |  |
+| POST | `/sales/{sale_id}/cancel` | admin, kassir, master | Chek yoki buyurtmani bekor qilish. Sabab (izoh) majburiy. |
+| POST | `/sales/{sale_id}/restore` | admin, master | Xato bekor qilingan chek yoki buyurtmani tiklash (faqat admin). |
+| POST | `/sales/{sale_id}/return` | admin, kassir, master |  |
+
+**production**
+
+| Usul | Yo'l | Kim ishlata oladi | Izoh |
+|---|---|---|---|
+| GET | `/production` | admin, boshliq, ish_boshqaruvchi, ishchi, master |  |
+| POST | `/production` | admin, ish_boshqaruvchi, master |  |
+| POST | `/production/{task_id}/report` | admin, boshliq, ish_boshqaruvchi, ishchi, master | Bajarilgan ishni qayd etadi. |
+| POST | `/production/{task_id}/approve` | admin, ish_boshqaruvchi, master | Ish boshqaruvchi / Admin sifat nazorati (OTK) dan o'tkazib topshiriqni tasdiqlaydi. |
+| POST | `/production/{task_id}/reject` | admin, boshliq, ish_boshqaruvchi, ishchi, master | Ishchi topshiriqni qaytaradi (rad etadi). Topshiriq 'rejected' holatiga o'tadi. |
+
+**finance**
+
+| Usul | Yo'l | Kim ishlata oladi | Izoh |
+|---|---|---|---|
+| GET | `/finance/summary` | admin, boshliq, kassir, master |  |
+| POST | `/expenses` | admin, boshliq, kassir, master |  |
+| GET | `/expenses` | admin, boshliq, kassir, master |  |
+| GET | `/finance/transactions` | admin, boshliq, kassir, master | Barcha kirim va chiqim operatsiyalari jurnali. |
+| POST | `/finance/transactions` | admin, boshliq, kassir, master | Yangi kirim yoki chiqim yozuvini kiritish. |
+| GET | `/finance/monthly-comparison` | admin, boshliq, kassir, master | Davrlarni (oylik yoki ixtiyoriy tanlangan davr) o'rtasida solishtirish. |
+| GET | `/finance/revenue-breakdown` | admin, boshliq, kassir, master | Nimadan ko'p pul tushdi (Kategoriyalar, mahsulotlar, xizmatlar va to'lov turlari bo'yicha). |
+| GET | `/finance/export` | admin, boshliq, kassir, master | Excel formatidagi CSV hisobot fayli (UTF-8 BOM bilan). |
+| GET | `/finance/currency-rate` | ochiq (loginsiz) | Markaziy bank (CBU) rasmiy AQSH dollari kursini olish (10 daqiqa keshlash bilan) |
+
+**notifications**
+
+| Usul | Yo'l | Kim ishlata oladi | Izoh |
+|---|---|---|---|
+| GET | `/notifications` | har qanday kirgan xodim |  |
+| POST | `/notifications` | har qanday kirgan xodim |  |
+| PUT | `/notifications/{notif_id}/read` | har qanday kirgan xodim |  |
+| PUT | `/notifications/read-all` | har qanday kirgan xodim |  |
+
+**attendance**
+
+| Usul | Yo'l | Kim ishlata oladi | Izoh |
+|---|---|---|---|
+| GET | `/attendance` | har qanday kirgan xodim |  |
+| POST | `/attendance/check-in` | har qanday kirgan xodim |  |
+| POST | `/attendance/check-out` | har qanday kirgan xodim |  |
+| POST | `/attendance/bulk-check-in` | har qanday kirgan xodim |  |
+| POST | `/attendance/record` | admin, master |  |
+| POST | `/attendance/add-bonus` | admin, kassir, master | Xodimga mukofot (bonus / premiya) qo'shish. |
+| GET | `/attendance/shift-config` | har qanday kirgan xodim | Ish vaqti va davomat qoidalarini olish. |
+| POST | `/attendance/shift-config` | admin, master | Ish vaqti va davomat qoidalarini sozlash (faqat admin). |
+| POST | `/attendance/pay-salary` | admin, kassir, master | Xodimga maosh to'langanini belgilash va chiqimga yozish. |
+| GET | `/attendance/salary-report` | admin, boshliq, master |  |
+
+**deliveries**
+
+| Usul | Yo'l | Kim ishlata oladi | Izoh |
+|---|---|---|---|
+| GET | `/deliveries` | har qanday kirgan xodim |  |
+| GET | `/deliveries/{delivery_id}` | har qanday kirgan xodim |  |
+| POST | `/deliveries` | har qanday kirgan xodim |  |
+| PUT | `/deliveries/{delivery_id}` | har qanday kirgan xodim |  |
+| PATCH | `/deliveries/{delivery_id}/status` | har qanday kirgan xodim |  |
+| DELETE | `/deliveries/{delivery_id}` | admin, master |  |
+| POST | `/deliveries/{delivery_id}/accept` | har qanday kirgan xodim |  |
+| POST | `/deliveries/{delivery_id}/reject` | har qanday kirgan xodim |  |
+
+**settings**
+
+| Usul | Yo'l | Kim ishlata oladi | Izoh |
+|---|---|---|---|
+| GET | `/settings/service-prices` | har qanday kirgan xodim | Kesish, faska, silliqlash va chizish narxlari (bo'sh bo'lsa ilova standart narxlarni ishlatadi). |
+| POST | `/settings/service-prices` | admin, master | Xizmat narxlarini doimiy saqlash (faqat admin). |
+| GET | `/settings/company` | ochiq (loginsiz) | Korxona nomi, manzili va aloqa telefonlarini olish. |
+| POST | `/settings/company` | admin, master | Korxona rekvizitlari va telefon raqamlarini yangilash (faqat admin). |
+| GET | `/settings/permissions` | ochiq (loginsiz) | Barcha rollar uchun ruxsatlar matritsasini olish. |
+| POST | `/settings/permissions` | har qanday kirgan xodim | Rollar ruxsatlarini yangilash (faqat Master va Admin). |
+
+**backup**
+
+| Usul | Yo'l | Kim ishlata oladi | Izoh |
+|---|---|---|---|
+| GET | `/backup/sql` | admin, master | Barcha jadvallar va ma'lumotlarni to'liq SQL dump fayl sifatida yuklab olish. |
+| GET | `/backup/excel` | admin, master | Barcha ma'lumotlarni qulay CSV/Excel arxivi sifatida yuklab olish. |
+| POST | `/backup/restore` | admin, master | Yuklangan .sql fayl orqali butun bazani qayta tiklash (Disaster Recovery). |
+
+**maintenance**
+
+| Usul | Yo'l | Kim ishlata oladi | Izoh |
+|---|---|---|---|
+| POST | `/maintenance/recalc-return-costs` | admin, master | Qaytarilgan savdolarning tannarxini qolgan tovarlar bo'yicha qayta hisoblaydi. |
+
+**studio**
+
+| Usul | Yo'l | Kim ishlata oladi | Izoh |
+|---|---|---|---|
+| POST | `/studio/upload-image` | admin, boshliq, ish_boshqaruvchi, kassir, master, studio | Xona, mahsulot (front/back/side), tayyor mahsulot yoki reklama poster rasmini yuklash. |
+| GET | `/studio/dashboard` | admin, boshliq, ish_boshqaruvchi, ishchi, kassir, master, studio |  |
+| GET | `/studio/catalog` | admin, boshliq, ish_boshqaruvchi, ishchi, kassir, master, studio |  |
+| PUT | `/studio/catalog/{product_id}` | admin, boshliq, ish_boshqaruvchi, master |  |
+| GET | `/studio/finished` | admin, boshliq, ish_boshqaruvchi, ishchi, kassir, master, studio |  |
+| POST | `/studio/finished` | admin, boshliq, ish_boshqaruvchi, master |  |
+| PATCH | `/studio/finished/{item_id}` | admin, boshliq, ish_boshqaruvchi, master |  |
+| DELETE | `/studio/finished/{item_id}` | admin, boshliq, ish_boshqaruvchi, master |  |
+| GET | `/studio/designs` | admin, boshliq, ish_boshqaruvchi, ishchi, kassir, master, studio |  |
+| POST | `/studio/designs/generate` | admin, boshliq, ish_boshqaruvchi, kassir, master, studio |  |
+| POST | `/studio/designs/{design_id}/regenerate` | admin, boshliq, ish_boshqaruvchi, kassir, master, studio |  |
+| PATCH | `/studio/designs/{design_id}` | admin, boshliq, ish_boshqaruvchi, kassir, master, studio |  |
+| DELETE | `/studio/designs/{design_id}` | admin, boshliq, ish_boshqaruvchi, master |  |
+| POST | `/studio/designs/{design_id}/create-sale` | admin, boshliq, kassir, master |  |
+| GET | `/studio/settings` | admin, boshliq, ish_boshqaruvchi, ishchi, kassir, master, studio |  |
+| PUT | `/studio/settings` | admin, boshliq, ish_boshqaruvchi, master |  |
+
+**ai**
+
+| Usul | Yo'l | Kim ishlata oladi | Izoh |
+|---|---|---|---|
+| POST | `/ai/ask` | admin — faqat admin (master ham emas) |  |
+| GET | `/ai/log` | admin — faqat admin (master ham emas) |  |
+| POST | `/ai/log/{log_id}/feedback` | admin — faqat admin (master ham emas) |  |
+| GET | `/ai/knowledge` | admin — faqat admin (master ham emas) | AI bilimlar bazasi: modullar, rollar, ma'lum kamchiliklar va statistika (API/jadval ro'yxatisiz). |
+| POST | `/ai/knowledge/refresh` | admin — faqat admin (master ham emas) | Bilimlar bazasini ishlab turgan koddan qayta quradi (bazadagi ma'lumotga tegmaydi). |
+| GET | `/ai/log/export` | admin — faqat admin (master ham emas) |  |
+
+**public**
+
+| Usul | Yo'l | Kim ishlata oladi | Izoh |
+|---|---|---|---|
+| GET | `/public/catalog` | ochiq (loginsiz) |  |
+| GET | `/public/catalog/{product_id}` | ochiq (loginsiz) |  |
+
+### Ma'lumotlar bazasi jadvallari (21 ta)
+
+- **users** (14 ustun): id, username, full_name, password_hash, role, salary, salary_type, is_active, can_login, is_on_shift, is_archived, archived_at, archived_by_name, created_at
+- **attendance** (9 ustun): id, user_id →users.id, date, check_in, check_out, worked_hours, status, note, created_at
+- **products** (31 ustun): id, name, category, sku, qr_code, unit, dona_m2, thickness, tile_length, tile_width, box_pieces, box_m2, min_stock, price, cost_price, sort, has_sorts, color, price_sort1, price_sort1_5, price_sort2, reserved_qty, raw_material_id →products.id, waste_ratio, cutting_rate, image_url, stock, is_active, deleted_at, deleted_by_name, created_at
+- **stock_movements** (14 ustun): id, product_id →products.id, qty_delta, kind, ref_type, ref_id, note, created_by →users.id, created_at, unit_cost, supplier, payment_method, paid_amount, due_date
+- **purchase_payments** (6 ustun): id, movement_id →stock_movements.id, amount, method, created_by →users.id, created_at
+- **customers** (6 ustun): id, name, phone, passport, photo_url, created_at
+- **sales** (18 ustun): id, customer_id →customers.id, cashier_id →users.id, total, total_cost, paid, currency_rate, paid_uzs, paid_usd, status, note, received_by_name, received_by_phone, delivery_type, receiver_doc_or_car, fulfilled_by_name, fulfilled_at, created_at
+- **sale_sync_keys** (2 ustun): offline_id, sale_id
+- **sale_items** (8 ustun): id, sale_id →sales.id, product_id →products.id, product_name, quantity, unit_price, unit_cost, line_total
+- **payments** (6 ustun): id, sale_id →sales.id, amount, method, received_by →users.id, created_at
+- **expenses** (8 ustun): id, type, category, amount, payment_method, note, created_by →users.id, created_at
+- **product_price_logs** (10 ustun): id, product_id →products.id, product_name, field, old_value, new_value, source, user_id →users.id, user_name, created_at
+- **production_tasks** (16 ustun): id, product_id →products.id, assigned_to →users.id, planned_qty, produced_qty, waste_qty, status, approved_by →users.id, approved_at, note, order_id, cut_length, cut_width, cut_pieces, cut_spec, created_at
+- **notifications** (6 ustun): id, title, message, kind, is_read, created_at
+- **deliveries** (18 ustun): id, sale_id →sales.id, driver_id →users.id, vehicle_number, vehicle_model, driver_name, driver_phone, recipient_name, recipient_phone, destination_address, delivery_fee, fee_payer, status, dispatch_time, delivered_time, note, is_deleted, created_at
+- **delivery_items** (6 ustun): id, delivery_id →deliveries.id, product_id →products.id, product_name, quantity, unit
+- **app_settings** (3 ustun): key, value, updated_at
+- **studio_product_meta** (8 ustun): product_id →products.id, material_type, short_description, front_image_url, back_image_url, side_image_url, extra_images_json, updated_at
+- **studio_finished_products** (13 ustun): id, name, category, material_used, images_json, description, price, pricing_method, production_info, is_active, created_by →users.id, created_at, updated_at
+- **studio_designs** (22 ustun): id, title, room_type, original_image_url, result_image_url, ad_poster_url, prompt_used, ai_provider, ai_status, ai_message, placements_json, estimated_total, customer_id →customers.id, customer_name, customer_phone, notes, order_status, sale_id →sales.id, created_by →users.id, created_by_name, created_at, updated_at
+- **ai_question_logs** (12 ustun): id, user_id →users.id, user_name, question, previous, answer, rows_json, section, understood, marked_wrong, feedback, created_at
+
+<!-- AVTOMATIK QISM: OXIRI -->

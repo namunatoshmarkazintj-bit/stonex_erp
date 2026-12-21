@@ -268,7 +268,11 @@ class NamunaAI:
               or re.search(r"\b(\d{1,8}) ?(?:raqamli|sonli)? ?chek", self.text))
         if mt:
             return self.receipt(int(mt[1]))
-        # 3. Nomi aytilgan mijoz / mahsulot / xodim
+        # 3. Dastur haqidagi savollar (bo'limlar, vazifalar, ruxsatlar) — bilimlar bazasidan
+        about = self._about_program()
+        if about:
+            return about
+        # 4. Nomi aytilgan mijoz / mahsulot / xodim
         self.category = self._category()
         named = self._named()
         if named:
@@ -343,6 +347,73 @@ class NamunaAI:
         if has("jami"):
             return self.summary()
         return None
+
+    # --- dastur haqida (app/ai_knowledge)
+    ROLE_WORDS = {"admin": ("admin", "xojayin"), "boshliq": ("boshliq",), "kassir": ("kassir",),
+                  "ishchi": ("ishchi",), "haydovchi": ("haydovchi", "shofyor"),
+                  "ish_boshqaruvchi": ("ish boshqaruvchi", "boshqaruvchi"), "studio": ("studio xodim", "monitor"),
+                  "master": ("master",)}
+
+    def _about_program(self) -> Reply | None:
+        t = self.text
+        cue_role = any(c in t for c in ("ruxsat", "huquq", "qila oladi", "nima qila", "nimalar qila", "kira oladi"))
+        cue_module = any(c in t for c in ("nima qiladi", "vazifasi", "qanday ishlaydi", "nimaga kerak",
+                                          "nima uchun kerak", "haqida malumot", "tushuntir"))
+        cue_list = any(c in t for c in ("bolimlar", "qanday bolim", "nima bolim", "dasturda nimalar",
+                                        "modullar", "dastur imkoniyat"))
+        if not (cue_role or cue_module or cue_list):
+            return None
+        from ..ai_knowledge.builder import load
+        k = load()
+        if cue_role:
+            for code, words in self.ROLE_WORDS.items():
+                if any(w in t for w in words):
+                    return self._role_help(k, code)
+        if cue_module:
+            best = None
+            for mod in k["modules"]:
+                for w in mod["words"]:
+                    w = normalize(w)
+                    if w in t and (best is None or len(w) > best[0]):
+                        best = (len(w), mod)
+            if best:
+                return self._module_help(best[1])
+        if cue_list or cue_module:
+            return Reply(f"Dasturda {len(k['modules'])} ta asosiy bo‘lim bor. Birortasi haqida so‘rang, "
+                         "masalan: «Ombor bo‘limi nima qiladi?»", None,
+                         [row(mod["title"], "", mod["purpose"][:140]) for mod in k["modules"]],
+                         suggestions=["Ombor bo‘limi nima qiladi?", "Kassir nimalar qila oladi?"])
+        return None
+
+    def _module_help(self, mod: dict) -> Reply:
+        rows = [row("Vazifasi", "", mod["purpose"])]
+        if mod.get("tables"):
+            rows.append(row("Ma’lumot jadvallari", f"{len(mod['tables'])} ta", ", ".join(mod["tables"])))
+        if mod.get("api"):
+            rows.append(row("Server amallari", f"{len(mod['api'])} ta"))
+        if mod.get("links"):
+            titles = {m2["key"]: m2["title"] for m2 in self._modules()}
+            rows.append(row("Bog‘liq bo‘limlar", "", ", ".join(titles.get(x, x) for x in mod["links"])))
+        rows += [row("Eslatma", "", n) for n in mod.get("notes", [])]
+        section = mod["key"] if mod["key"] in SECTIONS else None
+        return Reply(f"{mod['title']}: {mod['purpose']}", section, rows)
+
+    def _modules(self) -> list[dict]:
+        from ..ai_knowledge.builder import load
+        return load()["modules"]
+
+    def _role_help(self, k: dict, role: str) -> Reply:
+        title = next((r["title"] for r in k["roles"] if r["code"] == role), role)
+        rows = []
+        for mod in k["modules"]:
+            routers = set(mod["routers"])
+            ok = [a for a in k["api"] if a["module"] in routers and (
+                a["access"]["level"] == "login" or role in a["access"]["roles"])]
+            if ok:
+                rows.append(row(mod["title"], f"{len(ok)} ta amal"))
+        note = ("Bu server ruxsatlari. Ilova menyusida qaysi bo‘lim ko‘rinishini master «Ruxsatlar matritsasi»da "
+                "alohida sozlaydi.")
+        return Reply(f"{title} serverda {len(rows)} ta bo‘lim bilan ishlay oladi. {note}", "users", rows)
 
     # --- nomlar bo'yicha qidirish
     GENERIC = {"mijoz", "mahsulot", "tovar", "kafel", "tosh", "granit", "marmar", "kerama", "xodim", "admin",

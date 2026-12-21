@@ -17,6 +17,7 @@ from .. import models as m
 from .. import roles
 from ..database import get_db
 from ..deps import get_current_user
+from ..ai_knowledge import builder as knowledge
 from ..services.namuna_ai import NamunaAI
 
 router = APIRouter(prefix="/ai", tags=["ai"])
@@ -123,6 +124,21 @@ def feedback(log_id: int, data: FeedbackIn, db: Session = Depends(get_db), _: m.
     x.feedback = (data.comment or "").strip() or None
     db.commit()
     return _log_out(x)
+
+
+@router.get("/knowledge")
+def knowledge_summary(_: m.User = Depends(_only_admin)):
+    """AI bilimlar bazasi: modullar, rollar, ma'lum kamchiliklar va statistika (API/jadval ro'yxatisiz)."""
+    k = knowledge.load()
+    return {key: k.get(key) for key in ("schema_version", "generated_at", "server_version", "stats", "roles",
+                                         "modules", "known_issues")}
+
+
+@router.post("/knowledge/refresh")
+def knowledge_refresh(_: m.User = Depends(_only_admin)):
+    """Bilimlar bazasini ishlab turgan koddan qayta quradi (bazadagi ma'lumotga tegmaydi)."""
+    k = knowledge.refresh()
+    return {"generated_at": k["generated_at"], "server_version": k["server_version"], "stats": k["stats"]}
 
 
 def _cell(v) -> str:

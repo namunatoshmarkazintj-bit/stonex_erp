@@ -1,0 +1,4280 @@
+{
+ "schema_version": 1,
+ "generated_at": "2026-12-21T14:37:33+00:00",
+ "server_version": "3.1-ai-question-log",
+ "roles": [
+  {
+   "code": "master",
+   "title": "Master (tizim muhandisi)"
+  },
+  {
+   "code": "admin",
+   "title": "Admin (xo'jayin)"
+  },
+  {
+   "code": "boshliq",
+   "title": "Boshliq"
+  },
+  {
+   "code": "kassir",
+   "title": "Kassir"
+  },
+  {
+   "code": "ishchi",
+   "title": "Ishchi"
+  },
+  {
+   "code": "haydovchi",
+   "title": "Haydovchi"
+  },
+  {
+   "code": "ish_boshqaruvchi",
+   "title": "Ish boshqaruvchi"
+  },
+  {
+   "code": "studio",
+   "title": "Reklama Studio (monitor)"
+  }
+ ],
+ "modules": [
+  {
+   "key": "dashboard",
+   "title": "Asosiy oyna (Dashboard)",
+   "words": [
+    "asosiy oyna",
+    "dashboard",
+    "bosh sahifa"
+   ],
+   "purpose": "Davr (bugun/hafta/oy/yil/barchasi) bo'yicha savdo, kassaga tushgan pul, nasiya va sof foyda kartalari; savdo grafigi; ombor holati; so'nggi buyurtmalar; ishlab chiqarish navbati.",
+   "menu_key": "dashboard",
+   "screens": [
+    "app/lib/ui/dashboard_screen.dart"
+   ],
+   "routers": [
+    "finance",
+    "sales",
+    "products",
+    "production"
+   ],
+   "tables": [
+    "sales",
+    "payments",
+    "expenses",
+    "products",
+    "production_tasks"
+   ],
+   "links": [
+    "finance",
+    "sales",
+    "debts",
+    "stock",
+    "production"
+   ],
+   "notes": [
+    "«Barchasi» davrida raqamlar /finance/summary dan olinadi; boshqa davrlarda ilova cheklar ro'yxatidan o'zi hisoblaydi (to'langan qism = kassaga, qolgani = nasiya).",
+    "Davr kartasidagi «Sof foyda» xarajatlarni ayirmaydi; tannarxi yo'q tovarda tannarx narxning 65% i deb olinadi. Moliya va Namuna AI esa haqiqiy tannarx va xarajatlar bilan hisoblaydi."
+   ],
+   "source": "app/lib/ui/dashboard_screen.dart (_getPeriodFinanceStats)",
+   "api": [
+    "GET /products/price-history",
+    "GET /products/{product_id}/price-history",
+    "GET /products/",
+    "GET /products",
+    "GET /products/by-code/{code}",
+    "POST /products/upload-image",
+    "POST /products/{product_id}/image",
+    "POST /products",
+    "PATCH /products/{product_id}",
+    "GET /products/deleted",
+    "POST /products/{product_id}/restore",
+    "DELETE /products/deleted/purge-all",
+    "DELETE /products/{product_id}/purge",
+    "DELETE /products/{product_id}",
+    "POST /sales",
+    "GET /sales",
+    "GET /sales/debts",
+    "GET /sales/inspect-recent-sales",
+    "GET /sales/{sale_id}",
+    "POST /sales/{sale_id}/payments",
+    "POST /sales/{sale_id}/fulfill",
+    "POST /sales/{sale_id}/cancel",
+    "POST /sales/{sale_id}/restore",
+    "POST /sales/{sale_id}/return",
+    "GET /production",
+    "POST /production",
+    "POST /production/{task_id}/report",
+    "POST /production/{task_id}/approve",
+    "POST /production/{task_id}/reject",
+    "GET /finance/summary",
+    "POST /expenses",
+    "GET /expenses",
+    "GET /finance/transactions",
+    "POST /finance/transactions",
+    "GET /finance/monthly-comparison",
+    "GET /finance/revenue-breakdown",
+    "GET /finance/export",
+    "GET /finance/currency-rate"
+   ]
+  },
+  {
+   "key": "pos",
+   "title": "Savdo (POS / kassa)",
+   "words": [
+    "savdo pos",
+    "pos",
+    "kassa oynasi",
+    "sotish oynasi"
+   ],
+   "purpose": "Chek yaratish: mahsulot tanlash yoki QR skanerlash, miqdor (m2/dona/pachka), sort, narxni qalam bilan o'zgartirish, xizmatlar (kesish, faska, silliqlash), to'lov (naqd/karta, so'm/dollar), nasiya yoki buyurtma.",
+   "menu_key": "pos",
+   "screens": [
+    "app/lib/ui/pos_screen.dart",
+    "app/lib/ui/stone_services_dialog.dart",
+    "app/lib/ui/receipt_dialog.dart",
+    "app/lib/ui/qr_scanner_screen.dart"
+   ],
+   "routers": [
+    "sales",
+    "products",
+    "customers",
+    "settings"
+   ],
+   "tables": [
+    "sales",
+    "sale_items",
+    "payments",
+    "stock_movements",
+    "customers",
+    "notifications",
+    "sale_sync_keys"
+   ],
+   "links": [
+    "stock",
+    "customers",
+    "debts",
+    "orders",
+    "finance"
+   ],
+   "notes": [
+    "Nasiya yoki buyurtma uchun mijoz majburiy (server 400 qaytaradi).",
+    "Narx tannarxdan past bo'lsa sotuv bloklanadi; narx oshirilsa rahbariyatga xabar ketadi.",
+    "Internet yo'q bo'lsa savdo ilova navbatiga yoziladi va keyin offline_id bilan bir marta yuboriladi.",
+    "Omborda yetarli bo'lmasa sotib bo'lmaydi; xizmat mahsulotlari omborga ta'sir qilmaydi."
+   ],
+   "source": "backend/app/services/sales.py (create_sale), app/lib/data/api_repositories.dart (createSale)",
+   "api": [
+    "GET /products/price-history",
+    "GET /products/{product_id}/price-history",
+    "GET /products/",
+    "GET /products",
+    "GET /products/by-code/{code}",
+    "POST /products/upload-image",
+    "POST /products/{product_id}/image",
+    "POST /products",
+    "PATCH /products/{product_id}",
+    "GET /products/deleted",
+    "POST /products/{product_id}/restore",
+    "DELETE /products/deleted/purge-all",
+    "DELETE /products/{product_id}/purge",
+    "DELETE /products/{product_id}",
+    "GET /customers",
+    "GET /customers/{id}",
+    "POST /customers",
+    "PUT /customers/{id}",
+    "POST /customers/upload-image",
+    "DELETE /customers/{id}",
+    "POST /sales",
+    "GET /sales",
+    "GET /sales/debts",
+    "GET /sales/inspect-recent-sales",
+    "GET /sales/{sale_id}",
+    "POST /sales/{sale_id}/payments",
+    "POST /sales/{sale_id}/fulfill",
+    "POST /sales/{sale_id}/cancel",
+    "POST /sales/{sale_id}/restore",
+    "POST /sales/{sale_id}/return",
+    "GET /settings/service-prices",
+    "POST /settings/service-prices",
+    "GET /settings/company",
+    "POST /settings/company",
+    "GET /settings/permissions",
+    "POST /settings/permissions"
+   ]
+  },
+  {
+   "key": "orders",
+   "title": "Buyurtmalar",
+   "words": [
+    "buyurtma",
+    "zakaz"
+   ],
+   "purpose": "status='order' bo'lgan cheklar: avans olinadi, tovar keyin topshiriladi (fulfill).",
+   "menu_key": "orders",
+   "screens": [
+    "app/lib/ui/orders_screen.dart"
+   ],
+   "routers": [
+    "sales"
+   ],
+   "tables": [
+    "sales",
+    "sale_items",
+    "payments",
+    "stock_movements"
+   ],
+   "links": [
+    "pos",
+    "deliveries",
+    "production"
+   ],
+   "notes": [
+    "Topshirilganda (/sales/{id}/fulfill) tovar ombordan chiqadi va qabul qiluvchi yoziladi."
+   ],
+   "source": "backend/app/services/sales.py (fulfill_order)",
+   "api": [
+    "POST /sales",
+    "GET /sales",
+    "GET /sales/debts",
+    "GET /sales/inspect-recent-sales",
+    "GET /sales/{sale_id}",
+    "POST /sales/{sale_id}/payments",
+    "POST /sales/{sale_id}/fulfill",
+    "POST /sales/{sale_id}/cancel",
+    "POST /sales/{sale_id}/restore",
+    "POST /sales/{sale_id}/return"
+   ]
+  },
+  {
+   "key": "deliveries",
+   "title": "Yetkazib berish",
+   "words": [
+    "yetkaz",
+    "dostavka",
+    "haydovchi"
+   ],
+   "purpose": "Haydovchi, mashina, manzil va yuk ro'yxati bilan yetkazish; holatlar: yuklanmoqda, yo'lda, yetkazildi, bekor qilindi.",
+   "menu_key": "deliveries",
+   "screens": [
+    "app/lib/ui/deliveries_screen.dart"
+   ],
+   "routers": [
+    "deliveries"
+   ],
+   "tables": [
+    "deliveries",
+    "delivery_items",
+    "sales"
+   ],
+   "links": [
+    "orders",
+    "sales"
+   ],
+   "notes": [
+    "Yetkazishni o'chirish faqat admin; qolgan amallar har qanday kirgan xodimga ochiq."
+   ],
+   "source": "backend/app/routers/deliveries.py",
+   "api": [
+    "GET /deliveries",
+    "GET /deliveries/{delivery_id}",
+    "POST /deliveries",
+    "PUT /deliveries/{delivery_id}",
+    "PATCH /deliveries/{delivery_id}/status",
+    "DELETE /deliveries/{delivery_id}",
+    "POST /deliveries/{delivery_id}/accept",
+    "POST /deliveries/{delivery_id}/reject"
+   ]
+  },
+  {
+   "key": "sales",
+   "title": "Savdolar (cheklar tarixi)",
+   "words": [
+    "savdolar",
+    "cheklar",
+    "chek tarixi"
+   ],
+   "purpose": "Barcha cheklar: qidirish, chekni qayta chop etish, bekor qilish (sabab bilan), qaytarish (vozvrat), tiklash.",
+   "menu_key": "sales",
+   "screens": [
+    "app/lib/ui/sales_history_screen.dart",
+    "app/lib/ui/return_product_dialog.dart",
+    "app/lib/ui/cancel_reason_dialog.dart"
+   ],
+   "routers": [
+    "sales"
+   ],
+   "tables": [
+    "sales",
+    "sale_items",
+    "payments",
+    "expenses",
+    "stock_movements"
+   ],
+   "links": [
+    "finance",
+    "stock",
+    "debts"
+   ],
+   "notes": [
+    "Bekor qilish: tovar omborga qaytadi, to'langan pul «refund» chiqimi bo'lib yoziladi.",
+    "Qaytarish muddati chek izohidagi «[Qaytarish: N kun]» dan olinadi (bo'lmasa 14 kun).",
+    "Bekor qilingan chekni tiklash faqat admin.",
+    "Kassir ham hamma xodimlarning cheklarini ko'radi (sotuvchi nomi bilan)."
+   ],
+   "source": "backend/app/services/sales.py (cancel_order, process_return, restore_cancelled), backend/app/routers/sales.py (list_sales)",
+   "api": [
+    "POST /sales",
+    "GET /sales",
+    "GET /sales/debts",
+    "GET /sales/inspect-recent-sales",
+    "GET /sales/{sale_id}",
+    "POST /sales/{sale_id}/payments",
+    "POST /sales/{sale_id}/fulfill",
+    "POST /sales/{sale_id}/cancel",
+    "POST /sales/{sale_id}/restore",
+    "POST /sales/{sale_id}/return"
+   ]
+  },
+  {
+   "key": "customers",
+   "title": "Mijozlar",
+   "words": [
+    "mijozlar",
+    "klient",
+    "xaridor"
+   ],
+   "purpose": "Mijoz kartasi: ism, telefon, pasport, rasm; xaridlar tarixi va qarzi.",
+   "menu_key": "customers",
+   "screens": [
+    "app/lib/ui/customers_screen.dart"
+   ],
+   "routers": [
+    "customers"
+   ],
+   "tables": [
+    "customers",
+    "sales"
+   ],
+   "links": [
+    "sales",
+    "debts",
+    "studio"
+   ],
+   "notes": [
+    "Mijozni o'chirish faqat admin."
+   ],
+   "source": "backend/app/routers/customers.py",
+   "api": [
+    "GET /customers",
+    "GET /customers/{id}",
+    "POST /customers",
+    "PUT /customers/{id}",
+    "POST /customers/upload-image",
+    "DELETE /customers/{id}"
+   ]
+  },
+  {
+   "key": "debts",
+   "title": "Nasiyalar (mijozlar qarzi)",
+   "words": [
+    "nasiya",
+    "qarz undirish",
+    "qarzdorlar"
+   ],
+   "purpose": "To'lanmagan cheklar: qarz undirish (qisman ham), SMS eslatma yuborish.",
+   "menu_key": "debts",
+   "screens": [
+    "app/lib/ui/debts_screen.dart",
+    "app/lib/core/sms.dart"
+   ],
+   "routers": [
+    "sales"
+   ],
+   "tables": [
+    "sales",
+    "payments",
+    "customers",
+    "notifications"
+   ],
+   "links": [
+    "sales",
+    "customers",
+    "finance"
+   ],
+   "notes": [
+    "Qarz = chek summasi − to'langan; bekor qilingan cheklar hisobga olinmaydi."
+   ],
+   "source": "backend/app/routers/sales.py (/sales/debts), backend/app/services/sales.py (add_payment)",
+   "api": [
+    "POST /sales",
+    "GET /sales",
+    "GET /sales/debts",
+    "GET /sales/inspect-recent-sales",
+    "GET /sales/{sale_id}",
+    "POST /sales/{sale_id}/payments",
+    "POST /sales/{sale_id}/fulfill",
+    "POST /sales/{sale_id}/cancel",
+    "POST /sales/{sale_id}/restore",
+    "POST /sales/{sale_id}/return"
+   ]
+  },
+  {
+   "key": "purchases",
+   "title": "Xaridlar (ta'minotchidan kirim)",
+   "words": [
+    "xarid",
+    "kirim",
+    "taminotchi",
+    "postavshik"
+   ],
+   "purpose": "Ta'minotchidan tovar kirimi: miqdor, tannarx, to'lov turi, ta'minotchiga qarz va uni to'lash.",
+   "menu_key": "purchases",
+   "screens": [
+    "app/lib/ui/purchases_screen.dart"
+   ],
+   "routers": [
+    "stock"
+   ],
+   "tables": [
+    "stock_movements",
+    "purchase_payments",
+    "products",
+    "product_price_logs"
+   ],
+   "links": [
+    "stock",
+    "products",
+    "finance"
+   ],
+   "notes": [
+    "Tannarx o'rtacha tortilgan usulda yangilanadi; narx o'zgarishlari tarixga yoziladi.",
+    "«Barcha xaridlarni o'chirish» (/stock/clean-purchases) qoldiqni ham kamaytiradi: xavfli amal."
+   ],
+   "source": "backend/app/routers/stock.py (purchase, pay_purchase_debt, clean_all_purchases)",
+   "api": [
+    "GET /stock/movements",
+    "POST /stock/purchase",
+    "POST /stock/adjust",
+    "POST /stock/clean-purchases",
+    "POST /stock/movements/{movement_id}/pay",
+    "PUT /stock/movements/{movement_id}",
+    "DELETE /stock/movements/{movement_id}"
+   ]
+  },
+  {
+   "key": "finance",
+   "title": "Moliya",
+   "words": [
+    "moliya",
+    "xarajat",
+    "chiqim",
+    "foyda"
+   ],
+   "purpose": "Davr bo'yicha savdo, kassaga tushgan pul, tannarx, xarajatlar, sof foyda; kirim-chiqim jurnali; davrlarni solishtirish; nimadan ko'p pul tushgani; CSV eksport; dollar kursi.",
+   "menu_key": "finance",
+   "screens": [
+    "app/lib/ui/finance_screen.dart"
+   ],
+   "routers": [
+    "finance"
+   ],
+   "tables": [
+    "sales",
+    "payments",
+    "expenses"
+   ],
+   "links": [
+    "dashboard",
+    "sales",
+    "users",
+    "purchases"
+   ],
+   "notes": [
+    "Kassaga tushgan = to'lovlar − mijozlarga qaytarilgan (refund); sof foyda = savdo − tannarx − xarajat.",
+    "Qarzdorlik (receivables) davrga bog'liq emas: hozirgi umumiy qarz.",
+    "Dollar kursi Markaziy bankdan (cbu.uz) 10 daqiqa keshlab olinadi."
+   ],
+   "source": "backend/app/routers/finance.py (summary)",
+   "api": [
+    "GET /finance/summary",
+    "POST /expenses",
+    "GET /expenses",
+    "GET /finance/transactions",
+    "POST /finance/transactions",
+    "GET /finance/monthly-comparison",
+    "GET /finance/revenue-breakdown",
+    "GET /finance/export",
+    "GET /finance/currency-rate"
+   ]
+  },
+  {
+   "key": "analytics",
+   "title": "Analitika",
+   "words": [
+    "analitika",
+    "statistika",
+    "tahlil"
+   ],
+   "purpose": "Alohida analitika bo'limi YO'Q. Tahliliy ma'lumotlar: Asosiy oyna (kartalar, grafik), Moliya (/finance/monthly-comparison, /finance/revenue-breakdown) va Namuna AI.",
+   "menu_key": null,
+   "screens": [],
+   "routers": [
+    "finance",
+    "ai"
+   ],
+   "tables": [],
+   "links": [
+    "dashboard",
+    "finance",
+    "ai"
+   ],
+   "notes": [],
+   "source": "app/lib/ui/home_shell.dart (_destinationsFor)",
+   "api": [
+    "GET /finance/summary",
+    "POST /expenses",
+    "GET /expenses",
+    "GET /finance/transactions",
+    "POST /finance/transactions",
+    "GET /finance/monthly-comparison",
+    "GET /finance/revenue-breakdown",
+    "GET /finance/export",
+    "GET /finance/currency-rate",
+    "POST /ai/ask",
+    "GET /ai/log",
+    "POST /ai/log/{log_id}/feedback",
+    "GET /ai/knowledge",
+    "POST /ai/knowledge/refresh",
+    "GET /ai/log/export"
+   ]
+  },
+  {
+   "key": "products",
+   "title": "Mahsulotlar",
+   "words": [
+    "mahsulotlar",
+    "tovarlar",
+    "katalog"
+   ],
+   "purpose": "Mahsulot kartasi: nom, tur, kod/QR, birlik, o'lchamlar (bo'yi, eni, qalinlik, pachka), narx, sort narxlari, tannarx, rasm; o'chirish (savatga), tiklash, narx tarixi.",
+   "menu_key": "products",
+   "screens": [
+    "app/lib/ui/products_screen.dart",
+    "app/lib/ui/deleted_products_screen.dart",
+    "app/lib/ui/price_history_dialog.dart"
+   ],
+   "routers": [
+    "products"
+   ],
+   "tables": [
+    "products",
+    "product_price_logs",
+    "stock_movements"
+   ],
+   "links": [
+    "stock",
+    "pos",
+    "purchases",
+    "studio"
+   ],
+   "notes": [
+    "Mahsulot qo'shish/tahrirlash/o'chirish faqat admin (server)."
+   ],
+   "source": "backend/app/routers/products.py",
+   "api": [
+    "GET /products/price-history",
+    "GET /products/{product_id}/price-history",
+    "GET /products/",
+    "GET /products",
+    "GET /products/by-code/{code}",
+    "POST /products/upload-image",
+    "POST /products/{product_id}/image",
+    "POST /products",
+    "PATCH /products/{product_id}",
+    "GET /products/deleted",
+    "POST /products/{product_id}/restore",
+    "DELETE /products/deleted/purge-all",
+    "DELETE /products/{product_id}/purge",
+    "DELETE /products/{product_id}"
+   ]
+  },
+  {
+   "key": "stock",
+   "title": "Ombor",
+   "words": [
+    "ombor",
+    "sklad",
+    "qoldiq",
+    "inventarizatsiya"
+   ],
+   "purpose": "Qoldiqlar, kam qolgan/tugaganlar, ombor harakatlari tarixi, inventarizatsiya (tuzatish).",
+   "menu_key": "stock",
+   "screens": [
+    "app/lib/ui/stock_screen.dart"
+   ],
+   "routers": [
+    "stock"
+   ],
+   "tables": [
+    "products",
+    "stock_movements"
+   ],
+   "links": [
+    "products",
+    "purchases",
+    "pos",
+    "production"
+   ],
+   "notes": [
+    "Qoldiq products.stock ustunida saqlanadi; har o'zgarish stock_movements ga yoziladi (opening, purchase, sale, production, raw_consumption, return, adjustment).",
+    "Tuzatish va xarid faqat admin yoki ish boshqaruvchi."
+   ],
+   "source": "backend/app/models.py (MV_*), backend/app/services/stock.py, backend/app/routers/stock.py",
+   "api": [
+    "GET /stock/movements",
+    "POST /stock/purchase",
+    "POST /stock/adjust",
+    "POST /stock/clean-purchases",
+    "POST /stock/movements/{movement_id}/pay",
+    "PUT /stock/movements/{movement_id}",
+    "DELETE /stock/movements/{movement_id}"
+   ]
+  },
+  {
+   "key": "production",
+   "title": "Ishlab chiqarish (sex)",
+   "words": [
+    "ishlab chiqarish",
+    "sex",
+    "topshiriq",
+    "otk"
+   ],
+   "purpose": "Ishchiga topshiriq (kesish o'lchami, reja), ishchi hisobot beradi, ish boshqaruvchi/admin sifat nazoratidan (OTK) o'tkazib tasdiqlaydi yoki qaytaradi.",
+   "menu_key": "production",
+   "screens": [
+    "app/lib/ui/production_screen.dart"
+   ],
+   "routers": [
+    "production"
+   ],
+   "tables": [
+    "production_tasks",
+    "stock_movements",
+    "products",
+    "notifications"
+   ],
+   "links": [
+    "stock",
+    "orders",
+    "users"
+   ],
+   "notes": [
+    "Tasdiqlanganda tayyor mahsulot omborga kiradi (production); mahsulotga xomashyo (raw_material_id) biriktirilgan bo'lsa, xomashyo sarfi ham yoziladi (raw_consumption)."
+   ],
+   "source": "backend/app/routers/production.py (approve, _apply_production_and_bom)",
+   "api": [
+    "GET /production",
+    "POST /production",
+    "POST /production/{task_id}/report",
+    "POST /production/{task_id}/approve",
+    "POST /production/{task_id}/reject"
+   ]
+  },
+  {
+   "key": "users",
+   "title": "Xodimlar, davomat va maosh",
+   "words": [
+    "xodim",
+    "ishchi",
+    "davomat",
+    "maosh",
+    "oylik"
+   ],
+   "purpose": "Xodim qo'shish/tahrirlash/arxivlash, login va parol, smena; davomat (kelish/ketish), bonus, maosh to'lash va maosh hisoboti.",
+   "menu_key": "users",
+   "screens": [
+    "app/lib/ui/users_screen.dart",
+    "app/lib/ui/archived_users_screen.dart"
+   ],
+   "routers": [
+    "users",
+    "attendance"
+   ],
+   "tables": [
+    "users",
+    "attendance",
+    "expenses"
+   ],
+   "links": [
+    "finance",
+    "production"
+   ],
+   "notes": [
+    "Maosh to'langanda «Ish haqi / Avans» chiqimi yoziladi.",
+    "Xodim ro'yxatini faqat master, admin, boshliq va ish boshqaruvchi to'liq ko'radi."
+   ],
+   "source": "backend/app/routers/users.py, backend/app/routers/attendance.py (pay_salary)",
+   "api": [
+    "GET /users",
+    "GET /users/archived",
+    "POST /users",
+    "PATCH /users/{user_id}",
+    "PATCH /users/{user_id}/shift",
+    "DELETE /users/{user_id}",
+    "POST /users/{user_id}/restore",
+    "DELETE /users/{user_id}/permanent",
+    "GET /attendance",
+    "POST /attendance/check-in",
+    "POST /attendance/check-out",
+    "POST /attendance/bulk-check-in",
+    "POST /attendance/record",
+    "POST /attendance/add-bonus",
+    "GET /attendance/shift-config",
+    "POST /attendance/shift-config",
+    "POST /attendance/pay-salary",
+    "GET /attendance/salary-report"
+   ]
+  },
+  {
+   "key": "studio",
+   "title": "AI Reklama Studio",
+   "words": [
+    "studio",
+    "reklama studio",
+    "interyer",
+    "poster"
+   ],
+   "purpose": "Mahsulot katalogi (old/orqa/yon rasmlar), tayyor mahsulotlar, AI interyer dizayn, galereya, mijoz dizaynlari va reklama posterlari. Alohida «--studio» rejimida ham ochiladi.",
+   "menu_key": "studio",
+   "screens": [
+    "app/lib/ui/studio/"
+   ],
+   "routers": [
+    "studio"
+   ],
+   "tables": [
+    "studio_product_meta",
+    "studio_finished_products",
+    "studio_designs"
+   ],
+   "links": [
+    "products",
+    "customers",
+    "pos"
+   ],
+   "notes": [
+    "AI kalit (GEMINI_API_KEY) serverda bo'lmasa demo rejimda ishlaydi."
+   ],
+   "source": "backend/app/routers/studio.py, backend/app/services/ai_studio.py",
+   "api": [
+    "POST /studio/upload-image",
+    "GET /studio/dashboard",
+    "GET /studio/catalog",
+    "PUT /studio/catalog/{product_id}",
+    "GET /studio/finished",
+    "POST /studio/finished",
+    "PATCH /studio/finished/{item_id}",
+    "DELETE /studio/finished/{item_id}",
+    "GET /studio/designs",
+    "POST /studio/designs/generate",
+    "POST /studio/designs/{design_id}/regenerate",
+    "PATCH /studio/designs/{design_id}",
+    "DELETE /studio/designs/{design_id}",
+    "POST /studio/designs/{design_id}/create-sale",
+    "GET /studio/settings",
+    "PUT /studio/settings"
+   ]
+  },
+  {
+   "key": "settings",
+   "title": "Sozlamalar",
+   "words": [
+    "sozlama",
+    "rekvizit",
+    "printer",
+    "pin",
+    "ruxsatlar matritsasi"
+   ],
+   "purpose": "Kunduzgi/tungi rejim, PIN qulf, chek printeri, korxona rekvizitlari, xizmat narxlari, rollar ruxsatlari (master), zaxira nusxa, dastur versiyasi va yangilanish.",
+   "menu_key": null,
+   "screens": [
+    "app/lib/ui/home_shell.dart (sozlamalar oynasi)",
+    "app/lib/ui/master_permissions_screen.dart",
+    "app/lib/ui/backup_restore_dialog.dart"
+   ],
+   "routers": [
+    "settings",
+    "backup"
+   ],
+   "tables": [
+    "app_settings"
+   ],
+   "links": [
+    "users"
+   ],
+   "notes": [
+    "Zaxira (SQL/Excel) va tiklash faqat admin/master.",
+    "Ilova menyusi app_settings dagi role_permissions jadvaliga qarab ko'rsatiladi; server esa har bir API'da rolni alohida tekshiradi."
+   ],
+   "source": "backend/app/routers/settings.py, backend/app/routers/backup.py",
+   "api": [
+    "GET /settings/service-prices",
+    "POST /settings/service-prices",
+    "GET /settings/company",
+    "POST /settings/company",
+    "GET /settings/permissions",
+    "POST /settings/permissions",
+    "GET /backup/sql",
+    "GET /backup/excel",
+    "POST /backup/restore"
+   ]
+  },
+  {
+   "key": "ai",
+   "title": "Namuna AI",
+   "words": [
+    "namuna ai",
+    "sun'iy intellekt",
+    "yordamchi"
+   ],
+   "purpose": "Admin savollariga dastur ma'lumotlaridan javob beradi (bazani faqat o'qiydi) va oynalarni ochadi; savollar tarixi va «javob noto'g'ri» belgilari saqlanadi.",
+   "menu_key": null,
+   "screens": [
+    "app/lib/ui/namuna_ai_screen.dart",
+    "app/lib/ui/namuna_ai_history.dart"
+   ],
+   "routers": [
+    "ai"
+   ],
+   "tables": [
+    "ai_question_logs"
+   ],
+   "links": [
+    "dashboard",
+    "finance",
+    "sales",
+    "stock"
+   ],
+   "notes": [
+    "Faqat admin rolida ishlaydi (master ham kira olmaydi)."
+   ],
+   "source": "backend/app/routers/ai.py, backend/app/services/namuna_ai.py",
+   "api": [
+    "POST /ai/ask",
+    "GET /ai/log",
+    "POST /ai/log/{log_id}/feedback",
+    "GET /ai/knowledge",
+    "POST /ai/knowledge/refresh",
+    "GET /ai/log/export"
+   ]
+  }
+ ],
+ "api": [
+  {
+   "module": "auth",
+   "method": "POST",
+   "path": "/auth/login",
+   "summary": "",
+   "access": {
+    "level": "public",
+    "roles": []
+   }
+  },
+  {
+   "module": "auth",
+   "method": "POST",
+   "path": "/auth/refresh",
+   "summary": "Ilova login so'ramasdan sessiyani uzaytiradi. Bloklangan xodim yoki parol",
+   "access": {
+    "level": "public",
+    "roles": []
+   }
+  },
+  {
+   "module": "auth",
+   "method": "GET",
+   "path": "/auth/me",
+   "summary": "",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "users",
+   "method": "GET",
+   "path": "/users",
+   "summary": "",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "users",
+   "method": "GET",
+   "path": "/users/archived",
+   "summary": "Arxivlangan (o'chirilgan) xodimlar ro'yxati.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "users",
+   "method": "POST",
+   "path": "/users",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "users",
+   "method": "PATCH",
+   "path": "/users/{user_id}",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "users",
+   "method": "PATCH",
+   "path": "/users/{user_id}/shift",
+   "summary": "",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "users",
+   "method": "DELETE",
+   "path": "/users/{user_id}",
+   "summary": "Xodimni arxivga o'tkazish (dasturga kirishi taqiqlanadi, kim va qachon o'chirgani saqlanadi).",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "users",
+   "method": "POST",
+   "path": "/users/{user_id}/restore",
+   "summary": "Arxivlangan xodimni qayta tiklash.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "users",
+   "method": "DELETE",
+   "path": "/users/{user_id}/permanent",
+   "summary": "Foydalanuvchini bazadan butunlay o'chirish.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "products",
+   "method": "GET",
+   "path": "/products/price-history",
+   "summary": "Barcha mahsulotlar narxi o'zgarishlari (oxirgilari birinchi).",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "products",
+   "method": "GET",
+   "path": "/products/{product_id}/price-history",
+   "summary": "Bitta mahsulot narxi va tannarxi o'zgarishlari tarixi.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "products",
+   "method": "GET",
+   "path": "/products/",
+   "summary": "",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "products",
+   "method": "GET",
+   "path": "/products",
+   "summary": "",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "products",
+   "method": "GET",
+   "path": "/products/by-code/{code}",
+   "summary": "",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "products",
+   "method": "POST",
+   "path": "/products/upload-image",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "products",
+   "method": "POST",
+   "path": "/products/{product_id}/image",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "products",
+   "method": "POST",
+   "path": "/products",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "products",
+   "method": "PATCH",
+   "path": "/products/{product_id}",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "products",
+   "method": "GET",
+   "path": "/products/deleted",
+   "summary": "O'chirilgan (arxivlangan) mahsulotlar ro'yxati (tozalanganlar bundan mustasno).",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "products",
+   "method": "POST",
+   "path": "/products/{product_id}/restore",
+   "summary": "O'chirilgan mahsulotni qayta tiklash.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "products",
+   "method": "DELETE",
+   "path": "/products/deleted/purge-all",
+   "summary": "O'chirilganlar ro'yxatini tozalash (bazadagi ma'lumot serverda saqlanib qoladi).",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "products",
+   "method": "DELETE",
+   "path": "/products/{product_id}/purge",
+   "summary": "Bitta o'chirilgan mahsulotni ro'yxatdan tozalash (bazadagi ma'lumot serverda saqlanib qoladi).",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "products",
+   "method": "DELETE",
+   "path": "/products/{product_id}",
+   "summary": "Mahsulotni savatga / arxivga o'tkazish (kim va qachon o'chirgani saqlanadi).",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "stock",
+   "method": "GET",
+   "path": "/stock/movements",
+   "summary": "",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "stock",
+   "method": "POST",
+   "path": "/stock/purchase",
+   "summary": "Xarid kirimi. Tannarx — o'rtacha tortilgan (weighted average) usulida yangilanadi.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "ish_boshqaruvchi",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "stock",
+   "method": "POST",
+   "path": "/stock/adjust",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "ish_boshqaruvchi",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "stock",
+   "method": "POST",
+   "path": "/stock/clean-purchases",
+   "summary": "Barcha xarid (purchase) yozuvlarini o'chirish; kirim qilingan miqdor qoldiqdan ayiriladi.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "ish_boshqaruvchi",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "stock",
+   "method": "POST",
+   "path": "/stock/movements/{movement_id}/pay",
+   "summary": "Xarid qarzini to'lash (qisman ham). Summa berilmasa qolgan qarz to'liq to'lanadi.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "ish_boshqaruvchi",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "stock",
+   "method": "PUT",
+   "path": "/stock/movements/{movement_id}",
+   "summary": "Xaridni tahrirlash. Miqdor/narx o'zgarsa qoldiq va o'rtacha tannarx qayta hisoblanadi.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "ish_boshqaruvchi",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "stock",
+   "method": "DELETE",
+   "path": "/stock/movements/{movement_id}",
+   "summary": "Bitta ombor harakatini (masalan, noto'g'ri kiritilgan xaridni) o'chirish.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "ish_boshqaruvchi",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "customers",
+   "method": "GET",
+   "path": "/customers",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "customers",
+   "method": "GET",
+   "path": "/customers/{id}",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "customers",
+   "method": "POST",
+   "path": "/customers",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "customers",
+   "method": "PUT",
+   "path": "/customers/{id}",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "customers",
+   "method": "POST",
+   "path": "/customers/upload-image",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "customers",
+   "method": "DELETE",
+   "path": "/customers/{id}",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "sales",
+   "method": "POST",
+   "path": "/sales",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "haydovchi",
+     "ish_boshqaruvchi",
+     "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "sales",
+   "method": "GET",
+   "path": "/sales",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "haydovchi",
+     "ish_boshqaruvchi",
+     "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "sales",
+   "method": "GET",
+   "path": "/sales/debts",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "haydovchi",
+     "ish_boshqaruvchi",
+     "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "sales",
+   "method": "GET",
+   "path": "/sales/inspect-recent-sales",
+   "summary": "Oxirgi savdolarni, ularning mahsulotlarini va ombor harakatlarini ko'rish.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "sales",
+   "method": "GET",
+   "path": "/sales/{sale_id}",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "haydovchi",
+     "ish_boshqaruvchi",
+     "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "sales",
+   "method": "POST",
+   "path": "/sales/{sale_id}/payments",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "haydovchi",
+     "ish_boshqaruvchi",
+     "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "sales",
+   "method": "POST",
+   "path": "/sales/{sale_id}/fulfill",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "haydovchi",
+     "ish_boshqaruvchi",
+     "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "sales",
+   "method": "POST",
+   "path": "/sales/{sale_id}/cancel",
+   "summary": "Chek yoki buyurtmani bekor qilish. Sabab (izoh) majburiy.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "sales",
+   "method": "POST",
+   "path": "/sales/{sale_id}/restore",
+   "summary": "Xato bekor qilingan chek yoki buyurtmani tiklash (faqat admin).",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "sales",
+   "method": "POST",
+   "path": "/sales/{sale_id}/return",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "production",
+   "method": "GET",
+   "path": "/production",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "ish_boshqaruvchi",
+     "ishchi",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "production",
+   "method": "POST",
+   "path": "/production",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "ish_boshqaruvchi",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "production",
+   "method": "POST",
+   "path": "/production/{task_id}/report",
+   "summary": "Bajarilgan ishni qayd etadi.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "ish_boshqaruvchi",
+     "ishchi",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "production",
+   "method": "POST",
+   "path": "/production/{task_id}/approve",
+   "summary": "Ish boshqaruvchi / Admin sifat nazorati (OTK) dan o'tkazib topshiriqni tasdiqlaydi.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "ish_boshqaruvchi",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "production",
+   "method": "POST",
+   "path": "/production/{task_id}/reject",
+   "summary": "Ishchi topshiriqni qaytaradi (rad etadi). Topshiriq 'rejected' holatiga o'tadi.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "ish_boshqaruvchi",
+     "ishchi",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "finance",
+   "method": "GET",
+   "path": "/finance/summary",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "finance",
+   "method": "POST",
+   "path": "/expenses",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "finance",
+   "method": "GET",
+   "path": "/expenses",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "finance",
+   "method": "GET",
+   "path": "/finance/transactions",
+   "summary": "Barcha kirim va chiqim operatsiyalari jurnali.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "finance",
+   "method": "POST",
+   "path": "/finance/transactions",
+   "summary": "Yangi kirim yoki chiqim yozuvini kiritish.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "finance",
+   "method": "GET",
+   "path": "/finance/monthly-comparison",
+   "summary": "Davrlarni (oylik yoki ixtiyoriy tanlangan davr) o'rtasida solishtirish.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "finance",
+   "method": "GET",
+   "path": "/finance/revenue-breakdown",
+   "summary": "Nimadan ko'p pul tushdi (Kategoriyalar, mahsulotlar, xizmatlar va to'lov turlari bo'yicha).",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "finance",
+   "method": "GET",
+   "path": "/finance/export",
+   "summary": "Excel formatidagi CSV hisobot fayli (UTF-8 BOM bilan).",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "finance",
+   "method": "GET",
+   "path": "/finance/currency-rate",
+   "summary": "Markaziy bank (CBU) rasmiy AQSH dollari kursini olish (10 daqiqa keshlash bilan)",
+   "access": {
+    "level": "public",
+    "roles": []
+   }
+  },
+  {
+   "module": "notifications",
+   "method": "GET",
+   "path": "/notifications",
+   "summary": "",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "notifications",
+   "method": "POST",
+   "path": "/notifications",
+   "summary": "",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "notifications",
+   "method": "PUT",
+   "path": "/notifications/{notif_id}/read",
+   "summary": "",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "notifications",
+   "method": "PUT",
+   "path": "/notifications/read-all",
+   "summary": "",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "attendance",
+   "method": "GET",
+   "path": "/attendance",
+   "summary": "",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "attendance",
+   "method": "POST",
+   "path": "/attendance/check-in",
+   "summary": "",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "attendance",
+   "method": "POST",
+   "path": "/attendance/check-out",
+   "summary": "",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "attendance",
+   "method": "POST",
+   "path": "/attendance/bulk-check-in",
+   "summary": "",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "attendance",
+   "method": "POST",
+   "path": "/attendance/record",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "attendance",
+   "method": "POST",
+   "path": "/attendance/add-bonus",
+   "summary": "Xodimga mukofot (bonus / premiya) qo'shish.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "attendance",
+   "method": "GET",
+   "path": "/attendance/shift-config",
+   "summary": "Ish vaqti va davomat qoidalarini olish.",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "attendance",
+   "method": "POST",
+   "path": "/attendance/shift-config",
+   "summary": "Ish vaqti va davomat qoidalarini sozlash (faqat admin).",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "attendance",
+   "method": "POST",
+   "path": "/attendance/pay-salary",
+   "summary": "Xodimga maosh to'langanini belgilash va chiqimga yozish.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "attendance",
+   "method": "GET",
+   "path": "/attendance/salary-report",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "deliveries",
+   "method": "GET",
+   "path": "/deliveries",
+   "summary": "",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "deliveries",
+   "method": "GET",
+   "path": "/deliveries/{delivery_id}",
+   "summary": "",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "deliveries",
+   "method": "POST",
+   "path": "/deliveries",
+   "summary": "",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "deliveries",
+   "method": "PUT",
+   "path": "/deliveries/{delivery_id}",
+   "summary": "",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "deliveries",
+   "method": "PATCH",
+   "path": "/deliveries/{delivery_id}/status",
+   "summary": "",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "deliveries",
+   "method": "DELETE",
+   "path": "/deliveries/{delivery_id}",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "deliveries",
+   "method": "POST",
+   "path": "/deliveries/{delivery_id}/accept",
+   "summary": "",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "deliveries",
+   "method": "POST",
+   "path": "/deliveries/{delivery_id}/reject",
+   "summary": "",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "settings",
+   "method": "GET",
+   "path": "/settings/service-prices",
+   "summary": "Kesish, faska, silliqlash va chizish narxlari (bo'sh bo'lsa ilova standart narxlarni ishlatadi).",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "settings",
+   "method": "POST",
+   "path": "/settings/service-prices",
+   "summary": "Xizmat narxlarini doimiy saqlash (faqat admin).",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "settings",
+   "method": "GET",
+   "path": "/settings/company",
+   "summary": "Korxona nomi, manzili va aloqa telefonlarini olish.",
+   "access": {
+    "level": "public",
+    "roles": []
+   }
+  },
+  {
+   "module": "settings",
+   "method": "POST",
+   "path": "/settings/company",
+   "summary": "Korxona rekvizitlari va telefon raqamlarini yangilash (faqat admin).",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "settings",
+   "method": "GET",
+   "path": "/settings/permissions",
+   "summary": "Barcha rollar uchun ruxsatlar matritsasini olish.",
+   "access": {
+    "level": "public",
+    "roles": []
+   }
+  },
+  {
+   "module": "settings",
+   "method": "POST",
+   "path": "/settings/permissions",
+   "summary": "Rollar ruxsatlarini yangilash (faqat Master va Admin).",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "backup",
+   "method": "GET",
+   "path": "/backup/sql",
+   "summary": "Barcha jadvallar va ma'lumotlarni to'liq SQL dump fayl sifatida yuklab olish.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "backup",
+   "method": "GET",
+   "path": "/backup/excel",
+   "summary": "Barcha ma'lumotlarni qulay CSV/Excel arxivi sifatida yuklab olish.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "backup",
+   "method": "POST",
+   "path": "/backup/restore",
+   "summary": "Yuklangan .sql fayl orqali butun bazani qayta tiklash (Disaster Recovery).",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "maintenance",
+   "method": "POST",
+   "path": "/maintenance/recalc-return-costs",
+   "summary": "Qaytarilgan savdolarning tannarxini qolgan tovarlar bo'yicha qayta hisoblaydi.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "studio",
+   "method": "POST",
+   "path": "/studio/upload-image",
+   "summary": "Xona, mahsulot (front/back/side), tayyor mahsulot yoki reklama poster rasmini yuklash.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "ish_boshqaruvchi",
+     "kassir",
+     "master",
+     "studio"
+    ]
+   }
+  },
+  {
+   "module": "studio",
+   "method": "GET",
+   "path": "/studio/dashboard",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "ish_boshqaruvchi",
+     "ishchi",
+     "kassir",
+     "master",
+     "studio"
+    ]
+   }
+  },
+  {
+   "module": "studio",
+   "method": "GET",
+   "path": "/studio/catalog",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "ish_boshqaruvchi",
+     "ishchi",
+     "kassir",
+     "master",
+     "studio"
+    ]
+   }
+  },
+  {
+   "module": "studio",
+   "method": "PUT",
+   "path": "/studio/catalog/{product_id}",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "ish_boshqaruvchi",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "studio",
+   "method": "GET",
+   "path": "/studio/finished",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "ish_boshqaruvchi",
+     "ishchi",
+     "kassir",
+     "master",
+     "studio"
+    ]
+   }
+  },
+  {
+   "module": "studio",
+   "method": "POST",
+   "path": "/studio/finished",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "ish_boshqaruvchi",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "studio",
+   "method": "PATCH",
+   "path": "/studio/finished/{item_id}",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "ish_boshqaruvchi",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "studio",
+   "method": "DELETE",
+   "path": "/studio/finished/{item_id}",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "ish_boshqaruvchi",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "studio",
+   "method": "GET",
+   "path": "/studio/designs",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "ish_boshqaruvchi",
+     "ishchi",
+     "kassir",
+     "master",
+     "studio"
+    ]
+   }
+  },
+  {
+   "module": "studio",
+   "method": "POST",
+   "path": "/studio/designs/generate",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "ish_boshqaruvchi",
+     "kassir",
+     "master",
+     "studio"
+    ]
+   }
+  },
+  {
+   "module": "studio",
+   "method": "POST",
+   "path": "/studio/designs/{design_id}/regenerate",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "ish_boshqaruvchi",
+     "kassir",
+     "master",
+     "studio"
+    ]
+   }
+  },
+  {
+   "module": "studio",
+   "method": "PATCH",
+   "path": "/studio/designs/{design_id}",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "ish_boshqaruvchi",
+     "kassir",
+     "master",
+     "studio"
+    ]
+   }
+  },
+  {
+   "module": "studio",
+   "method": "DELETE",
+   "path": "/studio/designs/{design_id}",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "ish_boshqaruvchi",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "studio",
+   "method": "POST",
+   "path": "/studio/designs/{design_id}/create-sale",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "studio",
+   "method": "GET",
+   "path": "/studio/settings",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "ish_boshqaruvchi",
+     "ishchi",
+     "kassir",
+     "master",
+     "studio"
+    ]
+   }
+  },
+  {
+   "module": "studio",
+   "method": "PUT",
+   "path": "/studio/settings",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "ish_boshqaruvchi",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "ai",
+   "method": "POST",
+   "path": "/ai/ask",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "GET",
+   "path": "/ai/log",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "POST",
+   "path": "/ai/log/{log_id}/feedback",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "GET",
+   "path": "/ai/knowledge",
+   "summary": "AI bilimlar bazasi: modullar, rollar, ma'lum kamchiliklar va statistika (API/jadval ro'yxatisiz).",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "POST",
+   "path": "/ai/knowledge/refresh",
+   "summary": "Bilimlar bazasini ishlab turgan koddan qayta quradi (bazadagi ma'lumotga tegmaydi).",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "ai",
+   "method": "GET",
+   "path": "/ai/log/export",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin"
+    ],
+    "note": "faqat admin (master ham emas)"
+   }
+  },
+  {
+   "module": "public",
+   "method": "GET",
+   "path": "/public/catalog",
+   "summary": "",
+   "access": {
+    "level": "public",
+    "roles": []
+   }
+  },
+  {
+   "module": "public",
+   "method": "GET",
+   "path": "/public/catalog/{product_id}",
+   "summary": "",
+   "access": {
+    "level": "public",
+    "roles": []
+   }
+  }
+ ],
+ "tables": [
+  {
+   "name": "users",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "username",
+     "type": "VARCHAR(64)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "full_name",
+     "type": "VARCHAR(128)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "password_hash",
+     "type": "VARCHAR(256)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "role",
+     "type": "VARCHAR(16)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "salary",
+     "type": "NUMERIC(14, 2)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "salary_type",
+     "type": "VARCHAR(16)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "is_active",
+     "type": "BOOLEAN",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "can_login",
+     "type": "BOOLEAN",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "is_on_shift",
+     "type": "BOOLEAN",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "is_archived",
+     "type": "BOOLEAN",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "archived_at",
+     "type": "DATETIME",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "archived_by_name",
+     "type": "VARCHAR(128)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "attendance",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "user_id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": [
+      "users.id"
+     ]
+    },
+    {
+     "name": "date",
+     "type": "VARCHAR(10)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "check_in",
+     "type": "DATETIME",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "check_out",
+     "type": "DATETIME",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "worked_hours",
+     "type": "NUMERIC(14, 3)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "status",
+     "type": "VARCHAR(16)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "note",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "products",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "name",
+     "type": "VARCHAR(128)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "category",
+     "type": "VARCHAR(64)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "sku",
+     "type": "VARCHAR(64)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "qr_code",
+     "type": "VARCHAR(128)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "unit",
+     "type": "VARCHAR(16)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "dona_m2",
+     "type": "NUMERIC(14, 3)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "thickness",
+     "type": "NUMERIC(14, 3)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "tile_length",
+     "type": "NUMERIC(14, 3)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "tile_width",
+     "type": "NUMERIC(14, 3)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "box_pieces",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "box_m2",
+     "type": "NUMERIC(14, 3)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "min_stock",
+     "type": "NUMERIC(14, 3)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "price",
+     "type": "NUMERIC(14, 2)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "cost_price",
+     "type": "NUMERIC(14, 2)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "sort",
+     "type": "VARCHAR(16)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "has_sorts",
+     "type": "BOOLEAN",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "color",
+     "type": "VARCHAR(64)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "price_sort1",
+     "type": "NUMERIC(14, 2)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "price_sort1_5",
+     "type": "NUMERIC(14, 2)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "price_sort2",
+     "type": "NUMERIC(14, 2)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "reserved_qty",
+     "type": "NUMERIC(14, 3)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "raw_material_id",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": [
+      "products.id"
+     ]
+    },
+    {
+     "name": "waste_ratio",
+     "type": "NUMERIC(14, 3)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "cutting_rate",
+     "type": "NUMERIC(14, 2)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "image_url",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "stock",
+     "type": "NUMERIC(14, 3)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "is_active",
+     "type": "BOOLEAN",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "deleted_at",
+     "type": "DATETIME",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "deleted_by_name",
+     "type": "VARCHAR(128)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "stock_movements",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "product_id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": [
+      "products.id"
+     ]
+    },
+    {
+     "name": "qty_delta",
+     "type": "NUMERIC(14, 3)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "kind",
+     "type": "VARCHAR(16)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "ref_type",
+     "type": "VARCHAR(16)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "ref_id",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "note",
+     "type": "VARCHAR(255)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_by",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": [
+      "users.id"
+     ]
+    },
+    {
+     "name": "created_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "unit_cost",
+     "type": "NUMERIC(14, 2)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "supplier",
+     "type": "VARCHAR(128)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "payment_method",
+     "type": "VARCHAR(16)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "paid_amount",
+     "type": "NUMERIC(14, 2)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "due_date",
+     "type": "DATE",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "purchase_payments",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "movement_id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": [
+      "stock_movements.id"
+     ]
+    },
+    {
+     "name": "amount",
+     "type": "NUMERIC(14, 2)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "method",
+     "type": "VARCHAR(16)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_by",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": [
+      "users.id"
+     ]
+    },
+    {
+     "name": "created_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "customers",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "name",
+     "type": "VARCHAR(128)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "phone",
+     "type": "VARCHAR(32)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "passport",
+     "type": "VARCHAR(64)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "photo_url",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "sales",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "customer_id",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": [
+      "customers.id"
+     ]
+    },
+    {
+     "name": "cashier_id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": [
+      "users.id"
+     ]
+    },
+    {
+     "name": "total",
+     "type": "NUMERIC(14, 2)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "total_cost",
+     "type": "NUMERIC(14, 2)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "paid",
+     "type": "NUMERIC(14, 2)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "currency_rate",
+     "type": "NUMERIC(14, 2)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "paid_uzs",
+     "type": "NUMERIC(14, 2)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "paid_usd",
+     "type": "NUMERIC(14, 2)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "status",
+     "type": "VARCHAR(20)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "note",
+     "type": "VARCHAR(255)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "received_by_name",
+     "type": "VARCHAR(128)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "received_by_phone",
+     "type": "VARCHAR(32)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "delivery_type",
+     "type": "VARCHAR(32)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "receiver_doc_or_car",
+     "type": "VARCHAR(128)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "fulfilled_by_name",
+     "type": "VARCHAR(128)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "fulfilled_at",
+     "type": "DATETIME",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "sale_sync_keys",
+   "columns": [
+    {
+     "name": "offline_id",
+     "type": "VARCHAR(64)",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "sale_id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "sale_items",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "sale_id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": [
+      "sales.id"
+     ]
+    },
+    {
+     "name": "product_id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": [
+      "products.id"
+     ]
+    },
+    {
+     "name": "product_name",
+     "type": "VARCHAR(128)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "quantity",
+     "type": "NUMERIC(14, 3)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "unit_price",
+     "type": "NUMERIC(14, 2)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "unit_cost",
+     "type": "NUMERIC(14, 2)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "line_total",
+     "type": "NUMERIC(14, 2)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "payments",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "sale_id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": [
+      "sales.id"
+     ]
+    },
+    {
+     "name": "amount",
+     "type": "NUMERIC(14, 2)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "method",
+     "type": "VARCHAR(16)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "received_by",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": [
+      "users.id"
+     ]
+    },
+    {
+     "name": "created_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "expenses",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "type",
+     "type": "VARCHAR(16)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "category",
+     "type": "VARCHAR(64)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "amount",
+     "type": "NUMERIC(14, 2)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "payment_method",
+     "type": "VARCHAR(16)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "note",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_by",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": [
+      "users.id"
+     ]
+    },
+    {
+     "name": "created_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "product_price_logs",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "product_id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": [
+      "products.id"
+     ]
+    },
+    {
+     "name": "product_name",
+     "type": "VARCHAR(160)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "field",
+     "type": "VARCHAR(32)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "old_value",
+     "type": "NUMERIC(14, 2)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "new_value",
+     "type": "NUMERIC(14, 2)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "source",
+     "type": "VARCHAR(32)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "user_id",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": [
+      "users.id"
+     ]
+    },
+    {
+     "name": "user_name",
+     "type": "VARCHAR(128)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "production_tasks",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "product_id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": [
+      "products.id"
+     ]
+    },
+    {
+     "name": "assigned_to",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": [
+      "users.id"
+     ]
+    },
+    {
+     "name": "planned_qty",
+     "type": "NUMERIC(14, 3)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "produced_qty",
+     "type": "NUMERIC(14, 3)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "waste_qty",
+     "type": "NUMERIC(14, 3)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "status",
+     "type": "VARCHAR(24)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "approved_by",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": [
+      "users.id"
+     ]
+    },
+    {
+     "name": "approved_at",
+     "type": "DATETIME",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "note",
+     "type": "VARCHAR(255)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "order_id",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "cut_length",
+     "type": "NUMERIC(14, 3)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "cut_width",
+     "type": "NUMERIC(14, 3)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "cut_pieces",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "cut_spec",
+     "type": "VARCHAR(255)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "notifications",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "title",
+     "type": "VARCHAR(128)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "message",
+     "type": "TEXT",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "kind",
+     "type": "VARCHAR(32)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "is_read",
+     "type": "BOOLEAN",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "deliveries",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "sale_id",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": [
+      "sales.id"
+     ]
+    },
+    {
+     "name": "driver_id",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": [
+      "users.id"
+     ]
+    },
+    {
+     "name": "vehicle_number",
+     "type": "VARCHAR(32)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "vehicle_model",
+     "type": "VARCHAR(64)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "driver_name",
+     "type": "VARCHAR(128)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "driver_phone",
+     "type": "VARCHAR(32)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "recipient_name",
+     "type": "VARCHAR(128)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "recipient_phone",
+     "type": "VARCHAR(32)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "destination_address",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "delivery_fee",
+     "type": "NUMERIC(14, 2)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "fee_payer",
+     "type": "VARCHAR(32)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "status",
+     "type": "VARCHAR(32)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "dispatch_time",
+     "type": "DATETIME",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "delivered_time",
+     "type": "DATETIME",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "note",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "is_deleted",
+     "type": "BOOLEAN",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "delivery_items",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "delivery_id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": [
+      "deliveries.id"
+     ]
+    },
+    {
+     "name": "product_id",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": [
+      "products.id"
+     ]
+    },
+    {
+     "name": "product_name",
+     "type": "VARCHAR(128)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "quantity",
+     "type": "NUMERIC(14, 3)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "unit",
+     "type": "VARCHAR(16)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "app_settings",
+   "columns": [
+    {
+     "name": "key",
+     "type": "VARCHAR(64)",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "value",
+     "type": "TEXT",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "updated_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "studio_product_meta",
+   "columns": [
+    {
+     "name": "product_id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": [
+      "products.id"
+     ]
+    },
+    {
+     "name": "material_type",
+     "type": "VARCHAR(64)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "short_description",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "front_image_url",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "back_image_url",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "side_image_url",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "extra_images_json",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "updated_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "studio_finished_products",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "name",
+     "type": "VARCHAR(160)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "category",
+     "type": "VARCHAR(64)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "material_used",
+     "type": "VARCHAR(128)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "images_json",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "description",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "price",
+     "type": "NUMERIC(14, 2)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "pricing_method",
+     "type": "VARCHAR(32)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "production_info",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "is_active",
+     "type": "BOOLEAN",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_by",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": [
+      "users.id"
+     ]
+    },
+    {
+     "name": "created_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "updated_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "studio_designs",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "title",
+     "type": "VARCHAR(160)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "room_type",
+     "type": "VARCHAR(64)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "original_image_url",
+     "type": "TEXT",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "result_image_url",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "ad_poster_url",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "prompt_used",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "ai_provider",
+     "type": "VARCHAR(32)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "ai_status",
+     "type": "VARCHAR(24)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "ai_message",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "placements_json",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "estimated_total",
+     "type": "NUMERIC(14, 2)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "customer_id",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": [
+      "customers.id"
+     ]
+    },
+    {
+     "name": "customer_name",
+     "type": "VARCHAR(128)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "customer_phone",
+     "type": "VARCHAR(32)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "notes",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "order_status",
+     "type": "VARCHAR(24)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "sale_id",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": [
+      "sales.id"
+     ]
+    },
+    {
+     "name": "created_by",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": [
+      "users.id"
+     ]
+    },
+    {
+     "name": "created_by_name",
+     "type": "VARCHAR(128)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "updated_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "ai_question_logs",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "user_id",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": [
+      "users.id"
+     ]
+    },
+    {
+     "name": "user_name",
+     "type": "VARCHAR(128)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "question",
+     "type": "VARCHAR(300)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "previous",
+     "type": "VARCHAR(300)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "answer",
+     "type": "TEXT",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "rows_json",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "section",
+     "type": "VARCHAR(32)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "understood",
+     "type": "BOOLEAN",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "marked_wrong",
+     "type": "BOOLEAN",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "feedback",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  }
+ ],
+ "known_issues": [
+  {
+   "title": "Rollar ruxsatini har qanday xodim o'zgartira oladi",
+   "detail": "POST /settings/permissions izohida «faqat Master va Admin» deyilgan, lekin kodda rol tekshiruvi yo'q. Ilova menyusiga ta'sir qiladi; server API'lari rolni alohida tekshiradi.",
+   "source": "backend/app/routers/settings.py (update_role_permissions)"
+  },
+  {
+   "title": "Master parolini almashtirish ishlamaydi",
+   "detail": "Ilova PATCH /users/change-password-master ni chaqiradi, serverda bunday yo'l yo'q.",
+   "source": "app/lib/ui/master_permissions_screen.dart:133"
+  },
+  {
+   "title": "Ruxsat kaliti yo'q bo'lsa «ruxsat bor» deb olinadi",
+   "detail": "RolePermissionsStore.can kalit topilmasa true qaytaradi: kassir va ish boshqaruvchida 'studio' kaliti yo'q, shuning uchun AI REKLAMA STUDIO menyusi ularga ko'rinadi.",
+   "source": "app/lib/data/role_permissions_store.dart (can, _defaultPermissions)"
+  },
+  {
+   "title": "/setup-db ochiq",
+   "detail": "Baza bo'sh bo'lsagina ishlaydi va javobda boshlang'ich parollarni qaytaradi; ma'lumot bor bazada hech narsa qilmaydi.",
+   "source": "backend/app/main.py (setup_db)"
+  }
+ ],
+ "stats": {
+  "api": 118,
+  "tables": 21,
+  "modules": 17
+ }
+}
