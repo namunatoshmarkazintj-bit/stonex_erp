@@ -127,7 +127,7 @@ def ask(data: AskIn, db: Session = Depends(get_db), user: m.User = Depends(_only
             ai = NamunaAI(db, user=user)
             ai.style = ai_panel.get_pref(db, user).answer_style
             out = ai.ask(clean_q, data.previous, data.conversation_id)
-            if not data.previous and not data.conversation_id:
+            if not data.previous and not data.conversation_id and out.get("tool") == "explain_program":
                 ai_models.cache_put(user.id, clean_q, out)
         except Exception as e:  # noqa: BLE001 — xato jurnalga yoziladi, foydalanuvchiga tushunarli javob
             db.rollback()

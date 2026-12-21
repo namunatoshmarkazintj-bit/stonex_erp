@@ -352,10 +352,10 @@ class Phase5IntegrationTests(unittest.TestCase):
                                         headers=self._hdr(admin=False))
                 self.assertEqual(r.status_code, 403)
 
-        # Performance Cache: takroriy so'rov keshdan tezkor qaytadi
+        # Performance Cache: takroriy statik so'rov keshdan tezkor qaytadi (jonli DB raqamlari keshlanmaydi)
         ai_models.cache_clear()
-        self.client.post("/ai/ask", json={"question": "Umumiy hisobot"}, headers=self._hdr())
-        self.client.post("/ai/ask", json={"question": "Umumiy hisobot"}, headers=self._hdr())
+        self.client.post("/ai/ask", json={"question": "Dasturda qanday bo'limlar bor?"}, headers=self._hdr())
+        self.client.post("/ai/ask", json={"question": "Dasturda qanday bo'limlar bor?"}, headers=self._hdr())
         stats = self.client.get("/ai/models", headers=self._hdr()).json()["usage"]
         self.assertGreaterEqual(stats["cache_hits"], 1)
 

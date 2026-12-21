@@ -882,40 +882,50 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
                 ],
               ),
             ),
-          Row(
+          Wrap(
+            spacing: 2,
+            runSpacing: 2,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               IconButton(
                 tooltip: 'AI boshqaruv paneli',
+                visualDensity: VisualDensity.compact,
                 onPressed: () => NamunaAiPanelDialog.show(context),
                 icon: Icon(Icons.insights_rounded, color: context.mutedColor),
               ),
               IconButton(
                 tooltip: 'Avtonom agent va avtomatlashtirish',
+                visualDensity: VisualDensity.compact,
                 onPressed: () => NamunaAiAutomationDialog.show(context),
                 icon: Icon(Icons.smart_toy_rounded, color: context.mutedColor),
               ),
               IconButton(
                 tooltip: 'Enterprise AI Ecosystem (Multi-Agent)',
+                visualDensity: VisualDensity.compact,
                 onPressed: () => NamunaAiEnterpriseDialog.show(context),
                 icon: Icon(Icons.hub_rounded, color: context.mutedColor),
               ),
               IconButton(
                 tooltip: 'Savollar tarixi',
+                visualDensity: VisualDensity.compact,
                 onPressed: () => NamunaAiHistoryDialog.show(context),
                 icon: Icon(Icons.history_rounded, color: context.mutedColor),
               ),
               IconButton(
                 tooltip: 'Rasm / Hujjat yuklash (Visual AI)',
+                visualDensity: VisualDensity.compact,
                 onPressed: _busy ? null : _pickImageForVision,
                 icon: Icon(Icons.image_search_rounded, color: context.mutedColor),
               ),
               IconButton(
                 tooltip: 'Ovozli buyruq',
+                visualDensity: VisualDensity.compact,
                 onPressed: _busy ? null : _openVoiceDialog,
                 icon: Icon(Icons.mic_rounded, color: context.mutedColor),
               ),
               IconButton(
                 tooltip: _ttsEnabled ? 'Ovozli javob yoqilgan' : 'Ovozli javob o‘chirilgan',
+                visualDensity: VisualDensity.compact,
                 onPressed: () {
                   setState(() => _ttsEnabled = !_ttsEnabled);
                   if (!_ttsEnabled) VoiceService.stop();
@@ -928,10 +938,16 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
               if (_messages.isNotEmpty)
                 IconButton(
                   tooltip: 'Suhbatni tozalash',
+                  visualDensity: VisualDensity.compact,
                   onPressed: _busy ? null : _newConversation,
                   icon: Icon(Icons.delete_sweep_outlined,
                       color: context.mutedColor),
                 ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
               Expanded(
                 child: TextField(
                   controller: _input,
