@@ -1,0 +1,1076 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+
+import '../../data/api_client.dart';
+import '../../domain/studio_models.dart';
+import 'studio_theme.dart';
+
+/// Studio bosh sahifasi: mahsulotlar lentasi, 3D ko'rinish, old/orqa rasmlari
+/// va kafel / kerama granit qanday yotqizilishi (qatlamlar).
+class StudioShowcase extends StatefulWidget {
+  const StudioShowcase({super.key, required this.load, this.onOpenCatalog});
+
+  final Future<List<StudioCatalogItem>> Function() load;
+
+  /// Rasmi yo'q mahsulot uchun «Katalogda rasm qo'shish» tugmasi
+  final VoidCallback? onOpenCatalog;
+
+  @override
+  State<StudioShowcase> createState() => _StudioShowcaseState();
+}
+
+class _StudioShowcaseState extends State<StudioShowcase> {
+  static const _tileWidth = 168.0;
+  final _strip = ScrollController();
+  List<StudioCatalogItem>? _items;
+  Object? _error;
+  int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _strip.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() => _error = null);
+    try {
+      final list = await widget.load();
+      // Rasmi borlari oldinda: ko'rgazma bo'sh ko'rinmasin
+      list.sort((a, b) {
+        final ra = _score(a), rb = _score(b);
+        return ra != rb ? rb.compareTo(ra) : a.name.compareTo(b.name);
+      });
+      if (mounted) setState(() => _items = list);
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
+  }
+
+  static int _score(StudioCatalogItem p) =>
+      (_ok(p.primaryImage) ? 2 : 0) + (_ok(p.backImageUrl) ? 1 : 0);
+
+  void _select(int i) {
+    final items = _items;
+    if (items == null || items.isEmpty) return;
+    final next = (i + items.length) % items.length;
+    setState(() => _index = next);
+    if (_strip.hasClients) {
+      final pos = _strip.position;
+      final target =
+          (next * (_tileWidth + 10) - (pos.viewportDimension - _tileWidth) / 2)
+              .clamp(0.0, pos.maxScrollExtent);
+      _strip.animateTo(target,
+          duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = _items;
+    if (_error != null) {
+      return _Frame(
+        child: Column(children: [
+          Text('Mahsulotlarni yuklab bo‘lmadi',
+              style: TextStyle(color: context.mutedColor)),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+              onPressed: _load,
+              icon: const Icon(Icons.refresh_rounded, size: 16),
+              label: const Text('Qayta urinish')),
+        ]),
+      );
+    }
+    if (items == null) {
+      return const _Frame(
+          height: 320, child: Center(child: CircularProgressIndicator()));
+    }
+    if (items.isEmpty) {
+      return _Frame(
+          child: Text('Katalogda hali mahsulot yo‘q',
+              style: TextStyle(color: context.mutedColor)));
+    }
+    final p = items[_index.clamp(0, items.length - 1)];
+    final usage = UsageLayers.forCategory(p.category);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildStrip(context, items),
+        const SizedBox(height: 16),
+        LayoutBuilder(builder: (context, c) {
+          final wide = c.maxWidth >= 980;
+          final stage = _Stage(
+            key: ValueKey(p.productId),
+            product: p,
+            onPrev: () => _select(_index - 1),
+            onNext: () => _select(_index + 1),
+            position: '${_index + 1} / ${items.length}',
+          );
+          final views = _Views(product: p, onOpenCatalog: widget.onOpenCatalog);
+          if (!wide) {
+            return Column(children: [stage, const SizedBox(height: 14), views]);
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(flex: 5, child: stage),
+              const SizedBox(width: 16),
+              Expanded(flex: 3, child: views),
+            ],
+          );
+        }),
+        if (usage != null) ...[
+          const SizedBox(height: 16),
+          _UsagePanel(
+              key: ValueKey('usage-${p.productId}'), product: p, usage: usage),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildStrip(BuildContext context, List<StudioCatalogItem> items) {
+    Widget arrow(IconData icon, String tip, VoidCallback onTap) => SizedBox(
+          width: 40,
+          height: 96,
+          child: OutlinedButton(
+            onPressed: onTap,
+            style: OutlinedButton.styleFrom(
+              padding: EdgeInsets.zero,
+              side: BorderSide(color: context.goldBorder),
+              foregroundColor: context.goldInk,
+            ),
+            child: Tooltip(message: tip, child: Icon(icon, size: 20)),
+          ),
+        );
+
+    return Row(
+      children: [
+        arrow(Icons.chevron_left_rounded, 'Oldingi mahsulot',
+            () => _select(_index - 1)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: SizedBox(
+            height: 96,
+            child: ListView.separated(
+              controller: _strip,
+              scrollDirection: Axis.horizontal,
+              itemCount: items.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (context, i) {
+                final p = items[i];
+                final sel = i == _index;
+                return InkWell(
+                  key: ValueKey('strip-${p.productId}'),
+                  onTap: () => _select(i),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    width: _tileWidth,
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: sel ? context.goldWash : context.cardColor,
+                      borderRadius: BorderRadius.circular(2),
+                      border: Border.all(
+                          color: sel ? context.gold : context.borderColor,
+                          width: sel ? 1.6 : 1),
+                    ),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 54,
+                          height: 78,
+                          child: _Photo(url: p.primaryImage, compact: true),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                (p.category ?? '').toUpperCase(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 9,
+                                    letterSpacing: 1.2,
+                                    color: context.goldInk),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(p.name,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: studioHeading(context, 13.5)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        arrow(Icons.chevron_right_rounded, 'Keyingi mahsulot',
+            () => _select(_index + 1)),
+      ],
+    );
+  }
+}
+
+bool _ok(String? url) {
+  final u = (url ?? '').trim();
+  return u.startsWith('http') ||
+      u.startsWith('/uploads/') ||
+      u.startsWith('uploads/');
+}
+
+class _Frame extends StatelessWidget {
+  const _Frame({required this.child, this.height});
+  final Widget child;
+  final double? height;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: height,
+        width: double.infinity,
+        padding: const EdgeInsets.all(28),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: context.cardColor,
+          borderRadius: BorderRadius.circular(2),
+          border: Border.all(color: context.borderColor),
+        ),
+        child: child,
+      );
+}
+
+/// Serverdagi rasm; bo'lmasa toshga o'xshash bo'sh fon.
+class _Photo extends StatelessWidget {
+  const _Photo(
+      {required this.url,
+      this.compact = false,
+      this.fit = BoxFit.cover,
+      this.label});
+  final String? url;
+  final bool compact;
+  final BoxFit fit;
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) {
+    final empty = Container(
+      color: context.stageColor,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.all(8),
+      child: compact
+          ? Icon(Icons.image_not_supported_outlined,
+              size: 18, color: context.mutedColor)
+          : Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.image_not_supported_outlined,
+                  size: 28, color: context.mutedColor),
+              if (label != null) ...[
+                const SizedBox(height: 6),
+                Text(label!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12, color: context.mutedColor)),
+              ],
+            ]),
+    );
+    if (!_ok(url)) return empty;
+    return Image.network(
+      ApiClient.resolveUrl(url),
+      fit: fit,
+      width: double.infinity,
+      height: double.infinity,
+      errorBuilder: (_, __, ___) => empty,
+    );
+  }
+}
+
+/// O'lchamlar matnidan («60x120 sm • qalinlik 2 sm») bo'yi, eni va qalinligi.
+({double length, double width, double thickness}) parseStudioSize(
+    String? dims, String? category) {
+  final s = (dims ?? '').toLowerCase().replaceAll(',', '.');
+  final m = RegExp(r'(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)').firstMatch(s);
+  final t = RegExp(r'qalinlik\s*(\d+(?:\.\d+)?)').firstMatch(s);
+  final cat = (category ?? '').toLowerCase();
+  final defThick =
+      cat.contains('kafel') ? 0.8 : (cat.contains('kerama') ? 1.0 : 2.0);
+  return (
+    length: double.tryParse(m?.group(1) ?? '') ?? 60,
+    width: double.tryParse(m?.group(2) ?? '') ?? 60,
+    thickness: double.tryParse(t?.group(1) ?? '') ?? defThick,
+  );
+}
+
+class _Stage extends StatelessWidget {
+  const _Stage({
+    super.key,
+    required this.product,
+    required this.onPrev,
+    required this.onNext,
+    required this.position,
+  });
+  final StudioCatalogItem product;
+  final VoidCallback onPrev, onNext;
+  final String position;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = product;
+    Widget side(IconData icon, VoidCallback onTap, String tip) => Material(
+          color: Colors.black.withValues(alpha: 0.35),
+          shape: const CircleBorder(),
+          child: IconButton(
+            tooltip: tip,
+            onPressed: onTap,
+            icon: Icon(icon, color: Colors.white),
+          ),
+        );
+
+    return Container(
+      height: 480,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: StudioColors.night,
+        borderRadius: BorderRadius.circular(2),
+        border: Border.all(color: context.goldBorder),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Orqa fon: mahsulotning o'z rasmi, xiralashtirilgan
+          if (_ok(p.primaryImage))
+            Opacity(
+              opacity: 0.45,
+              child: ImageFiltered(
+                imageFilter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                child: _Photo(url: p.primaryImage),
+              ),
+            ),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: Alignment(0, -0.2),
+                radius: 1.0,
+                colors: [Color(0x22D4AF37), Color(0xCC080808)],
+              ),
+            ),
+          ),
+          // Polga tushgan soya
+          const Align(
+            alignment: Alignment(0, 0.72),
+            child: SizedBox(
+              width: 300,
+              height: 40,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                      colors: [Color(0x99000000), Color(0x00000000)]),
+                ),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            top: 46,
+            bottom: 70,
+            child: Product3DViewer(product: p),
+          ),
+          Positioned(
+            left: 18,
+            top: 16,
+            child: Text('3D KO‘RINISH',
+                style: TextStyle(
+                    fontSize: 11,
+                    letterSpacing: 2.4,
+                    color: StudioColors.gold.withValues(alpha: 0.95))),
+          ),
+          Positioned(
+            right: 18,
+            top: 14,
+            child: Text(position,
+                style: const TextStyle(fontSize: 12, color: Colors.white70)),
+          ),
+          Positioned(
+            left: 10,
+            top: 0,
+            bottom: 60,
+            child: Center(
+                child: side(Icons.chevron_left_rounded, onPrev, 'Oldingi')),
+          ),
+          Positioned(
+            right: 10,
+            top: 0,
+            bottom: 60,
+            child: Center(
+                child: side(Icons.chevron_right_rounded, onNext, 'Keyingi')),
+          ),
+          Positioned(
+            left: 20,
+            right: 20,
+            bottom: 16,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(p.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: studioHeading(context, 22)
+                              .copyWith(color: Colors.white)),
+                      const SizedBox(height: 2),
+                      Text(
+                        [p.category, p.dimensions, p.color]
+                            .where((x) => (x ?? '').trim().isNotEmpty)
+                            .join(' • '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 12.5, color: Colors.white70),
+                      ),
+                    ],
+                  ),
+                ),
+                const Text('Aylantirish uchun suring',
+                    style: TextStyle(fontSize: 11, color: Colors.white54)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Plitani 3D quti qilib chizadi: old, orqa va 4 ta qirra. Sichqoncha/barmoq bilan aylanadi.
+class Product3DViewer extends StatefulWidget {
+  const Product3DViewer({super.key, required this.product});
+  final StudioCatalogItem product;
+
+  @override
+  State<Product3DViewer> createState() => _Product3DViewerState();
+}
+
+class _Product3DViewerState extends State<Product3DViewer>
+    with SingleTickerProviderStateMixin {
+  double _rx = -0.28, _ry = 0.62;
+  late final AnimationController _anim = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 650));
+  double _fromX = 0, _fromY = 0, _toX = 0, _toY = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _anim.addListener(() {
+      final t = Curves.easeInOutCubic.transform(_anim.value);
+      setState(() {
+        _rx = _fromX + (_toX - _fromX) * t;
+        _ry = _fromY + (_toY - _fromY) * t;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
+  void _turnTo(double x, double y) {
+    // Eng qisqa yo'l bilan aylanish
+    const twoPi = 2 * math.pi;
+    var target = y;
+    while (target - _ry > math.pi) {
+      target -= twoPi;
+    }
+    while (_ry - target > math.pi) {
+      target += twoPi;
+    }
+    _fromX = _rx;
+    _fromY = _ry;
+    _toX = x;
+    _toY = target;
+    _anim.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.product;
+    final size = parseStudioSize(p.dimensions, p.category);
+    return LayoutBuilder(builder: (context, c) {
+      // Ekranga sig'adigan o'lcham (plita nisbati saqlanadi)
+      final maxW = math.min(c.maxWidth * 0.5, 300.0);
+      final maxH = c.maxHeight * 0.78;
+      var w = maxW;
+      var h = w * size.length / size.width;
+      if (h > maxH) {
+        h = maxH;
+        w = h * size.width / size.length;
+      }
+      final d = (w * size.thickness / size.width).clamp(9.0, 34.0);
+
+      final front = _ok(p.primaryImage) ? p.primaryImage : null;
+      final back = _ok(p.backImageUrl) ? p.backImageUrl : null;
+      final edge = _ok(p.sideImageUrl) ? p.sideImageUrl : null;
+
+      final view = Matrix4.identity()
+        ..setEntry(3, 2, 0.0011)
+        ..rotateX(_rx)
+        ..rotateY(_ry);
+
+      // (ko'rinish matritsasi, yuz kengligi, yuz balandligi, yuz mazmuni)
+      final faces = <(Matrix4, double, double, Widget)>[
+        (
+          Matrix4.translationValues(0, 0, -d / 2),
+          w,
+          h,
+          _face(front, null, StudioColors.goldDeep)
+        ),
+        (
+          Matrix4.translationValues(0, 0, d / 2)..rotateY(math.pi),
+          w,
+          h,
+          _face(back ?? front, back == null ? 'Orqa rasmi yo‘q' : null,
+              const Color(0xFF4A4436),
+              dim: back == null)
+        ),
+        (
+          Matrix4.translationValues(w / 2, 0, 0)..rotateY(-math.pi / 2),
+          d,
+          h,
+          _edge(edge)
+        ),
+        (
+          Matrix4.translationValues(-w / 2, 0, 0)..rotateY(math.pi / 2),
+          d,
+          h,
+          _edge(edge)
+        ),
+        (
+          Matrix4.translationValues(0, -h / 2, 0)..rotateX(-math.pi / 2),
+          w,
+          d,
+          _edge(edge)
+        ),
+        (
+          Matrix4.translationValues(0, h / 2, 0)..rotateX(math.pi / 2),
+          w,
+          d,
+          _edge(edge)
+        ),
+      ];
+
+      final visible = <(double, Widget)>[];
+      for (final (local, fw, fh, child) in faces) {
+        final m = view.multiplied(local);
+        // Yuzning tashqi normali (0,0,-1): kuzatuvchiga qarasa ko'rinadi
+        // m * (0,0,-1) ning z qismi = -m[2][2]
+        if (-m.entry(2, 2) >= -0.02) continue;
+        final depth = m.entry(2, 3);
+        visible.add((
+          depth,
+          Transform(
+            alignment: Alignment.center,
+            transform: m,
+            child: SizedBox(width: fw, height: fh, child: child),
+          ),
+        ));
+      }
+      visible.sort((a, b) => b.$1.compareTo(a.$1));
+
+      return Stack(
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onPanStart: (_) => _anim.stop(),
+              onPanUpdate: (e) => setState(() {
+                _ry += e.delta.dx * 0.012;
+                _rx = (_rx - e.delta.dy * 0.012).clamp(-1.2, 1.2);
+              }),
+              child: Center(
+                child: SizedBox(
+                  width: w,
+                  height: h,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    alignment: Alignment.center,
+                    children: [for (final f in visible) f.$2],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            right: 16,
+            top: 0,
+            child: Column(
+              children: [
+                _preset('Old', () => _turnTo(-0.05, 0)),
+                _preset('Orqa', () => _turnTo(-0.05, math.pi)),
+                _preset('Yon', () => _turnTo(-0.15, math.pi / 2 - 0.12)),
+                _preset('3D', () => _turnTo(-0.28, 0.62)),
+              ],
+            ),
+          ),
+        ],
+      );
+    });
+  }
+
+  Widget _preset(String label, VoidCallback onTap) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: SizedBox(
+          width: 52,
+          height: 28,
+          child: OutlinedButton(
+            onPressed: onTap,
+            style: OutlinedButton.styleFrom(
+              padding: EdgeInsets.zero,
+              foregroundColor: Colors.white,
+              side: const BorderSide(color: Color(0x66D4AF37)),
+              backgroundColor: Colors.black.withValues(alpha: 0.3),
+              textStyle: const TextStyle(fontSize: 11.5),
+            ),
+            child: Text(label),
+          ),
+        ),
+      );
+
+  Widget _face(String? url, String? note, Color fallback, {bool dim = false}) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: fallback,
+        border: Border.all(color: const Color(0x33FFFFFF), width: 0.6),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (url != null) _Photo(url: url),
+          if (dim) const ColoredBox(color: Color(0xB3000000)),
+          if (url == null || note != null)
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: Text(note ?? 'Rasm yo‘q',
+                    textAlign: TextAlign.center,
+                    style:
+                        const TextStyle(color: Colors.white70, fontSize: 12)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _edge(String? url) => DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFF8C8577), Color(0xFF5E584C), Color(0xFF8C8577)],
+          ),
+        ),
+        child: url == null ? null : _Photo(url: url),
+      );
+}
+
+class _Views extends StatelessWidget {
+  const _Views({required this.product, this.onOpenCatalog});
+  final StudioCatalogItem product;
+  final VoidCallback? onOpenCatalog;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = product;
+    Widget card(String title, String? url, String missing) => Container(
+          decoration: BoxDecoration(
+            color: context.cardColor,
+            borderRadius: BorderRadius.circular(2),
+            border: Border.all(color: context.borderColor),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+                child: Text(title.toUpperCase(), style: studioEyebrow(context)),
+              ),
+              SizedBox(
+                height: 188,
+                child: _Photo(url: url, fit: BoxFit.contain, label: missing),
+              ),
+            ],
+          ),
+        );
+    final noBack = !_ok(p.backImageUrl);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        card('Old tomoni', p.primaryImage, 'Old tomoni rasmi yuklanmagan'),
+        const SizedBox(height: 12),
+        card('Orqa tomoni', p.backImageUrl, 'Orqa tomoni rasmi yuklanmagan'),
+        if (noBack && onOpenCatalog != null) ...[
+          const SizedBox(height: 8),
+          TextButton.icon(
+            onPressed: onOpenCatalog,
+            icon: const Icon(Icons.add_photo_alternate_outlined, size: 16),
+            label: const Text('Katalogda rasm qo‘shish'),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Bitta qatlam: nomi, taxminiy qalinligi, rangi va naqshi.
+class UsageLayer {
+  const UsageLayer(this.name, this.thickness, this.color, this.pattern);
+  final String name;
+  final String thickness;
+  final Color color;
+  final LayerPattern pattern;
+}
+
+enum LayerPattern { brick, concrete, membrane, adhesive, product }
+
+class UsageLayers {
+  const UsageLayers(this.title, this.subtitle, this.wall, this.layers);
+  final String title;
+  final String subtitle;
+
+  /// true: devorga (qatlamlar yonma-yon), false: polga (ustma-ust)
+  final bool wall;
+
+  /// Ichkaridan tashqariga (asosdan mahsulotgacha)
+  final List<UsageLayer> layers;
+
+  static UsageLayers? forCategory(String? category) {
+    final c = (category ?? '').toLowerCase();
+    if (c.contains('kerama') || c.contains('keramogranit')) {
+      return const UsageLayers(
+        'Kerama granit polga qanday yotqiziladi',
+        'Beton asosdan boshlab qatlamlar (taxminiy qalinliklar)',
+        false,
+        [
+          UsageLayer('Beton asos (styajka)', '30–50 mm', Color(0xFF9A968E),
+              LayerPattern.concrete),
+          UsageLayer('Gidroizolyatsiya', '1–2 mm', Color(0xFF2E6FA8),
+              LayerPattern.membrane),
+          UsageLayer('Plitka kleyi', '5–10 mm', Color(0xFFD9D4C7),
+              LayerPattern.adhesive),
+          UsageLayer('Kerama granit', '8–12 mm', StudioColors.goldDeep,
+              LayerPattern.product),
+        ],
+      );
+    }
+    if (c.contains('kafel')) {
+      return const UsageLayers(
+        'Kafel devorga qanday yopishtiriladi',
+        'Devordan boshlab qatlamlar (taxminiy qalinliklar)',
+        true,
+        [
+          UsageLayer('Devor (g‘isht / beton)', '—', Color(0xFFA0583F),
+              LayerPattern.brick),
+          UsageLayer('Maxsus gidroizolyatsiya', '1–2 mm', Color(0xFF2E6FA8),
+              LayerPattern.membrane),
+          UsageLayer('Kafel kleyi', '3–6 mm', Color(0xFFD9D4C7),
+              LayerPattern.adhesive),
+          UsageLayer(
+              'Kafel', '6–9 mm', StudioColors.goldDeep, LayerPattern.product),
+        ],
+      );
+    }
+    return null;
+  }
+}
+
+class _UsagePanel extends StatefulWidget {
+  const _UsagePanel({super.key, required this.product, required this.usage});
+  final StudioCatalogItem product;
+  final UsageLayers usage;
+
+  @override
+  State<_UsagePanel> createState() => _UsagePanelState();
+}
+
+class _UsagePanelState extends State<_UsagePanel> {
+  bool _exploded = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final u = widget.usage;
+    final legend = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < u.layers.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Row(
+              children: [
+                Container(
+                  width: 26,
+                  height: 26,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: u.layers[i].color,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                  child: Text('${i + 1}',
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12)),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    i == u.layers.length - 1
+                        ? widget.product.name
+                        : u.layers[i].name,
+                    style: TextStyle(fontSize: 14, color: context.inkColor),
+                  ),
+                ),
+                Text(u.layers[i].thickness,
+                    style:
+                        TextStyle(fontSize: 12.5, color: context.mutedColor)),
+              ],
+            ),
+          ),
+        const SizedBox(height: 4),
+        OutlinedButton.icon(
+          onPressed: () => setState(() => _exploded = !_exploded),
+          icon: Icon(_exploded ? Icons.compress_rounded : Icons.expand_rounded,
+              size: 16),
+          label:
+              Text(_exploded ? 'Qatlamlarni yig‘ish' : 'Qatlamlarni ajratish'),
+        ),
+      ],
+    );
+
+    final diagram = SizedBox(
+      height: 300,
+      child: LayerStack(
+        layers: u.layers,
+        wall: u.wall,
+        exploded: _exploded,
+        productImage: _ok(widget.product.primaryImage)
+            ? widget.product.primaryImage
+            : null,
+      ),
+    );
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: context.cardColor,
+        borderRadius: BorderRadius.circular(2),
+        border: Border.all(color: context.borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('QANDAY ISHLATILADI', style: studioEyebrow(context)),
+          const SizedBox(height: 6),
+          Text(u.title, style: studioHeading(context, 20)),
+          const SizedBox(height: 2),
+          Text(u.subtitle,
+              style: TextStyle(fontSize: 12.5, color: context.mutedColor)),
+          const SizedBox(height: 14),
+          LayoutBuilder(builder: (context, c) {
+            if (c.maxWidth < 760) {
+              return Column(
+                  children: [diagram, const SizedBox(height: 12), legend]);
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(flex: 3, child: diagram),
+                const SizedBox(width: 24),
+                Expanded(flex: 2, child: legend),
+              ],
+            );
+          }),
+        ],
+      ),
+    );
+  }
+}
+
+/// Qatlamlarni 3D tekisliklar qilib, bir-biridan ajratib ko'rsatadi.
+class LayerStack extends StatelessWidget {
+  const LayerStack({
+    super.key,
+    required this.layers,
+    required this.wall,
+    required this.exploded,
+    this.productImage,
+  });
+  final List<UsageLayer> layers;
+  final bool wall;
+  final bool exploded;
+  final String? productImage;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, c) {
+      final side = math.min(c.maxHeight * 0.62, 190.0);
+      final gap = exploded ? side * 0.42 : side * 0.07;
+      final base = Matrix4.identity()..setEntry(3, 2, 0.0012);
+      if (wall) {
+        base
+          ..rotateX(-0.12)
+          ..rotateY(0.85);
+      } else {
+        base
+          ..rotateX(1.0)
+          ..rotateZ(0.7);
+      }
+      final n = layers.length;
+      return Center(
+        child: SizedBox(
+          width: side,
+          height: side,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              for (var i = 0; i < n; i++)
+                TweenAnimationBuilder<double>(
+                  key: ValueKey('layer-$i'),
+                  tween: Tween(end: (i - (n - 1) / 2) * gap),
+                  duration: const Duration(milliseconds: 450),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, offset, child) => Transform(
+                    alignment: Alignment.center,
+                    // Asos uzoqda, mahsulot kuzatuvchiga eng yaqin
+                    transform: base.multiplied(Matrix4.translationValues(
+                        0, 0, wall ? -offset : offset)),
+                    child: child,
+                  ),
+                  child: _LayerPlane(
+                      layer: layers[i], index: i + 1, image: productImage),
+                ),
+            ],
+          ),
+        ),
+      );
+    });
+  }
+}
+
+class _LayerPlane extends StatelessWidget {
+  const _LayerPlane({required this.layer, required this.index, this.image});
+  final UsageLayer layer;
+  final int index;
+  final String? image;
+
+  @override
+  Widget build(BuildContext context) {
+    final isProduct = layer.pattern == LayerPattern.product;
+    return Container(
+      decoration: BoxDecoration(
+        color: layer.color.withValues(alpha: isProduct ? 1 : 0.92),
+        border:
+            Border.all(color: Colors.white.withValues(alpha: 0.55), width: 1.2),
+        boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 14)],
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (isProduct && image != null)
+            _Photo(url: image)
+          else
+            CustomPaint(painter: _PatternPainter(layer.pattern)),
+          Align(
+            alignment: Alignment.topLeft,
+            child: Container(
+              margin: const EdgeInsets.all(6),
+              width: 22,
+              height: 22,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(
+                  color: Color(0xCC000000), shape: BoxShape.circle),
+              child: Text('$index',
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PatternPainter extends CustomPainter {
+  _PatternPainter(this.pattern);
+  final LayerPattern pattern;
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final line = Paint()
+      ..color = const Color(0x59FFFFFF)
+      ..strokeWidth = 1.2
+      ..style = PaintingStyle.stroke;
+    switch (pattern) {
+      case LayerPattern.brick:
+        final rowH = s.height / 8;
+        for (var r = 0; r < 8; r++) {
+          final y = r * rowH;
+          canvas.drawLine(Offset(0, y), Offset(s.width, y), line);
+          final shift = r.isEven ? 0.0 : s.width / 6;
+          for (var x = shift; x < s.width; x += s.width / 3) {
+            canvas.drawLine(Offset(x, y), Offset(x, y + rowH), line);
+          }
+        }
+      case LayerPattern.concrete:
+        final dot = Paint()..color = Colors.black.withValues(alpha: 0.22);
+        final rnd = math.Random(7);
+        for (var i = 0; i < 160; i++) {
+          canvas.drawCircle(
+              Offset(rnd.nextDouble() * s.width, rnd.nextDouble() * s.height),
+              rnd.nextDouble() * 1.8 + 0.4,
+              dot);
+        }
+      case LayerPattern.membrane:
+        for (var x = -s.height; x < s.width; x += 14) {
+          canvas.drawLine(Offset(x, s.height), Offset(x + s.height, 0), line);
+        }
+      case LayerPattern.adhesive:
+        // Tishli shpatel izlari
+        final ridge = Paint()
+          ..color = Colors.black.withValues(alpha: 0.18)
+          ..strokeWidth = 4;
+        for (var y = 8.0; y < s.height; y += 14) {
+          canvas.drawLine(Offset(4, y), Offset(s.width - 4, y), ridge);
+        }
+      case LayerPattern.product:
+        final grid = s.width / 2;
+        for (var x = grid; x < s.width; x += grid) {
+          canvas.drawLine(Offset(x, 0), Offset(x, s.height), line);
+        }
+        for (var y = grid; y < s.height; y += grid) {
+          canvas.drawLine(Offset(0, y), Offset(s.width, y), line);
+        }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PatternPainter old) => old.pattern != pattern;
+}

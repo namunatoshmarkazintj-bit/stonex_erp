@@ -14,6 +14,7 @@ import 'studio_customers_tab.dart';
 import 'studio_designer_tab.dart';
 import 'studio_finished_tab.dart';
 import 'studio_gallery_tab.dart';
+import 'studio_showcase.dart';
 import 'studio_theme.dart';
 
 class AiReklamaStudioScreen extends StatefulWidget {
@@ -371,35 +372,9 @@ class _AiReklamaStudioScreenState extends State<AiReklamaStudioScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final cards = [
-                _statCard(context, 'Katalogdagi tovarlar', '${d.catalogCount}',
-                    Icons.inventory_2_rounded),
-                _statCard(context, '3 tomonlama rasm', '${d.with3dViewsCount}',
-                    Icons.view_in_ar_rounded),
-                _statCard(context, 'Tayyor mahsulotlar',
-                    '${d.finishedProductsCount}', Icons.architecture_rounded),
-                _statCard(context, 'Yaratilgan dizaynlar', '${d.designsCount}',
-                    Icons.auto_awesome_rounded),
-                _statCard(context, 'Mijozga biriktirilgan',
-                    '${d.linkedCustomersCount}', Icons.people_alt_rounded),
-                _statCard(context, 'Reklama posterlari', '${d.adPostersCount}',
-                    Icons.campaign_rounded),
-              ];
-              final cols = constraints.maxWidth >= 1150
-                  ? 6
-                  : (constraints.maxWidth >= 700 ? 3 : 2);
-              final cardWidth = (constraints.maxWidth - (cols - 1) * 14) / cols;
-              return Wrap(
-                spacing: 14,
-                runSpacing: 14,
-                children: [
-                  for (final c in cards)
-                    SizedBox(width: cardWidth, height: 104, child: c),
-                ],
-              );
-            },
+          StudioShowcase(
+            load: () => _repo.catalog(),
+            onOpenCatalog: () => setState(() => _tab = 1),
           ),
           const SizedBox(height: 20),
           SizedBox(
@@ -495,44 +470,6 @@ class _AiReklamaStudioScreenState extends State<AiReklamaStudioScreen> {
       ),
     );
   }
-
-  Widget _statCard(
-          BuildContext context, String title, String value, IconData icon) =>
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-        decoration: BoxDecoration(
-          color: context.cardColor,
-          borderRadius: BorderRadius.circular(2),
-          border: Border.all(color: context.goldBorder),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  value.padLeft(2, '0'),
-                  style: TextStyle(
-                    fontFamily: studioSerifFont,
-                    fontSize: 30,
-                    height: 1.1,
-                    color: context.goldInk,
-                  ),
-                ),
-                Icon(icon, color: context.gold, size: 20),
-              ],
-            ),
-            Text(
-              title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, color: context.mutedColor),
-            ),
-          ],
-        ),
-      );
 
   Widget _buildSettingsTab(BuildContext context, bool canEdit) {
     final s = _settings;
