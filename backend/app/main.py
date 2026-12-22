@@ -110,7 +110,7 @@ def root():
         "status": "online",
         "docs": "/docs",
         "ping": "/ping",
-        "version": "3.2-ai-agent",
+        "version": "3.3-ai-50-agents",
     }
 
 

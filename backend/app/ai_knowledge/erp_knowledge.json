@@ -1,7 +1,7 @@
 {
  "schema_version": 2,
- "generated_at": "2026-12-22T06:15:25+00:00",
- "server_version": "3.2-ai-agent",
+ "generated_at": "2026-12-22T09:08:37+00:00",
+ "server_version": "3.3-ai-50-agents",
  "roles": [
   {
    "code": "master",
