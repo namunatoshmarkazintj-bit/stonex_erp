@@ -94,15 +94,20 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
     'Omborni och',
   ];
 
+  static final Map<int, List<Map<String, dynamic>>> _savedSessions = {};
+
   final _input = TextEditingController();
   final _scroll = ScrollController();
   final _focus = FocusNode();
   bool _busy = false;
   bool _ttsEnabled = false;
+  bool _historyOpen = false; // Doim yopiq tursin, faqat admin ochganda ochiladi
   Uint8List? _pendingImageBytes;
   String? _pendingImageName;
 
   List<_Message> get _messages => _history.putIfAbsent(widget.userId, () => []);
+  List<Map<String, dynamic>> get _sessions =>
+      _savedSessions.putIfAbsent(widget.userId, () => []);
 
   @override
   void initState() {
@@ -203,8 +208,19 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
     }
   }
 
-  /// Yangi suhbat: ekran tozalanadi va serverdagi qisqa xotira (oldingi so'rov filtrlari) ham unutiladi.
+  /// Yangi suhbat: joriy suhbatni tarixga saqlab, yangi toza suhbat ochadi.
   void _newConversation() {
+    if (_messages.isNotEmpty) {
+      final firstUser = _messages.firstWhere((m) => m.isUser,
+          orElse: () => _messages.first);
+      _sessions.insert(0, {
+        'id': _conversationId,
+        'title': firstUser.text.replaceAll('\n', ' '),
+        'time': DateTime.now(),
+        'messages': List<_Message>.from(_messages),
+      });
+      if (_sessions.length > 30) _sessions.removeLast();
+    }
     final old = _conversation.remove(widget.userId);
     setState(_messages.clear);
     if (old != null && widget.ask == null) {
@@ -213,6 +229,18 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
               '/ai/context/reset?conversation_id=${Uri.encodeQueryComponent(old)}')
           .catchError((_) => null);
     }
+    _focus.requestFocus();
+  }
+
+  void _restoreSession(Map<String, dynamic> session) {
+    setState(() {
+      _messages
+        ..clear()
+        ..addAll((session['messages'] as List).cast<_Message>());
+      _conversation[widget.userId] = session['id'] as String;
+      _historyOpen = false;
+    });
+    _scrollDown(animate: false);
   }
 
   Future<void> _rateGood(int logId) async {
@@ -407,6 +435,45 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
     }
   }
 
+  Future<void> _pickDocumentForAnalysis() async {
+    final res = await FilePicker.pickFile(
+      dialogTitle: 'Hujjat tanlang (PDF, Excel, Word, CSV, TXT)',
+      type: FileType.custom,
+      allowedExtensions: ['pdf', 'xlsx', 'docx', 'csv', 'txt'],
+    );
+    if (res == null) return;
+    final bytes = await res.xFile.readAsBytes();
+    if (!mounted) return;
+    setState(() {
+      _busy = true;
+      _messages.add(_Message.user('📄 ${res.name}'));
+    });
+    _scrollDown();
+
+    _Message reply;
+    try {
+      final data = await appApiClient.uploadFile(
+        '/ai/enterprise/documents/analyze',
+        bytes,
+        res.name,
+        fields: {'question': 'Hujjatni tahlil qil'},
+      );
+      final map = Map<String, dynamic>.from(data as Map);
+      reply = _Message.ai({
+        'answer': map['summary'] ?? 'Hujjat tahlil qilindi.',
+        'understood': true,
+      });
+    } on ApiException catch (e) {
+      reply = _Message.error(e.message);
+    } catch (_) {
+      reply = _Message.error('Hujjat tahlilida xatolik yuz berdi.');
+    }
+    _messages.add(reply);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    _scrollDown();
+  }
+
   void _open(String section) {
     if (widget.onOpen(section)) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -416,17 +483,50 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
   @override
   Widget build(BuildContext context) {
     final messages = _messages;
-    return Center(
+    final narrow = MediaQuery.of(context).size.width < 720;
+    final mainArea = Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 860),
         child: Column(
           children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  alignment: WrapAlignment.end,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : _newConversation,
+                      icon: const Icon(Icons.add_comment_outlined, size: 16),
+                      label: const Text('Yangi suhbat'),
+                    ),
+                    Tooltip(
+                      message: 'Savollar tarixi',
+                      child: OutlinedButton.icon(
+                        onPressed: () =>
+                            setState(() => _historyOpen = !_historyOpen),
+                        icon: Icon(
+                          _historyOpen
+                              ? Icons.close_rounded
+                              : Icons.history_rounded,
+                          size: 16,
+                        ),
+                        label: const Text('Suhbatlar tarixi'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
             Expanded(
               child: messages.isEmpty
                   ? _buildEmpty(context)
                   : ListView.builder(
                       controller: _scroll,
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                       itemCount: messages.length + (_busy ? 1 : 0),
                       itemBuilder: (context, i) => i == messages.length
                           ? _buildTyping(context)
@@ -437,6 +537,129 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
             _buildInput(context),
           ],
         ),
+      ),
+    );
+    if (narrow) {
+      return Stack(
+        children: [
+          mainArea,
+          if (_historyOpen)
+            Positioned.fill(
+              child: GestureDetector(
+                onTap: () => setState(() => _historyOpen = false),
+                child: Container(
+                  color: Colors.black26,
+                  alignment: Alignment.centerRight,
+                  child: GestureDetector(
+                    onTap: () {},
+                    child: _buildHistorySidebar(context),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: mainArea),
+        if (_historyOpen) _buildHistorySidebar(context),
+      ],
+    );
+  }
+
+  Widget _buildHistorySidebar(BuildContext context) {
+    final sessions = _sessions;
+    return Container(
+      width: 270,
+      decoration: BoxDecoration(
+        color: context.cardColor,
+        border: Border(left: BorderSide(color: context.borderColor)),
+      ),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 8, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Suhbatlar tarixi',
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: context.inkColor,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'Yopish',
+                  onPressed: () => setState(() => _historyOpen = false),
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: sessions.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(
+                        'Saqlangan suhbatlar yo‘q.\n«Yangi suhbat» bosilganda joriy suhbat shu yerda saqlanadi.',
+                        textAlign: TextAlign.center,
+                        style:
+                            TextStyle(fontSize: 12.5, color: context.mutedColor),
+                      ),
+                    ),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.all(8),
+                    itemCount: sessions.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 4),
+                    itemBuilder: (_, i) {
+                      final s = sessions[i];
+                      final dt = s['time'] as DateTime;
+                      final hh = dt.hour.toString().padLeft(2, '0');
+                      final mm = dt.minute.toString().padLeft(2, '0');
+                      return ListTile(
+                        dense: true,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10)),
+                        leading: const Icon(Icons.chat_bubble_outline_rounded,
+                            size: 16),
+                        title: Text(
+                          '${s['title']}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: context.inkColor),
+                        ),
+                        subtitle: Text('$hh:$mm',
+                            style: TextStyle(
+                                fontSize: 11, color: context.mutedColor)),
+                        onTap: () => _restoreSession(s),
+                      );
+                    },
+                  ),
+          ),
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.all(10),
+            child: SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => NamunaAiHistoryDialog.show(context),
+                icon: const Icon(Icons.storage_rounded, size: 16),
+                label: const Text('Barcha savollar (Server)'),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -882,70 +1105,6 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
                 ],
               ),
             ),
-          Wrap(
-            spacing: 2,
-            runSpacing: 2,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              IconButton(
-                tooltip: 'AI boshqaruv paneli',
-                visualDensity: VisualDensity.compact,
-                onPressed: () => NamunaAiPanelDialog.show(context),
-                icon: Icon(Icons.insights_rounded, color: context.mutedColor),
-              ),
-              IconButton(
-                tooltip: 'Avtonom agent va avtomatlashtirish',
-                visualDensity: VisualDensity.compact,
-                onPressed: () => NamunaAiAutomationDialog.show(context),
-                icon: Icon(Icons.smart_toy_rounded, color: context.mutedColor),
-              ),
-              IconButton(
-                tooltip: 'Enterprise AI Ecosystem (Multi-Agent)',
-                visualDensity: VisualDensity.compact,
-                onPressed: () => NamunaAiEnterpriseDialog.show(context),
-                icon: Icon(Icons.hub_rounded, color: context.mutedColor),
-              ),
-              IconButton(
-                tooltip: 'Savollar tarixi',
-                visualDensity: VisualDensity.compact,
-                onPressed: () => NamunaAiHistoryDialog.show(context),
-                icon: Icon(Icons.history_rounded, color: context.mutedColor),
-              ),
-              IconButton(
-                tooltip: 'Rasm / Hujjat yuklash (Visual AI)',
-                visualDensity: VisualDensity.compact,
-                onPressed: _busy ? null : _pickImageForVision,
-                icon: Icon(Icons.image_search_rounded, color: context.mutedColor),
-              ),
-              IconButton(
-                tooltip: 'Ovozli buyruq',
-                visualDensity: VisualDensity.compact,
-                onPressed: _busy ? null : _openVoiceDialog,
-                icon: Icon(Icons.mic_rounded, color: context.mutedColor),
-              ),
-              IconButton(
-                tooltip: _ttsEnabled ? 'Ovozli javob yoqilgan' : 'Ovozli javob o‘chirilgan',
-                visualDensity: VisualDensity.compact,
-                onPressed: () {
-                  setState(() => _ttsEnabled = !_ttsEnabled);
-                  if (!_ttsEnabled) VoiceService.stop();
-                },
-                icon: Icon(
-                  _ttsEnabled ? Icons.volume_up_rounded : Icons.volume_off_rounded,
-                  color: _ttsEnabled ? const Color(0xFF10B981) : context.mutedColor,
-                ),
-              ),
-              if (_messages.isNotEmpty)
-                IconButton(
-                  tooltip: 'Suhbatni tozalash',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: _busy ? null : _newConversation,
-                  icon: Icon(Icons.delete_sweep_outlined,
-                      color: context.mutedColor),
-                ),
-            ],
-          ),
-          const SizedBox(height: 6),
           Row(
             children: [
               Expanded(
@@ -966,7 +1125,114 @@ class _NamunaAiScreenState extends State<NamunaAiScreen> {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
+              PopupMenuButton<String>(
+                tooltip: 'Qo‘shimcha ma’lumot va vositalar',
+                enabled: !_busy,
+                icon: Icon(Icons.add_circle_outline_rounded,
+                    color: context.inkColor, size: 26),
+                onSelected: (v) {
+                  switch (v) {
+                    case 'image':
+                      _pickImageForVision();
+                      break;
+                    case 'doc':
+                      _pickDocumentForAnalysis();
+                      break;
+                    case 'voice':
+                      _openVoiceDialog();
+                      break;
+                    case 'tts':
+                      setState(() => _ttsEnabled = !_ttsEnabled);
+                      if (!_ttsEnabled) VoiceService.stop();
+                      break;
+                    case 'panel':
+                      NamunaAiPanelDialog.show(context);
+                      break;
+                    case 'automation':
+                      NamunaAiAutomationDialog.show(context);
+                      break;
+                    case 'enterprise':
+                      NamunaAiEnterpriseDialog.show(context);
+                      break;
+                    case 'server_history':
+                      NamunaAiHistoryDialog.show(context);
+                      break;
+                  }
+                },
+                itemBuilder: (_) => [
+                  const PopupMenuItem(
+                    value: 'image',
+                    child: ListTile(
+                      dense: true,
+                      leading: Icon(Icons.image_search_rounded),
+                      title: Text('Rasm yuklash (Visual AI)'),
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'doc',
+                    child: ListTile(
+                      dense: true,
+                      leading: Icon(Icons.upload_file_rounded),
+                      title: Text('Hujjat yuklash (PDF, Excel, Word)'),
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'voice',
+                    child: ListTile(
+                      dense: true,
+                      leading: Icon(Icons.mic_rounded),
+                      title: Text('Ovozli buyruq'),
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'tts',
+                    child: ListTile(
+                      dense: true,
+                      leading: Icon(_ttsEnabled
+                          ? Icons.volume_up_rounded
+                          : Icons.volume_off_rounded),
+                      title: Text(_ttsEnabled
+                          ? 'Ovozli javobni o‘chirish'
+                          : 'Ovozli javobni yoqish'),
+                    ),
+                  ),
+                  const PopupMenuDivider(),
+                  const PopupMenuItem(
+                    value: 'panel',
+                    child: ListTile(
+                      dense: true,
+                      leading: Icon(Icons.insights_rounded),
+                      title: Text('AI boshqaruv paneli'),
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'automation',
+                    child: ListTile(
+                      dense: true,
+                      leading: Icon(Icons.smart_toy_rounded),
+                      title: Text('Avtonom agent va vazifalar'),
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'enterprise',
+                    child: ListTile(
+                      dense: true,
+                      leading: Icon(Icons.hub_rounded),
+                      title: Text('Enterprise AI (Multi-Agent)'),
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'server_history',
+                    child: ListTile(
+                      dense: true,
+                      leading: Icon(Icons.storage_rounded),
+                      title: Text('Server savollar tarixi'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 4),
               IconButton.filled(
                 tooltip: 'Yuborish',
                 onPressed: _busy ? null : () => _send(_input.text),
