@@ -137,6 +137,7 @@ List<_Dest> _destinationsFor(Role role,
     'AI REKLAMA STUDIO',
     Icons.auto_awesome_rounded,
     AiReklamaStudioScreen.new,
+    isGeneral: true, // menyuning pastki «GENERAL» qismida
     actionLabel: '',
   );
   final stock = _Dest('Ombor', Icons.warehouse_rounded,
@@ -173,6 +174,19 @@ List<_Dest> _destinationsFor(Role role,
   bool can(String key) => RolePermissionsStore.instance.can(role, key);
 
   if (can('dashboard')) list.add(dash);
+  if (can('pos')) list.add(pos);
+  if (can('orders')) list.add(orders);
+  if (can('deliveries')) list.add(deliveries);
+  if (can('sales')) list.add(salesHistory);
+  if (can('customers')) list.add(customers);
+  if (can('debts')) list.add(debts);
+  if (can('purchases')) list.add(purchases);
+  if (can('finance')) list.add(finance);
+  if (can('products')) list.add(products);
+  if (can('stock')) list.add(stock);
+  if (can('production')) list.add(prod);
+  if (can('users')) list.add(staff);
+  // Namuna AI va Reklama Studio menyuning pastki «GENERAL» qismida (asosiy ishga xalaqit bermasin).
   // Namuna AI faqat adminga: ruxsatlar jadvalidan ham yoqib bo'lmaydi
   if (role == Role.admin && currentUser != null) {
     list.add(_Dest(
@@ -187,22 +201,11 @@ List<_Dest> _destinationsFor(Role role,
           return true;
         },
       ),
+      isGeneral: true,
       actionLabel: '',
     ));
   }
-  if (can('pos')) list.add(pos);
-  if (can('orders')) list.add(orders);
-  if (can('deliveries')) list.add(deliveries);
-  if (can('sales')) list.add(salesHistory);
-  if (can('customers')) list.add(customers);
-  if (can('debts')) list.add(debts);
-  if (can('purchases')) list.add(purchases);
-  if (can('finance')) list.add(finance);
-  if (can('products')) list.add(products);
   if (can('studio')) list.add(aiStudio);
-  if (can('stock')) list.add(stock);
-  if (can('production')) list.add(prod);
-  if (can('users')) list.add(staff);
 
   if (list.isEmpty) {
     list.add(role == Role.ishchi ? prod : pos);
