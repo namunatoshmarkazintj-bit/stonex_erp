@@ -92,6 +92,7 @@ TOOLS: dict[str, Tool] = {t.name: t for t in [
     Tool("memory_save", "memory", "Eslab qolish (faqat o'z xotirasi)", None),
     Tool("memory_forget", "memory", "Xotiradan o'chirish (faqat o'z xotirasi)", None),
     Tool("ask_section", "navigate", "Qaysi oynani ochishni so'rash", None),
+    Tool("suggest_section", "navigate", "Bo'limni taklif qilish (oyna o'zi ochilmaydi)", None),
     Tool("open_section", "navigate", "Oynani ochish", None),
     Tool("check_update", "read", "Dastur yangilanishi", None),
     # o'zgartiradigan amallar — faqat tasdiqdan keyin

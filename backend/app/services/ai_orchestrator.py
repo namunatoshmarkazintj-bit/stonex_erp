@@ -1,4 +1,6 @@
-"""Phase 6 — Multi-Agent Architecture (9 Specialized Agents) & Inter-Agent Security Control."""
+"""Multi-Agent Architecture: 9 asosiy agent + 41 mutaxassis agent (jami 50) va agentlararo ruxsat nazorati.
+
+Mutaxassis agentlar: services/ai_agents_catalog.py. Hech bir agent bazani o'zgartirmaydi."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -8,7 +10,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from .. import models as m
-from . import ai_agent, ai_agents_domain as dom, ai_predictive, ai_security
+from . import ai_agent, ai_agents_catalog as cat, ai_agents_domain as dom, ai_predictive, ai_security
 
 
 @dataclass(frozen=True)
@@ -87,17 +89,34 @@ AGENTS: dict[str, AgentSpec] = {
 }
 
 
+def _specialist_spec(sp: "cat.Specialist") -> AgentSpec:
+    head = () if sp.department == "operations" else (sp.department,)
+    return AgentSpec(name=sp.name, title=sp.title, domains=(sp.department,),
+                     allowed_callers=("user", "director") + head, can_mutate=False)
+
+
+# Mutaxassis agentlar asosiy ro'yxatga qo'shiladi (nomlar takrorlanmaydi)
+for _sp in cat.SPECIALISTS:
+    assert _sp.name not in AGENTS, _sp.name
+    AGENTS[_sp.name] = _specialist_spec(_sp)
+assert len(AGENTS) == 50
+
+
 def list_agents() -> list[dict[str, Any]]:
-    return [
-        {
+    out = []
+    for a in AGENTS.values():
+        sp = cat.BY_NAME.get(a.name)
+        out.append({
             "name": a.name,
             "title": a.title,
             "domains": list(a.domains),
             "allowed_callers": list(a.allowed_callers),
             "can_mutate": a.can_mutate,
-        }
-        for a in AGENTS.values()
-    ]
+            "type": "specialist" if sp else "core",
+            "department": sp.department if sp else a.name,
+            "description": sp.description if sp else ", ".join(a.domains),
+        })
+    return out
 
 
 def delegate(
@@ -144,6 +163,8 @@ def delegate(
         }
     elif target_agent == "analytics":
         res = ai_predictive.forecast_sales(db)
+    elif target_agent in cat.BY_NAME:
+        res = cat.run(db, user, cat.BY_NAME[target_agent])
     else:
         res = {}
 
@@ -182,6 +203,9 @@ def director_coordinate(db: Session, user: m.User | None, command: str, period: 
 
     if not chosen:
         chosen = ["finance", "warehouse", "customer", "production"]
+    # Buyruqda aniq aytilgan mutaxassis agentlar ham (ko'pi bilan 6 ta)
+    extra = [sp.name for sp in cat.SPECIALISTS if any(k in t for k in sp.keywords)]
+    chosen += [n for n in extra if n not in chosen][:6]
 
     brief = dom.director_brief(db, period=period)
     delegated = [delegate(db, user, caller_agent="director", target_agent=ag, task=clean, period=period) for ag in chosen]

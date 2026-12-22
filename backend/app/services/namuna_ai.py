@@ -52,8 +52,10 @@ SECTION_WORDS = [
     ("dashboard", ("asosiy", "bosh", "dashboard")),
 ]
 
+# Oyna faqat BUYRUQ fe'li bo'lsa ochiladi. «bo'limini», «oynasini» kabi otlar buyruq emas:
+# «Ombor bo'limini tushuntir» oyna ochmasligi kerak.
 NAV_WORDS = {"och", "ochib", "ochgin", "oching", "ochvor", "ot", "otkaz", "otib", "otamiz", "olib",
-             "kir", "kirgiz", "kiramiz", "otkazib", "oynasini", "oynasiga", "bolimini", "bolimiga"}
+             "kir", "kirgiz", "kiramiz", "otkazib"}
 
 EXAMPLES = ["Umumiy hisobot", "Kunlik hisobot", "Muammolar bormi?", "Bugungi savdo qancha?", "Kim eng ko‘p qarzdor?",
             "Shu oydagi foyda", "Eng ko‘p sotilgan mahsulotlar", "Qaysi tovar kam qoldi?",
@@ -241,6 +243,17 @@ REFINE_WORDS = ("faqat", "shulardan", "ulardan", "bulardan", "shundan", "undan",
 TOPIC_STEMS = ("savdo", "sotuv", "sotil", "foyda", "qarz", "nasiya", "ombor", "qoldi", "mahsulot", "tovar", "mijoz",
                "klient", "xodim", "ishchi", "xarajat", "kassa", "tolov", "tushum", "chek", "buyurtma", "zakaz",
                "xarid", "yetkaz", "davomat", "hisobot", "kurs", "dollar", "ishlab", "muammo", "tavsiya")
+
+
+_SHORT_STEM_SUFFIX = re.compile(r"(dor)?(lar|lari|i|si)?(ning|ni|ga|da|dan|dagi|chi)?")
+
+
+def _stem_hit(tok: str, stem: str) -> bool:
+    """Bo'lim so'zi: uzun o'zak (5+ harf) — boshlanishi bo'yicha; qisqasi («bosh», «sex», «qarz») faqat
+    qo'shimchalari bilan, aks holda «boshliq», «boshqa» ham «bosh oyna» bo'lib qolardi."""
+    if not tok.startswith(stem):
+        return False
+    return len(stem) >= 5 or bool(_SHORT_STEM_SUFFIX.fullmatch(tok[len(stem):]))
 
 
 def day(d) -> str:
@@ -648,7 +661,7 @@ class NamunaAI:
 
     def _section(self) -> str | None:
         for key, stems in SECTION_WORDS:
-            if key in SECTIONS and any(t.startswith(s) for t in self.toks for s in stems):
+            if key in SECTIONS and any(_stem_hit(t, s) for t in self.toks for s in stems):
                 return key
         return None
 
@@ -809,8 +822,12 @@ class NamunaAI:
         if has("savdo", "sotuv", "sotil", "sotdik", "daromad", "chek"):
             return self.sales()
         if self._section():
+            # Buyruqsiz oyna ochilmaydi: faqat taklif (javobdagi «… oynasini ochish» tugmasi)
             sec = self._section()
-            return Reply(f"«{SECTIONS[sec]}» oynasini ochyapman.", sec, navigate=True)
+            return Reply(f"Bu «{SECTIONS[sec]}» bo‘limiga tegishli. Aniq nima kerakligini yozing yoki oynani "
+                         f"pastdagi tugma bilan oching («{SECTIONS[sec]} och» deb yozsangiz ham bo‘ladi).", sec,
+                         navigate=False, tool="suggest_section",
+                         suggestions=[f"{SECTIONS[sec]} och"])
         if has("jami"):
             return self.summary()
         return None

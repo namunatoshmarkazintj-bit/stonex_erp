@@ -27,8 +27,8 @@ class _NamunaAiEnterpriseDialogState extends State<NamunaAiEnterpriseDialog>
   bool _busy = false;
   String? _error;
 
-  final _dirCtrl = TextEditingController(
-      text: 'Ombor, moliya va mijozlar holatini tekshir');
+  final _dirCtrl =
+      TextEditingController(text: 'Ombor, moliya va mijozlar holatini tekshir');
   Map<String, dynamic>? _dirRes;
   Map<String, dynamic>? _inv;
   Map<String, dynamic>? _fin;
@@ -38,6 +38,8 @@ class _NamunaAiEnterpriseDialogState extends State<NamunaAiEnterpriseDialog>
   Map<String, dynamic>? _diag;
   Map<String, dynamic>? _graph;
   List<Map<String, dynamic>> _workflows = [];
+  List<Map<String, dynamic>> _agents = [];
+  String? _runningAgent;
 
   final _searchCtrl = TextEditingController();
   Map<String, dynamic>? _searchRes;
@@ -93,6 +95,10 @@ class _NamunaAiEnterpriseDialogState extends State<NamunaAiEnterpriseDialog>
         _workflows = (res[7] as List).cast<Map<String, dynamic>>();
         _loading = false;
       });
+      final agents = await appApiClient.get('/ai/enterprise/agents');
+      if (mounted) {
+        setState(() => _agents = (agents as List).cast<Map<String, dynamic>>());
+      }
     } on ApiException catch (e) {
       if (mounted) {
         setState(() {
@@ -328,10 +334,130 @@ class _NamunaAiEnterpriseDialogState extends State<NamunaAiEnterpriseDialog>
     );
   }
 
+  static const _departments = {
+    'warehouse': 'Ombor bo‘limi',
+    'sales': 'Savdo bo‘limi',
+    'finance': 'Moliya bo‘limi',
+    'customer': 'Mijozlar bo‘limi',
+    'production': 'Ishlab chiqarish',
+    'operations': 'Xodimlar va yetkazish',
+  };
+
+  /// Agentni ishga tushiradi (faqat o'qiydi) va natijani ko'rsatadi.
+  Future<void> _runAgent(Map<String, dynamic> a) async {
+    if (_runningAgent != null) return;
+    setState(() => _runningAgent = a['name'] as String);
+    try {
+      final r = await appApiClient.post('/ai/enterprise/agents/delegate',
+          body: {'caller_agent': 'user', 'target_agent': a['name']});
+      final data = Map<String, dynamic>.from((r as Map)['data'] as Map);
+      if (!mounted) return;
+      final rows = ((data['rows'] as List?) ?? const []).cast<Map>();
+      final findings = ((data['findings'] as List?) ?? const []).cast<Map>();
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('${a['title']}'),
+          content: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SelectableText('${data['summary'] ?? 'Natija tayyor.'}',
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  for (final x in rows.take(15))
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text('${x['label']}'),
+                      subtitle: (x['note'] ?? '').toString().isEmpty
+                          ? null
+                          : Text('${x['note']}'),
+                      trailing: Text('${x['value'] ?? ''}'),
+                    ),
+                  for (final f in findings.take(10))
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text('[${f['severity_label']}] ${f['title']}'),
+                      subtitle: Text(
+                          '${f['detail']} Tavsiya: ${f['recommendation']}'),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Yopish'))
+          ],
+        ),
+      );
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _runningAgent = null);
+    }
+  }
+
+  Widget _agentsSection(BuildContext context) {
+    if (_agents.isEmpty) return const SizedBox.shrink();
+    final specialists =
+        _agents.where((a) => a['type'] == 'specialist').toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 12, bottom: 6),
+          child: Text(
+              'Barcha agentlar: ${_agents.length} ta (9 asosiy + ${specialists.length} mutaxassis). '
+              'Agentlar faqat tahlil qiladi, hech narsani o‘zgartirmaydi.',
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+        ),
+        for (final dep in _departments.entries)
+          Card(
+            child: ExpansionTile(
+              title: Text(dep.value),
+              subtitle: Text(
+                  '${specialists.where((a) => a['department'] == dep.key).length} ta agent'),
+              children: [
+                for (final a
+                    in specialists.where((a) => a['department'] == dep.key))
+                  ListTile(
+                    title: Text('${a['title']}'),
+                    subtitle: Text('${a['description']}'),
+                    trailing: _runningAgent == a['name']
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : IconButton(
+                            tooltip: 'Ishga tushirish',
+                            icon: const Icon(Icons.play_arrow_rounded),
+                            onPressed: _runningAgent == null
+                                ? () => _runAgent(a)
+                                : null,
+                          ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _domainTab(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        _agentsSection(context),
         Card(
             child: ListTile(
                 title: const Text('Smart Inventory'),
@@ -449,7 +575,8 @@ class _NamunaAiEnterpriseDialogState extends State<NamunaAiEnterpriseDialog>
           const SizedBox(height: 12),
           Card(
             child: ListTile(
-              title: Text('Joriy 30 kunlik sof foyda: ${money(base['net_profit'] ?? 0)}'),
+              title: Text(
+                  'Joriy 30 kunlik sof foyda: ${money(base['net_profit'] ?? 0)}'),
               subtitle: Text(
                   'Prognoz sof foyda: ${money(proj['net_profit'] ?? 0)} (Farq: ${money(proj['profit_delta'] ?? 0)})'),
             ),
@@ -482,7 +609,9 @@ class _NamunaAiEnterpriseDialogState extends State<NamunaAiEnterpriseDialog>
             title: Text('Workflow Builder (${_workflows.length} ta jarayon)'),
             subtitle: Text(_workflows.isEmpty
                 ? 'Hozircha workflow yo‘q'
-                : _workflows.map((w) => '${w['name']} (${w['trigger_type']})').join(', ')),
+                : _workflows
+                    .map((w) => '${w['name']} (${w['trigger_type']})')
+                    .join(', ')),
           ),
         ),
       ],

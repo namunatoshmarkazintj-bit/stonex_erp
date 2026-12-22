@@ -178,7 +178,7 @@ class Phase6EnterpriseTests(unittest.TestCase):
     # 1..20: Multi-Agent Architecture & Inter-Agent Security
     def test_01_multi_agent_and_security_controls(self):
         agents = self.client.get("/ai/enterprise/agents", headers=self._hdr()).json()
-        self.assertEqual(len(agents), 9)
+        self.assertEqual(len(agents), 50)  # 9 asosiy + 41 mutaxassis (ai_agents_catalog.py)
         names = {a["name"] for a in agents}
         for exp in ("director", "finance", "warehouse", "sales", "customer", "production", "marketing", "security", "analytics"):
             self.assertIn(exp, names)
