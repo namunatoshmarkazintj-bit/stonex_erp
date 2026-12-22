@@ -24,6 +24,24 @@ class _DebtsScreenState extends State<DebtsScreen> {
   String _dateFilter = 'Barchasi'; // 'Barchasi', 'Bugun', 'Shu hafta', 'Shu oy'
   String _sort = 'qarz_desc'; // 'qarz_desc', 'sana_desc', 'sana_asc'
   int _viewMode = 0; // 0: Cheklar bo'yicha, 1: Mijozlar bo'yicha
+  // To'lov muddati bo'yicha toifa: 'all' | 'overdue' | 'today' | 'tomorrow'
+  String _dueFilter = 'all';
+
+  static const _dueKinds = [
+    (
+      'overdue',
+      'Muddati o‘tgan',
+      Color(0xFFDC2626),
+      Icons.error_outline_rounded
+    ),
+    ('today', 'Bugun to‘lanadi', Color(0xFFEA580C), Icons.today_rounded),
+    (
+      'tomorrow',
+      'Ertaga (1 kun qoldi)',
+      Color(0xFFCA8A04),
+      Icons.schedule_rounded
+    ),
+  ];
 
   SalesRepository get _repo => context.read<AppRepositories>().sales;
 
@@ -409,6 +427,11 @@ class _DebtsScreenState extends State<DebtsScreen> {
       }).toList();
     }
 
+    // To'lov muddati toifasi
+    if (_dueFilter != 'all') {
+      list = list.where((s) => debtDueKind(s) == _dueFilter).toList();
+    }
+
     // Sort
     if (_sort == 'qarz_desc') {
       list.sort((a, b) => b.debt.compareTo(a.debt));
@@ -564,6 +587,51 @@ class _DebtsScreenState extends State<DebtsScreen> {
                         ],
                       ),
                       const SizedBox(height: 10),
+                      // To'lov muddati toifalari (soni bilan)
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: ChoiceChip(
+                                label: const Text('Barcha muddatlar',
+                                    style: TextStyle(fontSize: 12)),
+                                selected: _dueFilter == 'all',
+                                onSelected: (_) =>
+                                    setState(() => _dueFilter = 'all'),
+                              ),
+                            ),
+                            for (final k in _dueKinds)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: ChoiceChip(
+                                  avatar: Icon(k.$4,
+                                      size: 16,
+                                      color: _dueFilter == k.$1
+                                          ? Colors.white
+                                          : k.$3),
+                                  label: Text(
+                                      '${k.$2} (${rawList.where((s) => debtDueKind(s) == k.$1).length})',
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: _dueFilter == k.$1
+                                              ? Colors.white
+                                              : k.$3)),
+                                  selected: _dueFilter == k.$1,
+                                  selectedColor: k.$3,
+                                  showCheckmark: false,
+                                  side: BorderSide(
+                                      color: k.$3.withValues(alpha: 0.5)),
+                                  onSelected: (sel) => setState(
+                                      () => _dueFilter = sel ? k.$1 : 'all'),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
                       Row(
                         children: [
                           Expanded(
@@ -1032,6 +1100,10 @@ class _DebtCheckCard extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (sale.debtDueDate != null) ...[
+                  const SizedBox(height: 4),
+                  _DueBadge(sale: sale),
+                ],
                 const SizedBox(height: 4),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(4),
@@ -1329,6 +1401,45 @@ class _CustomerDebtGroupCardState extends State<_CustomerDebtGroupCard> {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// Nasiya muddati toifasi: 'overdue' (o'tgan), 'today' (bugun), 'tomorrow' (ertaga),
+/// 'later' (keyinroq) yoki null (muddat belgilanmagan). Muddat chek izohida «[Nasiya muddati: kk.oo.yyyy]».
+String? debtDueKind(SaleResult s, {DateTime? now}) {
+  final due = s.debtDueDate;
+  if (due == null || s.debt <= 0) return null;
+  final n = now ?? DateTime.now();
+  final days = DateTime(due.year, due.month, due.day)
+      .difference(DateTime(n.year, n.month, n.day))
+      .inDays;
+  if (days < 0) return 'overdue';
+  if (days == 0) return 'today';
+  if (days == 1) return 'tomorrow';
+  return 'later';
+}
+
+class _DueBadge extends StatelessWidget {
+  const _DueBadge({required this.sale});
+  final SaleResult sale;
+
+  @override
+  Widget build(BuildContext context) {
+    final due = sale.debtDueDate!;
+    final n = DateTime.now();
+    final days = DateTime(due.year, due.month, due.day)
+        .difference(DateTime(n.year, n.month, n.day))
+        .inDays;
+    final (text, color) = switch (debtDueKind(sale)) {
+      'overdue' => ('Muddati o‘tgan: ${-days} kun', const Color(0xFFDC2626)),
+      'today' => ('Bugun to‘lanishi kerak', const Color(0xFFEA580C)),
+      'tomorrow' => ('Ertaga to‘lanadi', const Color(0xFFCA8A04)),
+      _ => ('$days kun qoldi', context.subtextColor),
+    };
+    return Text(
+      'To‘lov muddati: ${formatDate(due)} — $text',
+      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color),
     );
   }
 }
