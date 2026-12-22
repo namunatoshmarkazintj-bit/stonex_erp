@@ -174,11 +174,12 @@ def phone_key(phone: str | None) -> str:
 
 
 # Qisqartmalar va keng tarqalgan xatolar (so'z boshi bo'yicha): «qrz» -> «qarz», «maxsulotlar» -> «mahsulotlar»
-ABBREV_EXACT = {"qrz": "qarz", "svdo": "savdo", "sovdo": "savdo", "mjz": "mijoz", "omb": "ombor", "bgn": "bugun",
+ABBREV_EXACT = {"chrk": "chek", "chk": "chek", "chik": "chek", "chak": "chek", "check": "chek", "chekk": "chek",
+                "qrz": "qarz", "svdo": "savdo", "sovdo": "savdo", "mjz": "mijoz", "omb": "ombor", "bgn": "bugun",
                 "bugn": "bugun", "kch": "kecha", "hsbt": "hisobot", "xrjt": "xarajat", "tlv": "tolov",
                 "nsy": "nasiya", "fyd": "foyda", "dlr": "dollar", "mln": "mln", "rmr": "marmar", "grn": "granit",
                 "pls": "iltimos", "ok": "", "pj": "iltimos", "sotuvla": "sotuvlar"}
-ABBREV_PREFIX = (("maxsulot", "mahsulot"), ("mahsulat", "mahsulot"), ("xisobot", "hisobot"), ("hisobt", "hisobot"),
+ABBREV_PREFIX = (("chrk", "chek"), ("chekk", "chek"), ("maxsulot", "mahsulot"), ("mahsulat", "mahsulot"), ("xisobot", "hisobot"), ("hisobt", "hisobot"),
                  ("hodim", "xodim"), ("tushim", "tushum"), ("qarizdor", "qarzdor"), ("qarzdr", "qarzdor"),
                  ("xarajt", "xarajat"), ("harajat", "xarajat"), ("rasxot", "rasxod"), ("tulov", "tolov"),
                  ("nasya", "nasiya"), ("foida", "foyda"), ("tavar", "tovar"), ("qoldq", "qoldiq"),
@@ -813,9 +814,9 @@ class NamunaAI:
             return self.cash()
         if has("umumiy", "hisobot", "statistika", "holat", "xulosa", "barcha", "hamma"):
             return self.summary()
-        chek_mt = (re.search(r"[#№]\s*(\d{1,8})", self.raw)
-                   or re.search(r"\b(\d{1,8})\s*(?:-|\s)?(?:chi|raqamli|sonli)?\s*chek", self.raw, re.I)
-                   or re.search(r"\bchek\w*\s*(?:raqami\s*)?(\d{1,8})\b", self.raw, re.I))
+        chek_mt = (re.search(r"[#№]\s*(\d{1,8})", self.text)
+                   or re.search(r"\b(\d{1,8})\s*(?:-|\s)?(?:chi|raqamli|sonli)?\s*chek", self.text, re.I)
+                   or re.search(r"\bchek\w*\s*(?:raqami\s*)?(\d{1,8})\b", self.text, re.I))
         if chek_mt:
             sid = int(next(g for g in chek_mt.groups() if g is not None))
             return self.sale_by_id(sid)
@@ -1614,14 +1615,47 @@ class NamunaAI:
                       for p in data[:LIMIT]])
 
     def low_stock(self) -> Reply:
-        data = sorted((p for p in self._goods() if (p.stock or 0) <= (p.min_stock if p.min_stock is not None
-                                                                     else 15)), key=lambda p: p.stock or 0)
+        """Kam qolgan va tugagan tovarlar. Avval oxirgi 30 kunda sotilgani (haqiqatan kerakligi), keyin
+        chegaradan pastlari; hech sotilmaydigan tugaganlar oxirida."""
+        goods = self._goods()
+        limit = {p.id: (_dec(p.min_stock) if p.min_stock is not None else Decimal(15)) for p in goods}
+        data = [p for p in goods if _dec(p.stock) <= limit[p.id]]
         if not data:
             return Reply("Kam qolgan mahsulot yo‘q.", "stock")
-        out = sum(1 for p in data if (p.stock or 0) <= 0)
-        return Reply(f"{len(data)} ta mahsulot kam qolgan, shundan {out} tasi tugagan.", "stock",
-                     [row(p.name, qty_full(p, p.stock), f"eng kam miqdor: {qty(p.min_stock, p.unit)}" if p.min_stock else None)
-                      for p in data[:LIMIT]])
+        since = datetime.combine(self.today - timedelta(days=29), time.min)
+        sold = {pid: _dec(q) for pid, q in self.db.execute(
+            select(m.SaleItem.product_id, func.sum(m.SaleItem.quantity)).join(m.Sale, m.SaleItem.sale_id == m.Sale.id)
+            .where(m.Sale.status != "cancelled", m.Sale.created_at >= since).group_by(m.SaleItem.product_id))}
+        out = [p for p in data if _dec(p.stock) <= 0]
+        low = [p for p in data if _dec(p.stock) > 0]
+        out_sold = sorted((p for p in out if sold.get(p.id)), key=lambda p: -sold[p.id])
+        out_idle = [p for p in out if not sold.get(p.id)]
+        low.sort(key=lambda p: (_dec(p.stock) / limit[p.id]) if limit[p.id] else Decimal(0))
+        ordered = out_sold + low + out_idle
+        names: dict[str, int] = defaultdict(int)
+        for p in data:
+            names[p.name.strip().lower()] += 1
+
+        def label(p):
+            if names[p.name.strip().lower()] < 2:
+                return p.name
+            extra = [x for x in (size_text(p), f"{sort_key(p.sort)}-sort" if sort_key(p.sort) else None, p.category) if x]
+            return f"{p.name} ({', '.join(extra) if extra else '#' + str(p.id)})"
+
+        def note(p):
+            lim = f"chegara {qty(limit[p.id], p.unit)}" + (" (standart)" if p.min_stock is None else "")
+            q = sold.get(p.id)
+            return lim + (f"; 30 kunda {qty(q, p.unit)} sotilgan" if q else "; 30 kunda sotilmagan")
+
+        show = 20
+        rows = [row(label(p), "tugagan" if _dec(p.stock) <= 0 else qty_full(p, p.stock), note(p))
+                for p in ordered[:show]]
+        if len(ordered) > show:
+            rows.append(row("…", "", f"yana {len(ordered) - show} ta — to‘liq ro‘yxat Ombor oynasida"))
+        text = (f"{len(data)} ta mahsulot kam qolgan: {len(out)} tasi tugagan"
+                + (f" (shundan {len(out_sold)} tasi oxirgi 30 kunda sotilgan — birinchi navbatda shular)" if out_sold else "")
+                + f", {len(low)} tasi chegaradan past.")
+        return Reply(text, "stock", rows, suggestions=["Qaysi mahsulotga ko‘proq e’tibor berishimiz kerak?"])
 
     def stock(self) -> Reply:
         data = [p for p in self._goods() if (p.stock or 0) > 0]
