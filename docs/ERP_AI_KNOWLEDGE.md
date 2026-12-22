@@ -140,7 +140,7 @@ Manba: `backend/app/services/namuna_ai.py`, `backend/app/routers/ai.py`.
 
 <!-- AVTOMATIK QISM: BOSHI -->
 
-_Koddan avtomatik yig'ildi: 2026-12-21T17:18:15+00:00 (server versiyasi 3.1-ai-question-log). Qo'lda tahrirlamang — `python scripts/build_ai_knowledge.py` qayta yozadi._
+_Koddan avtomatik yig'ildi: 2026-12-22T03:53:52+00:00 (server versiyasi 3.2-ai-agent). Qo'lda tahrirlamang — `python scripts/build_ai_knowledge.py` qayta yozadi._
 
 ### Modullar (17 ta)
 
@@ -268,7 +268,7 @@ Alohida analitika bo'limi YO'Q. Tahliliy ma'lumotlar: Asosiy oyna (kartalar, gra
 
 - **Menyu ruxsat kaliti:** yo‘q
 - **Ekranlar:** —
-- **Server routerlari:** finance, ai (31 ta yo'l)
+- **Server routerlari:** finance, ai (55 ta yo'l)
 - **Jadvallar:** —
 - **Bog'liq bo'limlar:** Asosiy oyna (Dashboard), Moliya, Namuna AI
 - _Manba: app/lib/ui/home_shell.dart (_destinationsFor)_
@@ -354,7 +354,7 @@ Admin savollariga dastur ma'lumotlaridan javob beradi (bazani faqat o'qiydi) va 
 
 - **Menyu ruxsat kaliti:** yo‘q
 - **Ekranlar:** `app/lib/ui/namuna_ai_screen.dart`, `app/lib/ui/namuna_ai_history.dart`, `app/lib/ui/namuna_ai_panel.dart`
-- **Server routerlari:** ai (22 ta yo'l)
+- **Server routerlari:** ai (46 ta yo'l)
 - **Jadvallar:** ai_question_logs, ai_actions, ai_contexts, ai_user_prefs, ai_learned_phrases, notifications, app_settings
 - **Bog'liq bo'limlar:** Asosiy oyna (Dashboard), Moliya, Savdolar (cheklar tarixi), Ombor
 - Faqat admin rolida ishlaydi (master ham kira olmaydi).
@@ -559,7 +559,7 @@ Ma'lumot: app_settings, ai_user_prefs. Manba: `backend/app/routers/settings.py, 
 - **Xarajat keskin oshishi:** tur bo'yicha oxirgi 30 kun vs oldingi 30 kun: +50% va kamida 100 000 so'm — ogohlantirish, +100% — jiddiy
 - **Haftalik:** «haftalik» = oxirgi 7 kun (Asosiy oyna kabi); «shu hafta» = dushanbadan bugungacha
 
-### API yo'llari (134 ta)
+### API yo'llari (158 ta)
 
 
 **auth**
@@ -773,6 +773,30 @@ Ma'lumot: app_settings, ai_user_prefs. Manba: `backend/app/routers/settings.py, 
 | GET | `/ai/knowledge` | admin — faqat admin (master ham emas) | AI bilimlar bazasi: modullar, rollar, ma'lum kamchiliklar va statistika (API/jadval ro'yxatisiz). |
 | POST | `/ai/knowledge/refresh` | admin — faqat admin (master ham emas) | Bilimlar bazasini ishlab turgan koddan qayta quradi (bazadagi ma'lumotga tegmaydi). |
 | GET | `/ai/log/export` | admin — faqat admin (master ham emas) |  |
+| POST | `/ai/voice` | admin — faqat admin (master ham emas) | Ovozli buyruq (audio fayl yoki matn) -> STT -> NamunaAI -> o'zbekcha ovozli javob. |
+| POST | `/ai/vision` | admin — faqat admin (master ham emas) | Visual AI & OCR: rasm/hujjat tahlili, mahsulotni tanish va multimodal savol-javob. |
+| GET | `/ai/agent/autonomy` | admin — faqat admin (master ham emas) |  |
+| PUT | `/ai/agent/autonomy` | admin — faqat admin (master ham emas) |  |
+| POST | `/ai/agent/execute` | admin — faqat admin (master ham emas) |  |
+| GET | `/ai/agent/advisor` | admin — faqat admin (master ham emas) |  |
+| POST | `/ai/agent/proactive-scan` | admin — faqat admin (master ham emas) |  |
+| GET | `/ai/agent/tasks` | admin — faqat admin (master ham emas) |  |
+| POST | `/ai/agent/tasks` | admin — faqat admin (master ham emas) |  |
+| POST | `/ai/agent/tasks/run-due` | admin — faqat admin (master ham emas) |  |
+| POST | `/ai/agent/tasks/{task_id}/run` | admin — faqat admin (master ham emas) |  |
+| PATCH | `/ai/agent/tasks/{task_id}/toggle` | admin — faqat admin (master ham emas) |  |
+| DELETE | `/ai/agent/tasks/{task_id}` | admin — faqat admin (master ham emas) |  |
+| GET | `/ai/agent/recovery` | admin — faqat admin (master ham emas) |  |
+| POST | `/ai/agent/tasks/{task_id}/retry` | admin — faqat admin (master ham emas) |  |
+| GET | `/ai/agent/audit` | admin — faqat admin (master ham emas) |  |
+| GET | `/ai/control-center` | admin — faqat admin (master ham emas) | Phase 5: Yagona AI Boshqaruv Markazi (12 bo'lim). |
+| GET | `/ai/memory/all` | admin — faqat admin (master ham emas) |  |
+| DELETE | `/ai/memory/{mem_id}` | admin — faqat admin (master ham emas) |  |
+| POST | `/ai/memory/business-rule` | admin — faqat admin (master ham emas) |  |
+| PUT | `/ai/memory/fix` | admin — faqat admin (master ham emas) |  |
+| GET | `/ai/models` | admin — faqat admin (master ham emas) |  |
+| PUT | `/ai/models` | admin — faqat admin (master ham emas) |  |
+| GET | `/ai/evaluation` | admin — faqat admin (master ham emas) |  |
 
 **public**
 
@@ -781,7 +805,7 @@ Ma'lumot: app_settings, ai_user_prefs. Manba: `backend/app/routers/settings.py, 
 | GET | `/public/catalog` | ochiq (loginsiz) |  |
 | GET | `/public/catalog/{product_id}` | ochiq (loginsiz) |  |
 
-### Ma'lumotlar bazasi jadvallari (26 ta)
+### Ma'lumotlar bazasi jadvallari (32 ta)
 
 - **users** (14 ustun): id, username, full_name, password_hash, role, salary, salary_type, is_active, can_login, is_on_shift, is_archived, archived_at, archived_by_name, created_at
 - **attendance** (9 ustun): id, user_id →users.id, date, check_in, check_out, worked_hours, status, note, created_at
@@ -809,5 +833,11 @@ Ma'lumot: app_settings, ai_user_prefs. Manba: `backend/app/routers/settings.py, 
 - **ai_memories** (5 ustun): id, user_id →users.id, kind, text, created_at
 - **ai_learned_phrases** (10 ustun): id, phrase, meaning, status, source, source_log_id, created_by_name, reviewed_by_name, created_at, reviewed_at
 - **ai_actions** (13 ustun): id, user_id →users.id, user_name, tool, question, params_json, summary, status, result_json, error, created_at, expires_at, executed_at
+- **ai_automation_tasks** (17 ustun): id, user_id →users.id, user_name, title, command, schedule_type, condition_json, autonomy_level, is_active, last_run_at, next_run_at, last_status, last_result, last_error, run_count, idempotency_key, created_at
+- **ai_audit_logs** (15 ustun): id, user_id →users.id, user_name, command, function_name, autonomy_level, changed_data_json, status, result_summary, error, approved_by_id, approved_by_name, task_id, idempotency_key, created_at
+- **ai_token_usage** (11 ustun): id, user_id →users.id, provider, model_name, endpoint, prompt_tokens, completion_tokens, total_tokens, estimated_cost_usd, latency_ms, created_at
+- **ai_self_evaluations** (13 ustun): id, log_id, audit_id, command, function_name, understood_ok, correct_function, result_accurate, error_occurred, user_confirmed, score_pct, suggestion, created_at
+- **ai_workflows** (12 ustun): id, user_id →users.id, name, trigger_type, condition_json, action_type, action_params_json, is_active, run_count, last_run_at, last_result, created_at
+- **ai_message_drafts** (13 ustun): id, user_id →users.id, customer_id →customers.id, customer_name, channel, recipient, message_text, status, approved_by_id, approved_by_name, error, created_at, sent_at
 
 <!-- AVTOMATIK QISM: OXIRI -->

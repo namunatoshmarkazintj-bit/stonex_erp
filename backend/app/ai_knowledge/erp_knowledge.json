@@ -1,7 +1,7 @@
 {
  "schema_version": 2,
- "generated_at": "2026-12-21T18:41:03+00:00",
- "server_version": "3.1-ai-question-log",
+ "generated_at": "2026-12-22T03:53:52+00:00",
+ "server_version": "3.2-ai-agent",
  "roles": [
   {
    "code": "master",
@@ -6429,20 +6429,5 @@
   "domains": 12
  },
  "fingerprint": "aa3a65da647461de",
- "unverified": [],
- "previous": {
-  "generated_at": "2026-12-21T18:32:13+00:00",
-  "fingerprint": "168efaa2c14fc31e",
-  "diff": {
-   "api_added": [],
-   "api_removed": [],
-   "access_changed": [],
-   "tables_added": [
-    "ai_message_drafts",
-    "ai_workflows"
-   ],
-   "tables_removed": [],
-   "columns_changed": []
-  }
- }
+ "unverified": []
 }

@@ -6,4 +6,5 @@ cryptography>=42
 pydantic>=2.6
 psycopg2-binary>=2.9.9
 python-multipart>=0.0.9
-httpx>=0.27   # faqat testlar uchun (TestClient)
+httpx>=0.27   # TestClient va AI xizmatlari (ai_voice, ai_vision, ai_enterprise)
+Pillow>=10.3  # ai_vision.py (rasm tahlili) — usiz server ishga tushmaydi
