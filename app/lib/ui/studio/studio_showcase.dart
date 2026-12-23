@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -430,6 +431,10 @@ class _StudioShowcaseState extends State<StudioShowcase> {
   }
 }
 
+/// Faqat testlar uchun: manzil -> rasm baytlari (tarmoqsiz ko'rsatish).
+@visibleForTesting
+final Map<String, Uint8List> debugStudioImages = {};
+
 bool _ok(String? url) {
   final u = (url ?? '').trim();
   return u.startsWith('http') ||
@@ -494,6 +499,11 @@ class _Photo extends StatelessWidget {
             ]),
     );
     if (!_ok(url)) return empty;
+    final testBytes = debugStudioImages[url];
+    if (testBytes != null) {
+      return Image.memory(testBytes,
+          fit: fit, width: double.infinity, height: double.infinity);
+    }
     return Image.network(
       ApiClient.resolveUrl(url),
       fit: fit,
@@ -868,7 +878,15 @@ class _Product3DViewerState extends State<Product3DViewer>
       ];
 
       final visible = <(double, Widget)>[];
-      for (final (local, fw, fh, child) in faces) {
+      if (front != null) {
+        // Rasmli mahsulot — quti emas, YAXLIT JISM: mahsulot shakli qatlam-qatlam qalinlikka
+        // cho'ziladi, yon tomonlari mahsulot qirrasi bo'ylab boradi (shaffof fonli rasmda
+        // «shisha quti» ko'rinishi bo'lmaydi).
+        visible.addAll(_solidLayers(view, front, back, w, h, d));
+      }
+      for (final (local, fw, fh, child) in front != null
+          ? const <(Matrix4, double, double, Widget)>[]
+          : faces) {
         final m = view.multiplied(local);
         // Yuzning tashqi normali (0,0,-1): kuzatuvchiga qarasa ko'rinadi
         // m * (0,0,-1) ning z qismi = -m[2][2]
@@ -970,6 +988,55 @@ class _Product3DViewerState extends State<Product3DViewer>
         ],
       ),
     );
+  }
+
+  /// Rasmli mahsulot uchun yaxlit jism: old rasm, orqa rasm va oralarida mahsulot shaklidagi
+  /// qirra rangli qatlamlar (o'rtasi yorug', chetlari qorong'iroq — bukilgan qirra kabi).
+  List<(double, Widget)> _solidLayers(
+      Matrix4 view, String front, String? back, double w, double h, double d) {
+    final base = _edgeColor ?? const Color(0xFF8C8577);
+    Widget silhouette(String url, Color c) => ColorFiltered(
+          colorFilter: ColorFilter.mode(c, BlendMode.srcIn),
+          child: _Photo(url: url, fit: BoxFit.contain),
+        );
+    final out = <(double, Widget)>[];
+    void add(Matrix4 local, Widget child) {
+      final m = view.multiplied(local);
+      out.add((
+        m.entry(2, 3),
+        Transform(
+          alignment: Alignment.center,
+          transform: m,
+          child: SizedBox(width: w, height: h, child: child),
+        ),
+      ));
+    }
+
+    final n = (d / 1.6).round().clamp(6, 24);
+    for (var i = 1; i < n; i++) {
+      final t = ((i / n) - 0.5).abs() * 2; // 0 — o'rtada, 1 — chetlarda
+      final c = Color.lerp(Color.lerp(base, Colors.white, 0.10)!,
+          Color.lerp(base, Colors.black, 0.30)!, t)!;
+      add(Matrix4.translationValues(0, 0, -d / 2 + d * i / n),
+          silhouette(front, c));
+    }
+    // Old va orqa: faqat kuzatuvchiga qaragani chiziladi
+    final frontM = Matrix4.translationValues(0, 0, -d / 2);
+    final backM = Matrix4.translationValues(0, 0, d / 2)..rotateY(math.pi);
+    if (-view.multiplied(frontM).entry(2, 2) < -0.02) {
+      add(frontM, _Photo(url: front, fit: BoxFit.contain));
+    }
+    if (-view.multiplied(backM).entry(2, 2) < -0.02) {
+      add(
+          backM,
+          back != null
+              ? _Photo(url: back, fit: BoxFit.contain)
+              : Transform.flip(
+                  flipX: true,
+                  child: silhouette(
+                      front, Color.lerp(base, Colors.black, 0.35)!)));
+    }
+    return out;
   }
 
   /// Qutining yon tomoni: rasmi bo'lsa o'sha rasm, bo'lmasa mahsulot qirrasi rangida,
