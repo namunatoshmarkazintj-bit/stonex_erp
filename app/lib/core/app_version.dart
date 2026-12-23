@@ -3,8 +3,8 @@
 /// Har yangi nashrda [build] bittaga oshiriladi (pubspec.yaml dagi +raqam bilan bir xil).
 /// Ilova GitHub Releases'dagi eng oxirgi version.json bilan solishtiradi.
 abstract final class AppVersion {
-  static const int build = 7;
-  static const String name = '0.1.7';
+  static const int build = 8;
+  static const String name = '0.1.8';
 
   /// Yangilanishlar joylanadigan GitHub ombori (ochiq)
   static const String repo = 'namunatoshmarkazintj-bit/stonex_erp';
