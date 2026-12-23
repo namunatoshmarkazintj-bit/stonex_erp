@@ -1,11 +1,14 @@
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 import '../../core/format.dart';
 import '../../data/api_client.dart';
 import '../../data/studio_repository.dart';
 import '../../domain/studio_models.dart';
 import '../common.dart';
+import 'image_tools.dart';
 import 'studio_widgets.dart';
 import 'studio_theme.dart';
 
@@ -473,6 +476,121 @@ class _CatalogItemViewsDialogState extends State<_CatalogItemViewsDialog> {
     }
   }
 
+  /// Ishlov berilgan rasmlarni qorong'i fonda ko'rsatadi; «Saqlash» bosilsa true.
+  Future<bool> _preview(String title, List<(String, Uint8List)> images) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: SizedBox(
+          width: 760,
+          child: Row(
+            children: [
+              for (final (label, bytes) in images)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Column(children: [
+                      Text(label,
+                          style: const TextStyle(fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 6),
+                      Container(
+                        height: 300,
+                        color: StudioColors.night,
+                        padding: const EdgeInsets.all(12),
+                        child: Image.memory(bytes, fit: BoxFit.contain),
+                      ),
+                    ]),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Bekor')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Saqlash')),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  /// Bitta rasmda old (chap) va orqa (o'ng) tomon: ikkiga bo'linadi, oq foni olib tashlanadi.
+  Future<void> _splitFrontBack() async {
+    final file = await FilePicker.pickFile(
+      dialogTitle: 'Old va orqa tomoni yonma-yon turgan rasm',
+      type: FileType.custom,
+      allowedExtensions: ['png', 'jpg', 'jpeg', 'webp'],
+    );
+    if (file == null) return;
+    final bytes = await file.xFile.readAsBytes();
+    if (bytes.isEmpty || !mounted) return;
+    setState(() => _uploadingSlot = 'split');
+    try {
+      final parts = await compute(splitFrontBackJob, bytes);
+      if (!mounted) return;
+      setState(() => _uploadingSlot = null);
+      if (!await _preview('Old va orqa tomoni (oq fonsiz)',
+          [('Old tomoni', parts[0]), ('Orqa tomoni', parts[1])])) {
+        return;
+      }
+      setState(() => _uploadingSlot = 'split');
+      final front = await widget.repo
+          .uploadImage(parts[0], 'front.png', folder: 'products');
+      final back =
+          await widget.repo.uploadImage(parts[1], 'back.png', folder: 'products');
+      if (!mounted) return;
+      setState(() {
+        _frontUrl = front;
+        _backUrl = back;
+        _uploadingSlot = null;
+      });
+      showMessage(context, 'Old va orqa tomoni qo‘yildi — «Saqlash» ni bosing');
+    } catch (e) {
+      if (mounted) {
+        setState(() => _uploadingSlot = null);
+        showMessage(context, 'Rasmga ishlov berib bo‘lmadi: $e', error: true);
+      }
+    }
+  }
+
+  /// Yuklangan rasmning oq fonini olib tashlaydi (faqat chetga tutashgan oq — mahsulotning oq joylari qoladi).
+  Future<void> _removeBackground(String slot, String url) async {
+    setState(() => _uploadingSlot = slot);
+    try {
+      final res = await http.get(Uri.parse(ApiClient.resolveUrl(url)));
+      if (res.statusCode != 200) throw 'rasm yuklab olinmadi (${res.statusCode})';
+      final out = await compute(removeWhiteBackgroundJob, res.bodyBytes);
+      if (!mounted) return;
+      setState(() => _uploadingSlot = null);
+      if (!await _preview('Oq fonsiz ko‘rinish', [('Natija', out)])) return;
+      setState(() => _uploadingSlot = slot);
+      final newUrl =
+          await widget.repo.uploadImage(out, '$slot.png', folder: 'products');
+      if (!mounted) return;
+      setState(() {
+        if (slot == 'front') {
+          _frontUrl = newUrl;
+        } else if (slot == 'back') {
+          _backUrl = newUrl;
+        } else if (slot == 'side') {
+          _sideUrl = newUrl;
+        }
+        _uploadingSlot = null;
+      });
+      showMessage(context, 'Oq fon olib tashlandi — «Saqlash» ni bosing');
+    } catch (e) {
+      if (mounted) {
+        setState(() => _uploadingSlot = null);
+        showMessage(context, 'Fonni olib tashlab bo‘lmadi: $e', error: true);
+      }
+    }
+  }
+
   Future<void> _save() async {
     setState(() => _busy = true);
     try {
@@ -508,6 +626,21 @@ class _CatalogItemViewsDialogState extends State<_CatalogItemViewsDialog> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Align(
+                alignment: Alignment.centerRight,
+                child: OutlinedButton.icon(
+                  onPressed: _uploadingSlot != null ? null : _splitFrontBack,
+                  icon: _uploadingSlot == 'split'
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.call_split_rounded, size: 16),
+                  label: const Text(
+                      'Old va orqa bitta rasmda (ikkiga bo‘lish, oq fonsiz)'),
+                ),
+              ),
+              const SizedBox(height: 10),
               // 3 ta asosiy ko'rinish kataklari
               Row(
                 children: [
@@ -712,6 +845,14 @@ class _CatalogItemViewsDialogState extends State<_CatalogItemViewsDialog> {
                 label: Text(resolved.isNotEmpty ? 'Almashtirish' : 'Tanlash',
                     style: const TextStyle(fontSize: 11.5)),
               ),
+              if (resolved.isNotEmpty)
+                IconButton(
+                  onPressed: isUploading || _uploadingSlot != null
+                      ? null
+                      : () => _removeBackground(slot, url!),
+                  icon: const Icon(Icons.auto_fix_high_rounded, size: 17),
+                  tooltip: 'Oq fonni olib tashlash',
+                ),
               if (resolved.isNotEmpty)
                 IconButton(
                   onPressed: onDelete,
