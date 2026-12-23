@@ -290,14 +290,7 @@ class _StudioFinishedTabState extends State<StudioFinishedTab> {
                               const Spacer(),
                               Row(
                                 children: [
-                                  Text(
-                                    '${money(item.price)} / ${item.pricingMethod}',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 14,
-                                      color: context.goldInk,
-                                    ),
-                                  ),
+                                  // Narx ko'rsatilmaydi (mijozlar ko'radigan vitrina)
                                   const Spacer(),
                                   if (widget.canEdit) ...[
                                     IconButton(

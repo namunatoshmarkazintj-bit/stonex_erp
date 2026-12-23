@@ -332,16 +332,8 @@ class _CatalogCard extends StatelessWidget {
                       ),
                     ],
                   ),
+                  // Narx ko'rsatilmaydi: Studio — mijozlar ko'radigan vitrina
                   const Spacer(),
-                  Text(
-                    '${money(item.price)} / ${item.unit}',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14.5,
-                      color: context.goldInk,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
                   Row(
                     children: [
                       if (canEdit)

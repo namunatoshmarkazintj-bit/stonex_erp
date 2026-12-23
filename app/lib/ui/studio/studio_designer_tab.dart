@@ -875,7 +875,7 @@ class _StudioProductPickerDialogState
                     title: Text(item.name,
                         style: const TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: Text(
-                      '${item.category ?? '-'} • ${item.dimensions ?? '-'} • ${item.color ?? '-'} • ${money(item.price)}/${item.unit}',
+                      '${item.category ?? '-'} • ${item.dimensions ?? '-'} • ${item.color ?? '-'}',
                       style: const TextStyle(fontSize: 12),
                     ),
                     onTap: () => Navigator.pop(context, item),
