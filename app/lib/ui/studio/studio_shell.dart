@@ -169,8 +169,9 @@ class _AiReklamaStudioScreenState extends State<AiReklamaStudioScreen> {
                 : Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _buildSidebar(context, visibleTabs, isKiosk),
-                      Expanded(child: content),
+                      RepaintBoundary(
+                          child: _buildSidebar(context, visibleTabs, isKiosk)),
+                      Expanded(child: RepaintBoundary(child: content)),
                     ],
                   ),
           );
@@ -215,9 +216,9 @@ class _AiReklamaStudioScreenState extends State<AiReklamaStudioScreen> {
   Widget _buildSidebar(BuildContext context,
       List<(IconData, String, String)> tabs, bool isKiosk) {
     final s = _settings;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOut,
+    // Animatsiyasiz: kenglik bir martada o'zgaradi. Animatsiya har kadrda og'ir vitrinani
+    // (xira fon, 3D, rasmlar) qayta chizib, ilovani qotirardi.
+    return Container(
       width: _sidebarOpen ? 236 : 68,
       decoration: BoxDecoration(
         color: context.scaffoldBg,

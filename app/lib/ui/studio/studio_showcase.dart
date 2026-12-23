@@ -402,11 +402,15 @@ class _Photo extends StatelessWidget {
       {required this.url,
       this.compact = false,
       this.fit = BoxFit.cover,
-      this.label});
+      this.label,
+      this.cacheWidth});
   final String? url;
   final bool compact;
   final BoxFit fit;
   final String? label;
+
+  /// Rasmni shu kenglikda (px) yuklash — xotira va chizishni yengillashtiradi.
+  final int? cacheWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -434,6 +438,8 @@ class _Photo extends StatelessWidget {
       fit: fit,
       width: double.infinity,
       height: double.infinity,
+      cacheWidth: cacheWidth ?? (compact ? 160 : null),
+      gaplessPlayback: true,
       errorBuilder: (_, __, ___) => empty,
     );
   }
@@ -510,9 +516,12 @@ class _Stage extends StatelessWidget {
           if (_ok(p.primaryImage))
             Opacity(
               opacity: 0.45,
-              child: ImageFiltered(
-                imageFilter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-                child: _Photo(url: p.primaryImage),
+              child: RepaintBoundary(
+                child: ImageFiltered(
+                  imageFilter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                  // Xira fon uchun kichik nusxa yetarli: katta rasmni xiralashtirish og'ir
+                  child: _Photo(url: p.primaryImage, cacheWidth: 240),
+                ),
               ),
             ),
           const DecoratedBox(
@@ -548,12 +557,15 @@ class _Stage extends StatelessWidget {
                 ? (_ok(photoUrl)
                     ? _Photo(url: photoUrl, fit: BoxFit.contain)
                     : const Center(
-                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        child:
+                            Column(mainAxisSize: MainAxisSize.min, children: [
                           Icon(Icons.image_not_supported_outlined,
                               size: 42, color: Colors.white38),
                           SizedBox(height: 8),
-                          Text('Rasm yuklanmagan — «3D» ni tanlang yoki katalogga rasm qo‘shing',
-                              style: TextStyle(color: Colors.white54, fontSize: 13)),
+                          Text(
+                              'Rasm yuklanmagan — «3D» ni tanlang yoki katalogga rasm qo‘shing',
+                              style: TextStyle(
+                                  color: Colors.white54, fontSize: 13)),
                         ]),
                       ))
                 : Product3DViewer(product: p, large: fullBleed),
