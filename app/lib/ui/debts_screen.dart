@@ -587,51 +587,6 @@ class _DebtsScreenState extends State<DebtsScreen> {
                         ],
                       ),
                       const SizedBox(height: 10),
-                      // To'lov muddati toifalari (soni bilan)
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(right: 6),
-                              child: ChoiceChip(
-                                label: const Text('Barcha muddatlar',
-                                    style: TextStyle(fontSize: 12)),
-                                selected: _dueFilter == 'all',
-                                onSelected: (_) =>
-                                    setState(() => _dueFilter = 'all'),
-                              ),
-                            ),
-                            for (final k in _dueKinds)
-                              Padding(
-                                padding: const EdgeInsets.only(right: 6),
-                                child: ChoiceChip(
-                                  avatar: Icon(k.$4,
-                                      size: 16,
-                                      color: _dueFilter == k.$1
-                                          ? Colors.white
-                                          : k.$3),
-                                  label: Text(
-                                      '${k.$2} (${rawList.where((s) => debtDueKind(s) == k.$1).length})',
-                                      style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                          color: _dueFilter == k.$1
-                                              ? Colors.white
-                                              : k.$3)),
-                                  selected: _dueFilter == k.$1,
-                                  selectedColor: k.$3,
-                                  showCheckmark: false,
-                                  side: BorderSide(
-                                      color: k.$3.withValues(alpha: 0.5)),
-                                  onSelected: (sel) => setState(
-                                      () => _dueFilter = sel ? k.$1 : 'all'),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 8),
                       Row(
                         children: [
                           Expanded(
@@ -656,6 +611,41 @@ class _DebtsScreenState extends State<DebtsScreen> {
                                           if (sel)
                                             setState(() => _dateFilter = f);
                                         },
+                                      ),
+                                    ),
+                                  // Sana va muddat toifalari bitta qatorda, oralarida ajratgich
+                                  Container(
+                                    width: 1,
+                                    height: 26,
+                                    margin: const EdgeInsets.symmetric(
+                                        horizontal: 8),
+                                    color: context.borderColor,
+                                  ),
+                                  // To'lov muddati toifalari (soni bilan); tanlanganini yana bossangiz — bekor
+                                  for (final k in _dueKinds)
+                                    Padding(
+                                      padding: const EdgeInsets.only(right: 6),
+                                      child: ChoiceChip(
+                                        avatar: Icon(k.$4,
+                                            size: 16,
+                                            color: _dueFilter == k.$1
+                                                ? Colors.white
+                                                : k.$3),
+                                        label: Text(
+                                            '${k.$2} (${rawList.where((s) => debtDueKind(s) == k.$1).length})',
+                                            style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                                color: _dueFilter == k.$1
+                                                    ? Colors.white
+                                                    : k.$3)),
+                                        selected: _dueFilter == k.$1,
+                                        selectedColor: k.$3,
+                                        showCheckmark: false,
+                                        side: BorderSide(
+                                            color: k.$3.withValues(alpha: 0.5)),
+                                        onSelected: (sel) => setState(() =>
+                                            _dueFilter = sel ? k.$1 : 'all'),
                                       ),
                                     ),
                                 ],
