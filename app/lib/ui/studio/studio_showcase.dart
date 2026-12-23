@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../data/api_client.dart';
 import '../../domain/studio_models.dart';
@@ -177,7 +179,7 @@ class _StudioShowcaseState extends State<StudioShowcase> {
   /// To'liq ekran: mahsulot (rasm yoki 3D) butun maydonda, lenta va boshqaruv rasm ustida.
   Widget _buildFullBleed(BuildContext context, List<StudioCatalogItem> items,
       StudioCatalogItem p) {
-    const stripSpace = 132.0;
+    const stripSpace = 128.0;
     Widget pill(String label, bool sel, VoidCallback onTap) => Padding(
           padding: const EdgeInsets.only(right: 6),
           child: Material(
@@ -199,7 +201,7 @@ class _StudioShowcaseState extends State<StudioShowcase> {
           ),
         );
     final hasBack = _ok(p.backImageUrl);
-    return Stack(
+    final stage = Stack(
       fit: StackFit.expand,
       children: [
         _Stage(
@@ -209,14 +211,15 @@ class _StudioShowcaseState extends State<StudioShowcase> {
           onNext: () => _select(_index + 1),
           position: '${_index + 1} / ${items.length}',
           fullBleed: true,
-          bottomInset: stripSpace,
+          topInset: stripSpace,
+          showArrows: false,
           photoMode: _photoMode,
           photoUrl: _back && hasBack ? p.backImageUrl : p.primaryImage,
         ),
         // Rejim: rasm butun ekranda yoki 3D
         Positioned(
           left: 18,
-          top: 40,
+          top: stripSpace + 34,
           child: Row(children: [
             pill('Rasm', _photoMode, () => setState(() => _photoMode = true)),
             pill('3D', !_photoMode, () => setState(() => _photoMode = false)),
@@ -230,7 +233,7 @@ class _StudioShowcaseState extends State<StudioShowcase> {
         ),
         Positioned(
           right: 14,
-          top: 36,
+          top: stripSpace + 30,
           child: Row(children: [
             if (widget.onFullscreen != null)
               _roundButton(Icons.fullscreen_rounded, 'To‘liq ekran',
@@ -240,24 +243,46 @@ class _StudioShowcaseState extends State<StudioShowcase> {
                   Icons.close_rounded, 'Chiqish (Esc)', widget.onClose!),
           ]),
         ),
-        // Mahsulotlar lentasi — rasm ustida, pastda
+        // Mahsulotlar lentasi — tepada, kartalari shaffof
         Positioned(
           left: 0,
           right: 0,
-          bottom: 0,
+          top: 0,
           child: Container(
             padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
             decoration: const BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Color(0x00000000), Color(0xCC000000)],
+                colors: [Color(0xCC000000), Color(0x00000000)],
               ),
             ),
-            child: _buildStrip(context, items),
+            child: _buildStrip(context, items, overlay: true),
           ),
         ),
       ],
+    );
+    // O'q tugmalari yo'q: ← → klavishlari, ro'yxatni bosish/surish, rasmni barmoq bilan surish
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+            _select(_index - 1),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+            _select(_index + 1),
+      },
+      child: Focus(
+        autofocus: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onHorizontalDragEnd: _photoMode
+              ? (d) {
+                  final v = d.primaryVelocity ?? 0;
+                  if (v.abs() > 300) _select(_index + (v < 0 ? 1 : -1));
+                }
+              : null,
+          child: stage,
+        ),
+      ),
     );
   }
 
@@ -274,7 +299,8 @@ class _StudioShowcaseState extends State<StudioShowcase> {
         ),
       );
 
-  Widget _buildStrip(BuildContext context, List<StudioCatalogItem> items) {
+  Widget _buildStrip(BuildContext context, List<StudioCatalogItem> items,
+      {bool overlay = false}) {
     Widget arrow(IconData icon, String tip, VoidCallback onTap) => SizedBox(
           width: 40,
           height: 96,
@@ -291,79 +317,111 @@ class _StudioShowcaseState extends State<StudioShowcase> {
 
     return Row(
       children: [
-        arrow(Icons.chevron_left_rounded, 'Oldingi mahsulot',
-            () => _select(_index - 1)),
-        const SizedBox(width: 10),
+        if (!overlay) ...[
+          arrow(Icons.chevron_left_rounded, 'Oldingi mahsulot',
+              () => _select(_index - 1)),
+          const SizedBox(width: 10),
+        ],
         Expanded(
           child: SizedBox(
             height: 96,
-            child: ListView.separated(
-              controller: _strip,
-              scrollDirection: Axis.horizontal,
-              itemCount: items.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
-              itemBuilder: (context, i) {
-                final p = items[i];
-                final sel = i == _index;
-                return InkWell(
-                  key: ValueKey('strip-${p.productId}'),
-                  onTap: () => _select(i),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    width: _tileWidth,
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      // Shaffof bo'lmasin: to'liq ekranda qorong'i fon ustida ham o'qilsin
-                      color: sel
-                          ? Color.alphaBlend(
-                              context.goldWash, context.cardColor)
-                          : context.cardColor,
-                      borderRadius: BorderRadius.circular(2),
-                      border: Border.all(
-                          color: sel ? context.gold : context.borderColor,
-                          width: sel ? 1.6 : 1),
-                    ),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 54,
-                          height: 78,
-                          child: _Photo(url: p.primaryImage, compact: true),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                (p.category ?? '').toUpperCase(),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    fontSize: 9,
-                                    letterSpacing: 1.2,
-                                    color: context.goldInk),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(p.name,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: studioHeading(context, 13.5)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
+            // Kompyuterda: g'ildirak bilan yonga suriladi, sichqoncha bilan sudrash mumkin
+            child: Listener(
+              onPointerSignal: (e) {
+                if (e is PointerScrollEvent && _strip.hasClients) {
+                  final pos = _strip.position;
+                  final d = e.scrollDelta.dy != 0
+                      ? e.scrollDelta.dy
+                      : e.scrollDelta.dx;
+                  _strip
+                      .jumpTo((pos.pixels + d).clamp(0.0, pos.maxScrollExtent));
+                }
               },
+              child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context)
+                    .copyWith(dragDevices: PointerDeviceKind.values.toSet()),
+                child: ListView.separated(
+                  controller: _strip,
+                  scrollDirection: Axis.horizontal,
+                  itemCount: items.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 10),
+                  itemBuilder: (context, i) {
+                    final p = items[i];
+                    final sel = i == _index;
+                    return InkWell(
+                      key: ValueKey('strip-${p.productId}'),
+                      onTap: () => _select(i),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        width: _tileWidth,
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          // To'liq ekranda kartalar shaffof (oq emas), tanlangani tilla chiziq bilan
+                          color: overlay
+                              ? (sel
+                                  ? StudioColors.gold.withValues(alpha: 0.18)
+                                  : Colors.transparent)
+                              : (sel
+                                  ? Color.alphaBlend(
+                                      context.goldWash, context.cardColor)
+                                  : context.cardColor),
+                          borderRadius: BorderRadius.circular(2),
+                          border: Border.all(
+                              color: overlay
+                                  ? (sel ? StudioColors.gold : Colors.white24)
+                                  : (sel ? context.gold : context.borderColor),
+                              width: sel ? 1.6 : 1),
+                        ),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 54,
+                              height: 78,
+                              child: _Photo(url: p.primaryImage, compact: true),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    (p.category ?? '').toUpperCase(),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: 9,
+                                        letterSpacing: 1.2,
+                                        color: overlay
+                                            ? StudioColors.gold
+                                            : context.goldInk),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(p.name,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: overlay
+                                          ? studioHeading(context, 13.5)
+                                              .copyWith(color: Colors.white)
+                                          : studioHeading(context, 13.5)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
             ),
           ),
         ),
-        const SizedBox(width: 10),
-        arrow(Icons.chevron_right_rounded, 'Keyingi mahsulot',
-            () => _select(_index + 1)),
+        if (!overlay) ...[
+          const SizedBox(width: 10),
+          arrow(Icons.chevron_right_rounded, 'Keyingi mahsulot',
+              () => _select(_index + 1)),
+        ],
       ],
     );
   }
@@ -469,23 +527,29 @@ class _Stage extends StatelessWidget {
     required this.onNext,
     required this.position,
     this.fullBleed = false,
-    this.bottomInset = 0,
     this.photoUrl,
     this.photoMode = false,
+    this.topInset = 0,
+    this.showArrows = true,
   });
   final StudioCatalogItem product;
   final VoidCallback onPrev, onNext;
   final String position;
 
-  /// To'liq ekran: balandlik cheklanmaydi, pastdagi [bottomInset] lentaga qoldiriladi.
+  /// To'liq ekran: balandlik cheklanmaydi.
   final bool fullBleed;
-  final double bottomInset;
 
   /// Berilsa, 3D o'rniga shu rasm butun maydonda (nisbati saqlanib) ko'rsatiladi.
   final String? photoUrl;
 
   /// Rasm rejimi: rasm bo'lmasa ham 3D ga o'tilmaydi, «Rasm yuklanmagan» ko'rsatiladi.
   final bool photoMode;
+
+  /// Tepada lenta uchun joy (to'liq ekranda lenta tepada).
+  final double topInset;
+
+  /// Rasm o'rtasidagi ‹ › tugmalari (to'liq ekranda yo'q).
+  final bool showArrows;
 
   @override
   Widget build(BuildContext context) {
@@ -500,7 +564,7 @@ class _Stage extends StatelessWidget {
           ),
         );
 
-    final b = bottomInset;
+    const b = 0.0;
     return Container(
       height: fullBleed ? null : 480,
       clipBehavior: Clip.antiAlias,
@@ -549,7 +613,7 @@ class _Stage extends StatelessWidget {
               ),
             ),
           Positioned.fill(
-            top: fullBleed ? 90 : 46,
+            top: (fullBleed ? 90 : 46) + topInset,
             bottom: 70 + b,
             left: fullBleed ? 70 : 0,
             right: fullBleed ? 70 : 0,
@@ -572,7 +636,7 @@ class _Stage extends StatelessWidget {
           ),
           Positioned(
             left: 18,
-            top: 16,
+            top: 16 + topInset,
             child: Text(photoMode ? 'MAHSULOT RASMI' : '3D KO‘RINISH',
                 style: TextStyle(
                     fontSize: 11,
@@ -581,24 +645,26 @@ class _Stage extends StatelessWidget {
           ),
           Positioned(
             right: 18,
-            top: 14,
+            top: 14 + topInset,
             child: Text(position,
                 style: const TextStyle(fontSize: 12, color: Colors.white70)),
           ),
-          Positioned(
-            left: 10,
-            top: 0,
-            bottom: 60 + b,
-            child: Center(
-                child: side(Icons.chevron_left_rounded, onPrev, 'Oldingi')),
-          ),
-          Positioned(
-            right: 10,
-            top: 0,
-            bottom: 60 + b,
-            child: Center(
-                child: side(Icons.chevron_right_rounded, onNext, 'Keyingi')),
-          ),
+          if (showArrows) ...[
+            Positioned(
+              left: 10,
+              top: 0,
+              bottom: 60 + b,
+              child: Center(
+                  child: side(Icons.chevron_left_rounded, onPrev, 'Oldingi')),
+            ),
+            Positioned(
+              right: 10,
+              top: 0,
+              bottom: 60 + b,
+              child: Center(
+                  child: side(Icons.chevron_right_rounded, onNext, 'Keyingi')),
+            ),
+          ],
           Positioned(
             left: 20,
             right: 20,
