@@ -53,4 +53,19 @@ void main() {
     expect(b.getPixel(b.width ~/ 2, b.height ~/ 2).r, 250);
     expect(f.getPixel(0, 0).a, 0);
   });
+
+  test('Qirra rangi mahsulot chetidan olinadi (3D yon tomonlari uchun)', () {
+    final im = img.Image(width: 120, height: 80, numChannels: 4);
+    img.fillRect(im,
+        x1: 20,
+        y1: 10,
+        x2: 100,
+        y2: 70,
+        color: img.ColorRgba8(200, 30, 30, 255));
+    final c = edgeColorJob(Uint8List.fromList(img.encodePng(im)))!;
+    expect((c >> 16) & 0xFF, 200);
+    expect((c >> 8) & 0xFF, 30);
+    expect(c & 0xFF, 30);
+    expect(edgeColorJob(Uint8List.fromList([1, 2, 3])), isNull);
+  });
 }

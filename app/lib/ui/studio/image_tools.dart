@@ -141,3 +141,40 @@ List<Uint8List> splitFrontBackJob(Uint8List bytes) {
   final (f, b) = splitFrontBack(bytes);
   return [f, b];
 }
+
+/// Mahsulot qirrasining rangi (ARGB): rasmdagi mahsulotning chap va o'ng chetidagi piksellar o'rtachasi.
+/// 3D ko'rinishda qutining yon tomonlari shu rangda chiziladi. Topilmasa — null.
+int? edgeColorJob(Uint8List bytes) {
+  final decoded = img.decodeImage(bytes);
+  if (decoded == null) return null;
+  final src =
+      decoded.width > 160 ? img.copyResize(decoded, width: 160) : decoded;
+  final hasAlpha = src.numChannels == 4;
+  bool opaque(img.Pixel p) => hasAlpha
+      ? p.a.toInt() > 200
+      : !_isWhite(p, 246); // shaffofsiz rasmda oq fon chetlanadi
+  var r = 0, g = 0, b = 0, n = 0;
+  void take(img.Pixel p) {
+    r += p.r.toInt();
+    g += p.g.toInt();
+    b += p.b.toInt();
+    n++;
+  }
+
+  for (var y = 0; y < src.height; y++) {
+    for (var x = 0; x < src.width; x++) {
+      if (opaque(src.getPixel(x, y))) {
+        take(src.getPixel((x + 2).clamp(0, src.width - 1), y));
+        break;
+      }
+    }
+    for (var x = src.width - 1; x >= 0; x--) {
+      if (opaque(src.getPixel(x, y))) {
+        take(src.getPixel((x - 2).clamp(0, src.width - 1), y));
+        break;
+      }
+    }
+  }
+  if (n == 0) return null;
+  return 0xFF000000 | ((r ~/ n) << 16) | ((g ~/ n) << 8) | (b ~/ n);
+}

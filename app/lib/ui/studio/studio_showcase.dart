@@ -1,12 +1,15 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 
 import '../../data/api_client.dart';
 import '../../domain/studio_models.dart';
+import 'image_tools.dart';
 import 'studio_theme.dart';
 
 /// Studio bosh sahifasi: mahsulotlar lentasi, 3D ko'rinish, old/orqa rasmlari
@@ -726,9 +729,44 @@ class _Product3DViewerState extends State<Product3DViewer>
       vsync: this, duration: const Duration(milliseconds: 650));
   double _fromX = 0, _fromY = 0, _toX = 0, _toY = 0;
 
+  // Qirra rangi rasmdan olinadi (har rasm uchun bir marta)
+  static final Map<String, int?> _edgeCache = {};
+  Color? _edgeColor;
+
+  Future<void> _loadEdgeColor() async {
+    final url = widget.product.primaryImage;
+    if (!_ok(url)) return;
+    if (_edgeCache.containsKey(url)) {
+      final c = _edgeCache[url];
+      setState(() => _edgeColor = c == null ? null : Color(c));
+      return;
+    }
+    try {
+      final res = await http.get(Uri.parse(ApiClient.resolveUrl(url)));
+      if (res.statusCode != 200) return;
+      final c = await compute(edgeColorJob, res.bodyBytes);
+      _edgeCache[url!] = c;
+      if (mounted && widget.product.primaryImage == url) {
+        setState(() => _edgeColor = c == null ? null : Color(c));
+      }
+    } catch (_) {
+      // rang topilmasa — odatiy kulrang qirra
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant Product3DViewer old) {
+    super.didUpdateWidget(old);
+    if (old.product.primaryImage != widget.product.primaryImage) {
+      _edgeColor = null;
+      _loadEdgeColor();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _loadEdgeColor();
     _anim.addListener(() {
       final t = Curves.easeInOutCubic.transform(_anim.value);
       setState(() {
@@ -807,25 +845,25 @@ class _Product3DViewerState extends State<Product3DViewer>
           Matrix4.translationValues(w / 2, 0, 0)..rotateY(-math.pi / 2),
           d,
           h,
-          _edge(edge)
+          _edge(edge, vertical: false)
         ),
         (
           Matrix4.translationValues(-w / 2, 0, 0)..rotateY(math.pi / 2),
           d,
           h,
-          _edge(edge)
+          _edge(edge, vertical: false)
         ),
         (
           Matrix4.translationValues(0, -h / 2, 0)..rotateX(-math.pi / 2),
           w,
           d,
-          _edge(edge)
+          _edge(edge, vertical: true)
         ),
         (
           Matrix4.translationValues(0, h / 2, 0)..rotateX(math.pi / 2),
           w,
           d,
-          _edge(edge)
+          _edge(edge, vertical: true)
         ),
       ];
 
@@ -934,14 +972,30 @@ class _Product3DViewerState extends State<Product3DViewer>
     );
   }
 
-  Widget _edge(String? url) => DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF8C8577), Color(0xFF5E584C), Color(0xFF8C8577)],
-          ),
+  /// Qutining yon tomoni: rasmi bo'lsa o'sha rasm, bo'lmasa mahsulot qirrasi rangida,
+  /// o'rtasi yorug' chetlari qorong'iroq — yarim doira kabi bukilgan qirra ko'rinishi.
+  Widget _edge(String? url, {required bool vertical}) {
+    if (url != null) return _Photo(url: url);
+    final base = _edgeColor ?? const Color(0xFF8C8577);
+    Color shade(double t) => Color.lerp(base, Colors.black, t)!;
+    Color light(double t) => Color.lerp(base, Colors.white, t)!;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: vertical ? Alignment.topCenter : Alignment.centerLeft,
+          end: vertical ? Alignment.bottomCenter : Alignment.centerRight,
+          colors: [
+            shade(0.32),
+            shade(0.08),
+            light(0.12),
+            shade(0.08),
+            shade(0.32)
+          ],
+          stops: const [0, 0.25, 0.5, 0.75, 1],
         ),
-        child: url == null ? null : _Photo(url: url),
-      );
+      ),
+    );
+  }
 }
 
 class _Views extends StatelessWidget {
