@@ -10,7 +10,27 @@ import 'studio_theme.dart';
 /// Studio bosh sahifasi: mahsulotlar lentasi, 3D ko'rinish, old/orqa rasmlari
 /// va kafel / kerama granit qanday yotqizilishi (qatlamlar).
 class StudioShowcase extends StatefulWidget {
-  const StudioShowcase({super.key, required this.load, this.onOpenCatalog});
+  const StudioShowcase({
+    super.key,
+    required this.load,
+    this.onOpenCatalog,
+    this.fullBleed = false,
+    this.initialProductId,
+    this.onFullscreen,
+    this.onClose,
+  });
+
+  /// To'liq ekran rejimi: mahsulot butun maydonni egallaydi, lenta pastda rasm ustida.
+  final bool fullBleed;
+
+  /// Shu mahsulotdan boshlanadi (to'liq ekranga o'tganda tanlangani saqlanadi).
+  final int? initialProductId;
+
+  /// «To'liq ekran» tugmasi: tanlangan mahsulot raqami bilan.
+  final void Function(int productId)? onFullscreen;
+
+  /// To'liq ekrandan chiqish («×» tugmasi, Esc).
+  final VoidCallback? onClose;
 
   final Future<List<StudioCatalogItem>> Function() load;
 
@@ -27,6 +47,9 @@ class _StudioShowcaseState extends State<StudioShowcase> {
   List<StudioCatalogItem>? _items;
   Object? _error;
   int _index = 0;
+  bool _photoMode =
+      true; // to'liq ekranda: true — rasm butun ekranda, false — 3D
+  bool _back = false; // rasm rejimida orqa tomoni
 
   @override
   void initState() {
@@ -49,7 +72,17 @@ class _StudioShowcaseState extends State<StudioShowcase> {
         final ra = _score(a), rb = _score(b);
         return ra != rb ? rb.compareTo(ra) : a.name.compareTo(b.name);
       });
-      if (mounted) setState(() => _items = list);
+      if (mounted) {
+        setState(() {
+          _items = list;
+          final start =
+              list.indexWhere((p) => p.productId == widget.initialProductId);
+          if (start >= 0) _index = start;
+        });
+        if (_index > 0) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => _select(_index));
+        }
+      }
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
@@ -62,7 +95,10 @@ class _StudioShowcaseState extends State<StudioShowcase> {
     final items = _items;
     if (items == null || items.isEmpty) return;
     final next = (i + items.length) % items.length;
-    setState(() => _index = next);
+    setState(() {
+      _index = next;
+      _back = false;
+    });
     if (_strip.hasClients) {
       final pos = _strip.position;
       final target =
@@ -100,6 +136,7 @@ class _StudioShowcaseState extends State<StudioShowcase> {
     }
     final p = items[_index.clamp(0, items.length - 1)];
     final usage = UsageLayers.forCategory(p.category);
+    if (widget.fullBleed) return _buildFullBleed(context, items, p);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -136,6 +173,106 @@ class _StudioShowcaseState extends State<StudioShowcase> {
       ],
     );
   }
+
+  /// To'liq ekran: mahsulot (rasm yoki 3D) butun maydonda, lenta va boshqaruv rasm ustida.
+  Widget _buildFullBleed(BuildContext context, List<StudioCatalogItem> items,
+      StudioCatalogItem p) {
+    const stripSpace = 132.0;
+    Widget pill(String label, bool sel, VoidCallback onTap) => Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: Material(
+            color:
+                sel ? StudioColors.gold : Colors.black.withValues(alpha: 0.45),
+            borderRadius: BorderRadius.circular(2),
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Text(label,
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: sel ? Colors.black : Colors.white)),
+              ),
+            ),
+          ),
+        );
+    final hasBack = _ok(p.backImageUrl);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _Stage(
+          key: ValueKey('full-${p.productId}'),
+          product: p,
+          onPrev: () => _select(_index - 1),
+          onNext: () => _select(_index + 1),
+          position: '${_index + 1} / ${items.length}',
+          fullBleed: true,
+          bottomInset: stripSpace,
+          photoMode: _photoMode,
+          photoUrl: _back && hasBack ? p.backImageUrl : p.primaryImage,
+        ),
+        // Rejim: rasm butun ekranda yoki 3D
+        Positioned(
+          left: 18,
+          top: 40,
+          child: Row(children: [
+            pill('Rasm', _photoMode, () => setState(() => _photoMode = true)),
+            pill('3D', !_photoMode, () => setState(() => _photoMode = false)),
+            if (_photoMode) ...[
+              const SizedBox(width: 10),
+              pill('Old', !_back, () => setState(() => _back = false)),
+              if (hasBack)
+                pill('Orqa', _back, () => setState(() => _back = true)),
+            ],
+          ]),
+        ),
+        Positioned(
+          right: 14,
+          top: 36,
+          child: Row(children: [
+            if (widget.onFullscreen != null)
+              _roundButton(Icons.fullscreen_rounded, 'To‘liq ekran',
+                  () => widget.onFullscreen!(p.productId)),
+            if (widget.onClose != null)
+              _roundButton(
+                  Icons.close_rounded, 'Chiqish (Esc)', widget.onClose!),
+          ]),
+        ),
+        // Mahsulotlar lentasi — rasm ustida, pastda
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x00000000), Color(0xCC000000)],
+              ),
+            ),
+            child: _buildStrip(context, items),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _roundButton(IconData icon, String tip, VoidCallback onTap) => Padding(
+        padding: const EdgeInsets.only(left: 8),
+        child: Material(
+          color: Colors.black.withValues(alpha: 0.45),
+          shape: const CircleBorder(),
+          child: IconButton(
+            tooltip: tip,
+            onPressed: onTap,
+            icon: Icon(icon, color: Colors.white),
+          ),
+        ),
+      );
 
   Widget _buildStrip(BuildContext context, List<StudioCatalogItem> items) {
     Widget arrow(IconData icon, String tip, VoidCallback onTap) => SizedBox(
@@ -176,7 +313,11 @@ class _StudioShowcaseState extends State<StudioShowcase> {
                     width: _tileWidth,
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: sel ? context.goldWash : context.cardColor,
+                      // Shaffof bo'lmasin: to'liq ekranda qorong'i fon ustida ham o'qilsin
+                      color: sel
+                          ? Color.alphaBlend(
+                              context.goldWash, context.cardColor)
+                          : context.cardColor,
                       borderRadius: BorderRadius.circular(2),
                       border: Border.all(
                           color: sel ? context.gold : context.borderColor,
@@ -321,10 +462,24 @@ class _Stage extends StatelessWidget {
     required this.onPrev,
     required this.onNext,
     required this.position,
+    this.fullBleed = false,
+    this.bottomInset = 0,
+    this.photoUrl,
+    this.photoMode = false,
   });
   final StudioCatalogItem product;
   final VoidCallback onPrev, onNext;
   final String position;
+
+  /// To'liq ekran: balandlik cheklanmaydi, pastdagi [bottomInset] lentaga qoldiriladi.
+  final bool fullBleed;
+  final double bottomInset;
+
+  /// Berilsa, 3D o'rniga shu rasm butun maydonda (nisbati saqlanib) ko'rsatiladi.
+  final String? photoUrl;
+
+  /// Rasm rejimi: rasm bo'lmasa ham 3D ga o'tilmaydi, «Rasm yuklanmagan» ko'rsatiladi.
+  final bool photoMode;
 
   @override
   Widget build(BuildContext context) {
@@ -339,8 +494,9 @@ class _Stage extends StatelessWidget {
           ),
         );
 
+    final b = bottomInset;
     return Container(
-      height: 480,
+      height: fullBleed ? null : 480,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: StudioColors.night,
@@ -369,28 +525,43 @@ class _Stage extends StatelessWidget {
             ),
           ),
           // Polga tushgan soya
-          const Align(
-            alignment: Alignment(0, 0.72),
-            child: SizedBox(
-              width: 300,
-              height: 40,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                      colors: [Color(0x99000000), Color(0x00000000)]),
+          if (!photoMode)
+            const Align(
+              alignment: Alignment(0, 0.72),
+              child: SizedBox(
+                width: 300,
+                height: 40,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                        colors: [Color(0x99000000), Color(0x00000000)]),
+                  ),
                 ),
               ),
             ),
-          ),
           Positioned.fill(
-            top: 46,
-            bottom: 70,
-            child: Product3DViewer(product: p),
+            top: fullBleed ? 90 : 46,
+            bottom: 70 + b,
+            left: fullBleed ? 70 : 0,
+            right: fullBleed ? 70 : 0,
+            child: photoMode
+                ? (_ok(photoUrl)
+                    ? _Photo(url: photoUrl, fit: BoxFit.contain)
+                    : const Center(
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.image_not_supported_outlined,
+                              size: 42, color: Colors.white38),
+                          SizedBox(height: 8),
+                          Text('Rasm yuklanmagan — «3D» ni tanlang yoki katalogga rasm qo‘shing',
+                              style: TextStyle(color: Colors.white54, fontSize: 13)),
+                        ]),
+                      ))
+                : Product3DViewer(product: p, large: fullBleed),
           ),
           Positioned(
             left: 18,
             top: 16,
-            child: Text('3D KO‘RINISH',
+            child: Text(photoMode ? 'MAHSULOT RASMI' : '3D KO‘RINISH',
                 style: TextStyle(
                     fontSize: 11,
                     letterSpacing: 2.4,
@@ -405,21 +576,21 @@ class _Stage extends StatelessWidget {
           Positioned(
             left: 10,
             top: 0,
-            bottom: 60,
+            bottom: 60 + b,
             child: Center(
                 child: side(Icons.chevron_left_rounded, onPrev, 'Oldingi')),
           ),
           Positioned(
             right: 10,
             top: 0,
-            bottom: 60,
+            bottom: 60 + b,
             child: Center(
                 child: side(Icons.chevron_right_rounded, onNext, 'Keyingi')),
           ),
           Positioned(
             left: 20,
             right: 20,
-            bottom: 16,
+            bottom: 16 + b,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -446,8 +617,9 @@ class _Stage extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Text('Aylantirish uchun suring',
-                    style: TextStyle(fontSize: 11, color: Colors.white54)),
+                if (!photoMode)
+                  const Text('Aylantirish uchun suring',
+                      style: TextStyle(fontSize: 11, color: Colors.white54)),
               ],
             ),
           ),
@@ -459,8 +631,11 @@ class _Stage extends StatelessWidget {
 
 /// Plitani 3D quti qilib chizadi: old, orqa va 4 ta qirra. Sichqoncha/barmoq bilan aylanadi.
 class Product3DViewer extends StatefulWidget {
-  const Product3DViewer({super.key, required this.product});
+  const Product3DViewer({super.key, required this.product, this.large = false});
   final StudioCatalogItem product;
+
+  /// To'liq ekranda plita 300 px bilan cheklanmaydi.
+  final bool large;
 
   @override
   State<Product3DViewer> createState() => _Product3DViewerState();
@@ -514,7 +689,8 @@ class _Product3DViewerState extends State<Product3DViewer>
     final size = parseStudioSize(p.dimensions, p.category);
     return LayoutBuilder(builder: (context, c) {
       // Ekranga sig'adigan o'lcham (plita nisbati saqlanadi)
-      final maxW = math.min(c.maxWidth * 0.5, 300.0);
+      final maxW =
+          widget.large ? c.maxWidth * 0.6 : math.min(c.maxWidth * 0.5, 300.0);
       final maxH = c.maxHeight * 0.78;
       var w = maxW;
       var h = w * size.length / size.width;

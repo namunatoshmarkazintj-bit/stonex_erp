@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
@@ -28,6 +29,8 @@ class AiReklamaStudioScreen extends StatefulWidget {
 class _AiReklamaStudioScreenState extends State<AiReklamaStudioScreen> {
   late final StudioRepository _repo = StudioRepository(appApiClient);
   int _tab = 0;
+  // Chap paneldagi bo'limlar: ochiq — nomi bilan, yopiq — faqat ikonkalar (holat eslab qolinadi)
+  static bool _sidebarOpen = true;
   StudioDashboard? _dash;
   StudioSettings? _settings;
   bool _loadingDash = true;
@@ -127,14 +130,18 @@ class _AiReklamaStudioScreenState extends State<AiReklamaStudioScreen> {
     // Builder: ichidagi oynalar va dialoglar Studio mavzusini olishi uchun
     return StudioTheme(
       child: Builder(
-        builder: (context) => ColoredBox(
-          color: context.scaffoldBg,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildNavbar(context, visibleTabs, isKiosk),
-              Expanded(
-                child: Padding(
+        builder: (context) {
+          final narrow = MediaQuery.sizeOf(context).width < 600;
+          final home = _tab == 0;
+          final content = home
+              // Bosh sahifa: mahsulotlar butun maydonda (do'kondagi mijozlar uchun vitrina)
+              ? StudioShowcase(
+                  load: () => _repo.catalog(),
+                  onOpenCatalog: () => setState(() => _tab = 1),
+                  fullBleed: true,
+                  onFullscreen: (id) => _openFullscreen(context, id),
+                )
+              : Padding(
                   padding: const EdgeInsets.fromLTRB(28, 20, 28, 20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -147,144 +154,267 @@ class _AiReklamaStudioScreenState extends State<AiReklamaStudioScreen> {
                       ),
                     ],
                   ),
-                ),
-              ),
-            ],
-          ),
-        ),
+                );
+          return ColoredBox(
+            color: context.scaffoldBg,
+            child: narrow
+                // Telefonda: yuqorida ixcham ikonka-menyu, pastda kontent
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildTopIcons(context, visibleTabs, isKiosk),
+                      Expanded(child: content),
+                    ],
+                  )
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildSidebar(context, visibleTabs, isKiosk),
+                      Expanded(child: content),
+                    ],
+                  ),
+          );
+        },
       ),
     );
   }
 
-  /// Saytdagi yuqori menyu: nom chapda, bo'limlar tagiga tilla chiziq bilan.
-  Widget _buildNavbar(BuildContext context,
-      List<(IconData, String, String)> tabs, bool isKiosk) {
-    final s = _settings;
-    final narrow = MediaQuery.sizeOf(context).width < 600;
-    return Container(
-      decoration: BoxDecoration(
-        color: context.scaffoldBg,
-        border: Border(bottom: BorderSide(color: context.goldBorder)),
-      ),
-      padding: const EdgeInsets.fromLTRB(28, 16, 28, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Wrap(
-                  spacing: 14,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      'AI REKLAMA STUDIO',
-                      style: studioHeading(context, narrow ? 17 : 24).copyWith(
-                          color: context.goldInk, fontWeight: FontWeight.w700),
-                    ),
-                    Text(
-                      'Sifat va nafislik uyg‘unligi',
-                      style: TextStyle(
-                        fontFamily: studioSerifFont,
-                        fontSize: narrow ? 12.5 : 15,
-                        color: context.inkColor,
-                      ),
-                    ),
-                  ],
+  /// Vitrinani butun oynada ochadi (ERP menyusi ham yopiladi). Esc yoki «×» bilan chiqiladi.
+  void _openFullscreen(BuildContext context, int productId) {
+    Navigator.of(context, rootNavigator: true).push(PageRouteBuilder<void>(
+      opaque: true,
+      transitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (ctx, _, __) => StudioTheme(
+        child: Builder(
+          builder: (ctx) => CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.escape): () =>
+                  Navigator.of(ctx).maybePop(),
+            },
+            child: Focus(
+              autofocus: true,
+              child: Scaffold(
+                backgroundColor: StudioColors.night,
+                body: StudioShowcase(
+                  load: () => _repo.catalog(),
+                  fullBleed: true,
+                  initialProductId: productId,
+                  onClose: () => Navigator.of(ctx).maybePop(),
                 ),
               ),
-              if (s != null)
-                Container(
+            ),
+          ),
+        ),
+      ),
+      transitionsBuilder: (_, a, __, child) =>
+          FadeTransition(opacity: a, child: child),
+    ));
+  }
+
+  /// Chap panel: ochiq — ikonka va nom, yopiq — faqat ikonka (nomi ustiga kelganda chiqadi).
+  Widget _buildSidebar(BuildContext context,
+      List<(IconData, String, String)> tabs, bool isKiosk) {
+    final s = _settings;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+      width: _sidebarOpen ? 236 : 68,
+      decoration: BoxDecoration(
+        color: context.scaffoldBg,
+        border: Border(right: BorderSide(color: context.goldBorder)),
+      ),
+      // Nomlar faqat panel haqiqatan kengayganda (animatsiya paytida toshib ketmasin)
+      child: LayoutBuilder(builder: (context, c) {
+        final open = _sidebarOpen && c.maxWidth >= 200;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(open ? 18 : 10, 16, 6, 10),
+              child: Row(
+                children: [
+                  if (open)
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('AI REKLAMA STUDIO',
+                              maxLines: 1,
+                              overflow: TextOverflow.fade,
+                              softWrap: false,
+                              style: studioHeading(context, 16).copyWith(
+                                  color: context.goldInk,
+                                  fontWeight: FontWeight.w700)),
+                          Text('Sifat va nafislik uyg‘unligi',
+                              maxLines: 1,
+                              overflow: TextOverflow.fade,
+                              softWrap: false,
+                              style: TextStyle(
+                                  fontFamily: studioSerifFont,
+                                  fontSize: 12,
+                                  color: context.inkColor)),
+                        ],
+                      ),
+                    ),
+                  IconButton(
+                    tooltip: _sidebarOpen ? 'Menyuni yopish' : 'Menyuni ochish',
+                    onPressed: () =>
+                        setState(() => _sidebarOpen = !_sidebarOpen),
+                    icon: Icon(
+                        open ? Icons.menu_open_rounded : Icons.menu_rounded,
+                        color: context.goldInk),
+                  ),
+                ],
+              ),
+            ),
+            Divider(height: 1, color: context.goldBorder),
+            const SizedBox(height: 8),
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.symmetric(horizontal: open ? 10 : 8),
+                children: [
+                  for (int i = 0; i < tabs.length; i++)
+                    _sideItem(context, tabs[i].$1, tabs[i].$2, _tab == i, open,
+                        () => setState(() => _tab = i)),
+                ],
+              ),
+            ),
+            if (s != null)
+              Tooltip(
+                message: s.aiConfigured
+                    ? 'AI ulangan (${s.aiProvider})'
+                    : 'Demo rejim (API kalit kiritilmagan)',
+                child: Container(
+                  margin: const EdgeInsets.fromLTRB(10, 6, 10, 6),
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   decoration: BoxDecoration(
                     color: context.goldWash,
                     borderRadius: BorderRadius.circular(2),
                     border: Border.all(color: context.goldBorder),
                   ),
                   child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: open
+                        ? MainAxisAlignment.start
+                        : MainAxisAlignment.center,
                     children: [
                       Icon(
-                        s.aiConfigured
-                            ? Icons.auto_awesome_outlined
-                            : Icons.info_outline_rounded,
-                        size: 14,
-                        color: context.goldInk,
-                      ),
-                      const SizedBox(width: 7),
-                      Text(
-                        s.aiConfigured
-                            ? 'AI ulangan (${s.aiProvider})'
-                            : (narrow
-                                ? 'Demo rejim'
-                                : 'Demo rejim (API kalit kiritilmagan)'),
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: context.goldInk,
+                          s.aiConfigured
+                              ? Icons.auto_awesome_outlined
+                              : Icons.info_outline_rounded,
+                          size: 15,
+                          color: context.goldInk),
+                      if (open) ...[
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            s.aiConfigured
+                                ? 'AI ulangan (${s.aiProvider})'
+                                : 'Demo rejim',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: context.goldInk),
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
-              if (isKiosk) ...[
-                const SizedBox(width: 8),
-                IconButton(
-                  onPressed: () => context.read<AuthController>().logout(),
-                  icon: const Icon(Icons.logout_rounded, size: 20),
-                  tooltip: 'Chiqish',
-                ),
-              ],
-            ],
+              ),
+            if (isKiosk)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
+                child: _sideItem(context, Icons.logout_rounded, 'Chiqish',
+                    false, open, () => context.read<AuthController>().logout()),
+              ),
+            const SizedBox(height: 6),
+          ],
+        );
+      }),
+    );
+  }
+
+  Widget _sideItem(BuildContext context, IconData icon, String label,
+      bool selected, bool open, VoidCallback onTap) {
+    final color = selected ? context.goldInk : context.navColor;
+    final item = InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(2),
+      child: Container(
+        height: 46,
+        margin: const EdgeInsets.only(bottom: 4),
+        padding: EdgeInsets.symmetric(horizontal: open ? 12 : 0),
+        decoration: BoxDecoration(
+          color: selected ? context.goldWash : Colors.transparent,
+          borderRadius: BorderRadius.circular(2),
+          border: Border(
+            left: BorderSide(
+                width: 2.5,
+                color: selected ? context.gold : Colors.transparent),
           ),
-          const SizedBox(height: 6),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
+        ),
+        child: Row(
+          mainAxisAlignment:
+              open ? MainAxisAlignment.start : MainAxisAlignment.center,
+          children: [
+            Icon(icon,
+                size: 20,
+                color: selected ? context.goldInk : context.mutedColor),
+            if (open) ...[
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight:
+                            selected ? FontWeight.w600 : FontWeight.w500,
+                        color: color)),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+    return open ? item : Tooltip(message: label, child: item);
+  }
+
+  /// Telefon: bo'limlar yuqorida ikonkalar qatori (nomi ustiga bosib turganda chiqadi).
+  Widget _buildTopIcons(BuildContext context,
+      List<(IconData, String, String)> tabs, bool isKiosk) {
+    return Container(
+      decoration: BoxDecoration(
+        color: context.scaffoldBg,
+        border: Border(bottom: BorderSide(color: context.goldBorder)),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [
                 for (int i = 0; i < tabs.length; i++)
-                  InkWell(
-                    onTap: () => setState(() => _tab = i),
-                    child: Container(
-                      margin: const EdgeInsets.only(right: 30),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      decoration: BoxDecoration(
-                        border: Border(
-                          bottom: BorderSide(
-                            width: 1.5,
-                            color:
-                                _tab == i ? context.gold : Colors.transparent,
-                          ),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(tabs[i].$1,
-                              size: 16,
-                              color: _tab == i
-                                  ? context.goldInk
-                                  : context.mutedColor),
-                          const SizedBox(width: 7),
-                          Text(
-                            tabs[i].$2,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight:
-                                  _tab == i ? FontWeight.w600 : FontWeight.w500,
-                              color: _tab == i
-                                  ? context.goldInk
-                                  : context.navColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                  IconButton(
+                    tooltip: tabs[i].$2,
+                    onPressed: () => setState(() => _tab = i),
+                    icon: Icon(tabs[i].$1,
+                        color:
+                            _tab == i ? context.goldInk : context.mutedColor),
                   ),
-              ],
+              ]),
             ),
           ),
+          if (isKiosk)
+            IconButton(
+              onPressed: () => context.read<AuthController>().logout(),
+              icon: const Icon(Icons.logout_rounded, size: 20),
+              tooltip: 'Chiqish',
+            ),
         ],
       ),
     );
