@@ -909,7 +909,9 @@ class _Product3DViewerState extends State<Product3DViewer>
   Widget _face(String? url, String? note, Color fallback, {bool dim = false}) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: fallback,
+        // Rasm bo'lsa tagida rang yo'q: foni olib tashlangan (shaffof) rasm atrofida
+        // tilla hoshiya ko'rinib qolmasin. Rang faqat rasmi yo'q yuz uchun.
+        color: url != null ? Colors.transparent : fallback,
         border: Border.all(color: const Color(0x33FFFFFF), width: 0.6),
       ),
       child: Stack(
