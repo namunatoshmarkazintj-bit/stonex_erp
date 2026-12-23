@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Body, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from .. import models as m
@@ -14,7 +14,7 @@ router = APIRouter(prefix="/sales", tags=["sales"])
 _sellers = require_roles(roles.ADMIN, roles.HEAD, roles.CASHIER, roles.DRIVER, roles.FOREMAN)
 
 
-def to_out(s: m.Sale) -> SaleOut:
+def to_out(s: m.Sale, reminders: tuple[int, object] | None = None) -> SaleOut:
     cashier_name = s.cashier.full_name if (hasattr(s, 'cashier') and s.cashier) else f"Kassir #{s.cashier_id}"
     method = s.payments[0].method if (hasattr(s, 'payments') and s.payments) else "cash"
     return SaleOut(
@@ -39,7 +39,26 @@ def to_out(s: m.Sale) -> SaleOut:
         created_at=s.created_at,
         items=s.items,
         payment_method=method,
+        reminder_count=reminders[0] if reminders else 0,
+        last_reminder_at=reminders[1] if reminders else None,
     )
+
+
+def _reminder_stats(db: Session, sale_ids: list[int]) -> dict[int, tuple[int, object]]:
+    """{chek: (yuborilgan eslatmalar soni, oxirgisi)} — faqat status=sent (ketmay qolganlari hisoblanmaydi)."""
+    if not sale_ids:
+        return {}
+    rows = db.execute(
+        select(m.DebtReminder.sale_id, func.count(m.DebtReminder.id), func.max(m.DebtReminder.created_at))
+        .where(m.DebtReminder.sale_id.in_(sale_ids), m.DebtReminder.status == "sent")
+        .group_by(m.DebtReminder.sale_id)).all()
+    return {sid: (n, last) for sid, n, last in rows}
+
+
+class ReminderIn(BaseModel):
+    sale_ids: list[int] = Field(min_length=1, max_length=200)
+    sent: bool = True  # False — SMS ketmay qoldi: yoziladi, lekin hisoblanmaydi
+    channel: str = Field(default="sms", pattern="^(sms|copy)$")
 
 
 @router.post("", response_model=SaleOut, status_code=201)
@@ -82,7 +101,26 @@ def debts(db: Session = Depends(get_db), _: m.User = Depends(_sellers)):
         .where(m.Sale.paid < m.Sale.total, m.Sale.status != "cancelled")
         .order_by(m.Sale.id)
     )
-    return [to_out(s) for s in db.scalars(stmt).all()]
+    sales = db.scalars(stmt).all()
+    stats = _reminder_stats(db, [s.id for s in sales])
+    return [to_out(s, stats.get(s.id)) for s in sales]
+
+
+@router.post("/reminders")
+def record_reminders(data: ReminderIn, db: Session = Depends(get_db), user: m.User = Depends(_sellers)):
+    """Qarz eslatmasi yuborildi (yoki ketmay qoldi). Mijozning bir nechta chekiga birdan yozish mumkin."""
+    ids = sorted(set(data.sale_ids))
+    found = set(db.scalars(select(m.Sale.id).where(m.Sale.id.in_(ids))).all())
+    missing = [i for i in ids if i not in found]
+    if missing:
+        raise HTTPException(404, f"Chek topilmadi: {missing[:5]}")
+    for sid in ids:
+        db.add(m.DebtReminder(sale_id=sid, channel=data.channel, status="sent" if data.sent else "failed",
+                              created_by=user.id))
+    db.commit()
+    stats = _reminder_stats(db, ids)
+    return [{"sale_id": i, "reminder_count": stats.get(i, (0, None))[0],
+             "last_reminder_at": stats.get(i, (0, None))[1]} for i in ids]
 
 
 @router.get("/inspect-recent-sales")

@@ -382,6 +382,13 @@ class ApiSalesRepository implements SalesRepository {
   }
 
   @override
+  Future<void> recordReminder(List<int> saleIds,
+      {required bool sent, String channel = 'sms'}) async {
+    await _api.post('/sales/reminders',
+        body: {'sale_ids': saleIds, 'sent': sent, 'channel': channel});
+  }
+
+  @override
   Future<SaleResult> payDebt(int saleId, double amount, {String method = 'cash'}) async {
     final j = await _api.post('/sales/$saleId/payments', body: {
       'amount': amount,

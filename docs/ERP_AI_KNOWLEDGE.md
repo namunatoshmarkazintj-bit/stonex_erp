@@ -140,7 +140,7 @@ Manba: `backend/app/services/namuna_ai.py`, `backend/app/routers/ai.py`.
 
 <!-- AVTOMATIK QISM: BOSHI -->
 
-_Koddan avtomatik yig'ildi: 2026-12-23T09:28:42+00:00 (server versiyasi 3.4-ai-fixes). Qo'lda tahrirlamang — `python scripts/build_ai_knowledge.py` qayta yozadi._
+_Koddan avtomatik yig'ildi: 2026-12-23T12:11:16+00:00 (server versiyasi 3.4-ai-fixes). Qo'lda tahrirlamang — `python scripts/build_ai_knowledge.py` qayta yozadi._
 
 ### Modullar (17 ta)
 
@@ -150,7 +150,7 @@ Davr (bugun/hafta/oy/yil/barchasi) bo'yicha savdo, kassaga tushgan pul, nasiya v
 
 - **Menyu ruxsat kaliti:** `dashboard`
 - **Ekranlar:** `app/lib/ui/dashboard_screen.dart`
-- **Server routerlari:** finance, sales, products, production (38 ta yo'l)
+- **Server routerlari:** finance, sales, products, production (39 ta yo'l)
 - **Jadvallar:** sales, payments, expenses, products, production_tasks
 - **Bog'liq bo'limlar:** Moliya, Savdolar (cheklar tarixi), Nasiyalar (mijozlar qarzi), Ombor, Ishlab chiqarish (sex)
 - «Barchasi» davrida raqamlar /finance/summary dan olinadi; boshqa davrlarda ilova cheklar ro'yxatidan o'zi hisoblaydi (to'langan qism = kassaga, qolgani = nasiya).
@@ -163,7 +163,7 @@ Chek yaratish: mahsulot tanlash yoki QR skanerlash, miqdor (m2/dona/pachka), sor
 
 - **Menyu ruxsat kaliti:** `pos`
 - **Ekranlar:** `app/lib/ui/pos_screen.dart`, `app/lib/ui/stone_services_dialog.dart`, `app/lib/ui/receipt_dialog.dart`, `app/lib/ui/qr_scanner_screen.dart`
-- **Server routerlari:** sales, products, customers, settings (36 ta yo'l)
+- **Server routerlari:** sales, products, customers, settings (37 ta yo'l)
 - **Jadvallar:** sales, sale_items, payments, stock_movements, customers, notifications, sale_sync_keys
 - **Bog'liq bo'limlar:** Ombor, Mijozlar, Nasiyalar (mijozlar qarzi), Buyurtmalar, Moliya
 - Nasiya yoki buyurtma uchun mijoz majburiy (server 400 qaytaradi).
@@ -178,7 +178,7 @@ status='order' bo'lgan cheklar: avans olinadi, tovar keyin topshiriladi (fulfill
 
 - **Menyu ruxsat kaliti:** `orders`
 - **Ekranlar:** `app/lib/ui/orders_screen.dart`
-- **Server routerlari:** sales (10 ta yo'l)
+- **Server routerlari:** sales (11 ta yo'l)
 - **Jadvallar:** sales, sale_items, payments, stock_movements
 - **Bog'liq bo'limlar:** Savdo (POS / kassa), Yetkazib berish, Ishlab chiqarish (sex)
 - Topshirilganda (/sales/{id}/fulfill) tovar ombordan chiqadi va qabul qiluvchi yoziladi.
@@ -202,7 +202,7 @@ Barcha cheklar: qidirish, chekni qayta chop etish, bekor qilish (sabab bilan), q
 
 - **Menyu ruxsat kaliti:** `sales`
 - **Ekranlar:** `app/lib/ui/sales_history_screen.dart`, `app/lib/ui/return_product_dialog.dart`, `app/lib/ui/cancel_reason_dialog.dart`
-- **Server routerlari:** sales (10 ta yo'l)
+- **Server routerlari:** sales (11 ta yo'l)
 - **Jadvallar:** sales, sale_items, payments, expenses, stock_movements
 - **Bog'liq bo'limlar:** Moliya, Ombor, Nasiyalar (mijozlar qarzi)
 - Bekor qilish: tovar omborga qaytadi, to'langan pul «refund» chiqimi bo'lib yoziladi.
@@ -229,7 +229,7 @@ To'lanmagan cheklar: qarz undirish (qisman ham), SMS eslatma yuborish.
 
 - **Menyu ruxsat kaliti:** `debts`
 - **Ekranlar:** `app/lib/ui/debts_screen.dart`, `app/lib/core/sms.dart`
-- **Server routerlari:** sales (10 ta yo'l)
+- **Server routerlari:** sales (11 ta yo'l)
 - **Jadvallar:** sales, payments, customers, notifications
 - **Bog'liq bo'limlar:** Savdolar (cheklar tarixi), Mijozlar, Moliya
 - Qarz = chek summasi − to'langan; bekor qilingan cheklar hisobga olinmaydi.
@@ -559,7 +559,7 @@ Ma'lumot: app_settings, ai_user_prefs. Manba: `backend/app/routers/settings.py, 
 - **Xarajat keskin oshishi:** tur bo'yicha oxirgi 30 kun vs oldingi 30 kun: +50% va kamida 100 000 so'm — ogohlantirish, +100% — jiddiy
 - **Haftalik:** «haftalik» = oxirgi 7 kun (Asosiy oyna kabi); «shu hafta» = dushanbadan bugungacha
 
-### API yo'llari (158 ta)
+### API yo'llari (159 ta)
 
 
 **auth**
@@ -632,6 +632,7 @@ Ma'lumot: app_settings, ai_user_prefs. Manba: `backend/app/routers/settings.py, 
 | POST | `/sales` | admin, boshliq, haydovchi, ish_boshqaruvchi, kassir, master |  |
 | GET | `/sales` | admin, boshliq, haydovchi, ish_boshqaruvchi, kassir, master |  |
 | GET | `/sales/debts` | admin, boshliq, haydovchi, ish_boshqaruvchi, kassir, master |  |
+| POST | `/sales/reminders` | admin, boshliq, haydovchi, ish_boshqaruvchi, kassir, master | Qarz eslatmasi yuborildi (yoki ketmay qoldi). Mijozning bir nechta chekiga birdan yozish mumkin. |
 | GET | `/sales/inspect-recent-sales` | admin, master | Oxirgi savdolarni, ularning mahsulotlarini va ombor harakatlarini ko'rish. |
 | GET | `/sales/{sale_id}` | admin, boshliq, haydovchi, ish_boshqaruvchi, kassir, master |  |
 | POST | `/sales/{sale_id}/payments` | admin, boshliq, haydovchi, ish_boshqaruvchi, kassir, master |  |
@@ -805,7 +806,7 @@ Ma'lumot: app_settings, ai_user_prefs. Manba: `backend/app/routers/settings.py, 
 | GET | `/public/catalog` | ochiq (loginsiz) |  |
 | GET | `/public/catalog/{product_id}` | ochiq (loginsiz) |  |
 
-### Ma'lumotlar bazasi jadvallari (32 ta)
+### Ma'lumotlar bazasi jadvallari (33 ta)
 
 - **users** (14 ustun): id, username, full_name, password_hash, role, salary, salary_type, is_active, can_login, is_on_shift, is_archived, archived_at, archived_by_name, created_at
 - **attendance** (9 ustun): id, user_id →users.id, date, check_in, check_out, worked_hours, status, note, created_at
@@ -827,6 +828,7 @@ Ma'lumot: app_settings, ai_user_prefs. Manba: `backend/app/routers/settings.py, 
 - **studio_product_meta** (8 ustun): product_id →products.id, material_type, short_description, front_image_url, back_image_url, side_image_url, extra_images_json, updated_at
 - **studio_finished_products** (13 ustun): id, name, category, material_used, images_json, description, price, pricing_method, production_info, is_active, created_by →users.id, created_at, updated_at
 - **studio_designs** (22 ustun): id, title, room_type, original_image_url, result_image_url, ad_poster_url, prompt_used, ai_provider, ai_status, ai_message, placements_json, estimated_total, customer_id →customers.id, customer_name, customer_phone, notes, order_status, sale_id →sales.id, created_by →users.id, created_by_name, created_at, updated_at
+- **debt_reminders** (6 ustun): id, sale_id →sales.id, channel, status, created_by →users.id, created_at
 - **ai_question_logs** (17 ustun): id, user_id →users.id, user_name, question, previous, answer, rows_json, section, understood, marked_wrong, feedback, conversation_id, tool, duration_ms, rating, error, created_at
 - **ai_contexts** (5 ustun): id, user_id →users.id, conversation_id, state_json, updated_at
 - **ai_user_prefs** (4 ustun): user_id →users.id, answer_style, alerts_enabled, updated_at

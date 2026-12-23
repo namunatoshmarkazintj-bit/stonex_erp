@@ -24,23 +24,17 @@ class _DebtsScreenState extends State<DebtsScreen> {
   String _dateFilter = 'Barchasi'; // 'Barchasi', 'Bugun', 'Shu hafta', 'Shu oy'
   String _sort = 'qarz_desc'; // 'qarz_desc', 'sana_desc', 'sana_asc'
   int _viewMode = 0; // 0: Cheklar bo'yicha, 1: Mijozlar bo'yicha
-  // To'lov muddati bo'yicha toifa: 'all' | 'overdue' | 'today' | 'tomorrow'
-  String _dueFilter = 'all';
+  // Xabar berish bo'yicha toifa: 'all' | 'need' (xabar berilishi kerak) | 'done' (xabar berilgan)
+  String _remindFilter = 'all';
 
-  static const _dueKinds = [
+  static const _remindKinds = [
     (
-      'overdue',
-      'Muddati o‘tgan',
+      'need',
+      'Xabar berilishi kerak',
       Color(0xFFDC2626),
-      Icons.error_outline_rounded
+      Icons.notification_important_rounded
     ),
-    ('today', 'Bugun to‘lanadi', Color(0xFFEA580C), Icons.today_rounded),
-    (
-      'tomorrow',
-      'Ertaga (1 kun qoldi)',
-      Color(0xFFCA8A04),
-      Icons.schedule_rounded
-    ),
+    ('done', 'Xabar berilgan', Color(0xFF059669), Icons.mark_chat_read_rounded),
   ];
 
   SalesRepository get _repo => context.read<AppRepositories>().sales;
@@ -82,20 +76,65 @@ class _DebtsScreenState extends State<DebtsScreen> {
 
   /// Telefonda SMS ilovasini mijoz raqami va tayyor matn bilan ochadi.
   /// Kompyuterda yoki raqam bo'lmasa avvalgidek matn nusxalanadi ([copy]).
-  Future<void> _remind(String? rawPhone, String text, VoidCallback copy) async {
-    if (!SmsReminder.isSupported) return copy();
-    final phone = SmsReminder.normalizePhone(rawPhone);
-    if (phone != null && await SmsReminder.open(phone, text)) return;
+  Future<void> _remind(String? rawPhone, String text, VoidCallback copy,
+      List<int> saleIds) async {
+    var channel = 'copy';
+    if (!SmsReminder.isSupported) {
+      copy();
+    } else {
+      final phone = SmsReminder.normalizePhone(rawPhone);
+      if (phone != null && await SmsReminder.open(phone, text)) {
+        channel = 'sms';
+      } else {
+        if (!mounted) return;
+        copy();
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        showMessage(
+          context,
+          phone == null
+              ? 'Mijozning telefon raqami yo‘q yoki noto‘g‘ri. Eslatma matni nusxalandi.'
+              : 'SMS ilovasi ochilmadi. Eslatma matni nusxalandi.',
+          error: true,
+        );
+      }
+    }
     if (!mounted) return;
-    copy();
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    showMessage(
-      context,
-      phone == null
-          ? 'Mijozning telefon raqami yo‘q yoki noto‘g‘ri. Eslatma matni nusxalandi.'
-          : 'SMS ilovasi ochilmadi. Eslatma matni nusxalandi.',
-      error: true,
+    await _confirmReminder(saleIds, channel);
+  }
+
+  /// SMS haqiqatan ketganini dastur bila olmaydi (balans tugashi, tarmoq xatosi): foydalanuvchidan so'raladi.
+  /// «Ha» — hisoblanadi; «Yo'q» — yoziladi, lekin hisoblanmaydi; yopilsa — hech narsa yozilmaydi.
+  Future<void> _confirmReminder(List<int> saleIds, String channel) async {
+    final sent = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Xabar yuborildimi?'),
+        content: Text(channel == 'sms'
+            ? 'SMS mijozga yetib bordimi? SMS tugagan yoki boshqa sabab bilan ketmay qolgan bo‘lsa «Yo‘q» ni bosing — u hisobga olinmaydi.'
+            : 'Eslatma matni nusxalandi. Uni mijozga (Telegram va h.k.) yubordingizmi?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Yo‘q, ketmadi')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Ha, yuborildi')),
+        ],
+      ),
     );
+    if (sent == null || !mounted) return;
+    try {
+      await _repo.recordReminder(saleIds, sent: sent, channel: channel);
+      if (!mounted) return;
+      showMessage(
+          context,
+          sent
+              ? 'Xabar berildi deb belgilandi'
+              : 'Ketmay qolgan xabar hisobga olinmadi');
+      _reload();
+    } catch (e) {
+      if (mounted) showMessage(context, 'Saqlab bo‘lmadi: $e', error: true);
+    }
   }
 
   void _copyReminderText(SaleResult sale) {
@@ -427,9 +466,9 @@ class _DebtsScreenState extends State<DebtsScreen> {
       }).toList();
     }
 
-    // To'lov muddati toifasi
-    if (_dueFilter != 'all') {
-      list = list.where((s) => debtDueKind(s) == _dueFilter).toList();
+    // Xabar berish toifasi
+    if (_remindFilter != 'all') {
+      list = list.where((s) => debtReminderState(s) == _remindFilter).toList();
     }
 
     // Sort
@@ -621,31 +660,31 @@ class _DebtsScreenState extends State<DebtsScreen> {
                                         horizontal: 8),
                                     color: context.borderColor,
                                   ),
-                                  // To'lov muddati toifalari (soni bilan); tanlanganini yana bossangiz — bekor
-                                  for (final k in _dueKinds)
+                                  // Xabar berish toifalari (soni bilan); tanlanganini yana bossangiz — bekor
+                                  for (final k in _remindKinds)
                                     Padding(
                                       padding: const EdgeInsets.only(right: 6),
                                       child: ChoiceChip(
                                         avatar: Icon(k.$4,
                                             size: 16,
-                                            color: _dueFilter == k.$1
+                                            color: _remindFilter == k.$1
                                                 ? Colors.white
                                                 : k.$3),
                                         label: Text(
-                                            '${k.$2} (${rawList.where((s) => debtDueKind(s) == k.$1).length})',
+                                            '${k.$2} (${rawList.where((s) => debtReminderState(s) == k.$1).length})',
                                             style: TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w700,
-                                                color: _dueFilter == k.$1
+                                                color: _remindFilter == k.$1
                                                     ? Colors.white
                                                     : k.$3)),
-                                        selected: _dueFilter == k.$1,
+                                        selected: _remindFilter == k.$1,
                                         selectedColor: k.$3,
                                         showCheckmark: false,
                                         side: BorderSide(
                                             color: k.$3.withValues(alpha: 0.5)),
                                         onSelected: (sel) => setState(() =>
-                                            _dueFilter = sel ? k.$1 : 'all'),
+                                            _remindFilter = sel ? k.$1 : 'all'),
                                       ),
                                     ),
                                 ],
@@ -753,7 +792,8 @@ class _DebtsScreenState extends State<DebtsScreen> {
                             s.customerPhone,
                             SmsReminder.plain(
                                 SmsReminder.saleLetter(s, _units)),
-                            () => _copyReminderText(s)),
+                            () => _copyReminderText(s),
+                            [s.id]),
                       ),
                     )
                 else
@@ -839,6 +879,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
               SmsReminder.plain(
                   SmsReminder.totalLetter(g.key, g.value, _units)),
               () => _copyCustomerTotalReminder(g.key, g.value),
+              [for (final s in g.value) s.id],
             );
           },
         ),
@@ -1090,7 +1131,7 @@ class _DebtCheckCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                if (sale.debtDueDate != null) ...[
+                if (sale.debtDueDate != null || sale.reminderCount > 0) ...[
                   const SizedBox(height: 4),
                   _DueBadge(sale: sale),
                 ],
@@ -1410,26 +1451,68 @@ String? debtDueKind(SaleResult s, {DateTime? now}) {
   return 'later';
 }
 
+/// Xabar berish holati: to'lov kuni kelgan yoki o'tgan qarz uchun.
+///  * 'need' — hali xabar berilmagan yoki oxirgi xabardan beri [repeatDays] kun o'tdi (qarz hamon bor);
+///  * 'done' — yaqinda (oxirgi [repeatDays] kun ichida) xabar berilgan;
+///  * null — muddat hali kelmagan yoki belgilanmagan, yoki qarz yo'q.
+/// Faqat yetib borgan xabarlar hisoblanadi (SMS ketmay qolgani reminderCount ga kirmaydi).
+String? debtReminderState(SaleResult s, {DateTime? now, int repeatDays = 2}) {
+  final kind = debtDueKind(s, now: now);
+  if (kind != 'overdue' && kind != 'today') return null;
+  final last = s.lastReminderAt;
+  if (s.reminderCount <= 0 || last == null) return 'need';
+  final n = now ?? DateTime.now();
+  final since = DateTime(n.year, n.month, n.day)
+      .difference(DateTime(last.year, last.month, last.day))
+      .inDays;
+  return since >= repeatDays ? 'need' : 'done';
+}
+
 class _DueBadge extends StatelessWidget {
   const _DueBadge({required this.sale});
   final SaleResult sale;
 
   @override
   Widget build(BuildContext context) {
-    final due = sale.debtDueDate!;
-    final n = DateTime.now();
-    final days = DateTime(due.year, due.month, due.day)
-        .difference(DateTime(n.year, n.month, n.day))
-        .inDays;
-    final (text, color) = switch (debtDueKind(sale)) {
-      'overdue' => ('Muddati o‘tgan: ${-days} kun', const Color(0xFFDC2626)),
-      'today' => ('Bugun to‘lanishi kerak', const Color(0xFFEA580C)),
-      'tomorrow' => ('Ertaga to‘lanadi', const Color(0xFFCA8A04)),
-      _ => ('$days kun qoldi', context.subtextColor),
-    };
-    return Text(
-      'To‘lov muddati: ${formatDate(due)} — $text',
-      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color),
-    );
+    final due = sale.debtDueDate;
+    final lines = <Widget>[];
+    if (due != null) {
+      final n = DateTime.now();
+      final days = DateTime(due.year, due.month, due.day)
+          .difference(DateTime(n.year, n.month, n.day))
+          .inDays;
+      final (text, color) = switch (debtDueKind(sale)) {
+        'overdue' => ('Muddati o‘tgan: ${-days} kun', const Color(0xFFDC2626)),
+        'today' => ('Bugun to‘lanishi kerak', const Color(0xFFEA580C)),
+        'tomorrow' => ('Ertaga to‘lanadi', const Color(0xFFCA8A04)),
+        _ => ('$days kun qoldi', context.subtextColor),
+      };
+      lines.add(Text(
+        'To‘lov muddati: ${formatDate(due)} — $text',
+        style:
+            TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color),
+      ));
+    }
+    final state = debtReminderState(sale);
+    if (sale.reminderCount > 0 || state == 'need') {
+      final last = sale.lastReminderAt;
+      lines.add(Text(
+        sale.reminderCount > 0
+            ? 'Xabar berilgan: ${sale.reminderCount} marta'
+                '${last != null ? ' (oxirgisi ${formatDate(last)})' : ''}'
+                '${state == 'need' ? ' — yana xabar berish kerak' : ''}'
+            : 'Hali xabar berilmagan — xabar berish kerak',
+        style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: state == 'need'
+                ? const Color(0xFFDC2626)
+                : const Color(0xFF059669)),
+      ));
+    }
+    return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: lines);
   }
 }

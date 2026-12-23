@@ -386,6 +386,8 @@ class SaleOut(BaseModel):
     created_at: datetime
     items: list[SaleItemOut]
     payment_method: str | None = None
+    reminder_count: int = 0  # muvaffaqiyatli yuborilgan qarz eslatmalari soni
+    last_reminder_at: datetime | None = None
 
 
 class PaymentIn(BaseModel):

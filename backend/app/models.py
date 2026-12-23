@@ -395,6 +395,18 @@ class StudioDesign(Base):
 
 
 
+class DebtReminder(Base):
+    """Qarz haqida mijozga yuborilgan eslatma (SMS / nusxa). status=sent — hisoblanadi; failed — SMS ketmay
+    qoldi (balans tugagan, tarmoq xatosi), yozib qo'yiladi, lekin soniga qo'shilmaydi."""
+    __tablename__ = "debt_reminders"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    sale_id: Mapped[int] = mapped_column(ForeignKey("sales.id"), index=True)
+    channel: Mapped[str] = mapped_column(String(16), default="sms")  # sms | copy
+    status: Mapped[str] = mapped_column(String(16), default="sent", index=True)  # sent | failed
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
 class AiQuestionLog(Base):
     """Namuna AI'ga berilgan savollar va javoblar: AI xatolarini keyin tahlil qilish uchun."""
     __tablename__ = "ai_question_logs"

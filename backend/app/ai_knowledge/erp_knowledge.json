@@ -1,6 +1,6 @@
 {
  "schema_version": 2,
- "generated_at": "2026-12-23T09:28:42+00:00",
+ "generated_at": "2026-12-23T12:11:16+00:00",
  "server_version": "3.4-ai-fixes",
  "roles": [
   {
@@ -93,6 +93,7 @@
     "POST /sales",
     "GET /sales",
     "GET /sales/debts",
+    "POST /sales/reminders",
     "GET /sales/inspect-recent-sales",
     "GET /sales/{sale_id}",
     "POST /sales/{sale_id}/payments",
@@ -186,6 +187,7 @@
     "POST /sales",
     "GET /sales",
     "GET /sales/debts",
+    "POST /sales/reminders",
     "GET /sales/inspect-recent-sales",
     "GET /sales/{sale_id}",
     "POST /sales/{sale_id}/payments",
@@ -235,6 +237,7 @@
     "POST /sales",
     "GET /sales",
     "GET /sales/debts",
+    "POST /sales/reminders",
     "GET /sales/inspect-recent-sales",
     "GET /sales/{sale_id}",
     "POST /sales/{sale_id}/payments",
@@ -325,6 +328,7 @@
     "POST /sales",
     "GET /sales",
     "GET /sales/debts",
+    "POST /sales/reminders",
     "GET /sales/inspect-recent-sales",
     "GET /sales/{sale_id}",
     "POST /sales/{sale_id}/payments",
@@ -408,6 +412,7 @@
     "POST /sales",
     "GET /sales",
     "GET /sales/debts",
+    "POST /sales/reminders",
     "GET /sales/inspect-recent-sales",
     "GET /sales/{sale_id}",
     "POST /sales/{sale_id}/payments",
@@ -1488,6 +1493,23 @@
    "method": "GET",
    "path": "/sales/debts",
    "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "haydovchi",
+     "ish_boshqaruvchi",
+     "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "sales",
+   "method": "POST",
+   "path": "/sales/reminders",
+   "summary": "Qarz eslatmasi yuborildi (yoki ketmay qoldi). Mijozning bir nechta chekiga birdan yozish mumkin.",
    "access": {
     "level": "roles",
     "roles": [
@@ -4776,6 +4798,57 @@
    ]
   },
   {
+   "name": "debt_reminders",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "sale_id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": [
+      "sales.id"
+     ]
+    },
+    {
+     "name": "channel",
+     "type": "VARCHAR(16)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "status",
+     "type": "VARCHAR(16)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_by",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": [
+      "users.id"
+     ]
+    },
+    {
+     "name": "created_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
    "name": "ai_question_logs",
    "columns": [
     {
@@ -6423,11 +6496,11 @@
   }
  ],
  "stats": {
-  "api": 158,
-  "tables": 32,
+  "api": 159,
+  "tables": 33,
   "modules": 17,
   "domains": 12
  },
- "fingerprint": "aa3a65da647461de",
+ "fingerprint": "aaa03260cfef8c9b",
  "unverified": []
 }

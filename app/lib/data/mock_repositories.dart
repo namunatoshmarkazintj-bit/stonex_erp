@@ -906,14 +906,32 @@ class MockSalesRepository implements SalesRepository {
     return all;
   }
 
+  // Namuna rejim: eslatmalar xotirada (chek -> (soni, oxirgisi))
+  final Map<int, (int, DateTime)> _reminders = {};
+
   @override
   Future<List<SaleResult>> listDebts() async {
     return _s.sales
         .where((e) => e.result.debt > 0.005)
-        .map((e) => e.result)
+        .map((e) {
+          final r = _reminders[e.result.id];
+          return r == null
+              ? e.result
+              : e.result.copyWith(reminderCount: r.$1, lastReminderAt: r.$2);
+        })
         .toList()
         .reversed
         .toList();
+  }
+
+  @override
+  Future<void> recordReminder(List<int> saleIds,
+      {required bool sent, String channel = 'sms'}) async {
+    if (!sent) return; // ketmay qolgani hisoblanmaydi
+    final now = DateTime.now();
+    for (final id in saleIds.toSet()) {
+      _reminders[id] = ((_reminders[id]?.$1 ?? 0) + 1, now);
+    }
   }
 
   @override

@@ -42,6 +42,10 @@ abstract class SalesRepository {
   Future<List<SaleResult>> listSales(
       {int limit = 50, String? status, int? customerId});
   Future<List<SaleResult>> listDebts();
+
+  /// Qarz eslatmasi: [sent]=false — SMS ketmay qoldi (yoziladi, lekin hisoblanmaydi).
+  Future<void> recordReminder(List<int> saleIds,
+      {required bool sent, String channel = 'sms'});
   Future<SaleResult> payDebt(int saleId, double amount,
       {String method = 'cash'});
   Future<SaleResult> fulfillOrder(

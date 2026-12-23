@@ -1187,6 +1187,10 @@ class SaleResult {
   final DateTime? fulfilledAt;
   final List<SaleItemRecord> items;
 
+  /// Mijozga muvaffaqiyatli yuborilgan qarz eslatmalari soni (SMS ketmay qolganlari hisoblanmaydi).
+  final int reminderCount;
+  final DateTime? lastReminderAt;
+
   bool get isOrder => status == 'order';
 
   /// Bekor qilingan chek: qatorlari saqlanadi, lekin hisob-kitobga kirmaydi.
@@ -1397,6 +1401,8 @@ class SaleResult {
     this.fulfilledByName,
     this.fulfilledAt,
     this.items = const [],
+    this.reminderCount = 0,
+    this.lastReminderAt,
   });
 
   SaleResult copyWith({
@@ -1425,6 +1431,8 @@ class SaleResult {
     String? fulfilledByName,
     DateTime? fulfilledAt,
     List<SaleItemRecord>? items,
+    int? reminderCount,
+    DateTime? lastReminderAt,
   }) =>
       SaleResult(
         id: id ?? this.id,
@@ -1452,6 +1460,8 @@ class SaleResult {
         fulfilledByName: fulfilledByName ?? this.fulfilledByName,
         fulfilledAt: fulfilledAt ?? this.fulfilledAt,
         items: items ?? this.items,
+        reminderCount: reminderCount ?? this.reminderCount,
+        lastReminderAt: lastReminderAt ?? this.lastReminderAt,
       );
 
   factory SaleResult.fromJson(Map<String, dynamic> j) {
@@ -1492,6 +1502,8 @@ class SaleResult {
       receiverDocOrCar: j['receiver_doc_or_car'] as String?,
       fulfilledByName: j['fulfilled_by_name'] as String?,
       fulfilledAt: parseDate(j['fulfilled_at']),
+      reminderCount: (j['reminder_count'] as num?)?.toInt() ?? 0,
+      lastReminderAt: parseDate(j['last_reminder_at']),
       items: itemsRaw != null
           ? itemsRaw
               .map((e) => SaleItemRecord.fromJson(e as Map<String, dynamic>))
