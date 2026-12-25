@@ -30,13 +30,22 @@ class CustomersScreen extends StatefulWidget {
 
 /// Mijozlar ro'yxatini saralash: xarid summasi bo'yicha yoki ism bo'yicha.
 enum CustomerSort {
-  most('Ko‘pdan kamga'),
-  least('Kamdan ko‘pga'),
-  az('A dan Z gacha');
+  most('Ko‘pdan kamga', 'Xarid: Ko‘pdan kamga', Icons.arrow_downward_rounded),
+  least('Kamdan ko‘pga', 'Xarid: Kamdan ko‘pga', Icons.arrow_upward_rounded),
+  az('A dan Z gacha', 'Ism: A dan Z gacha', Icons.sort_by_alpha_rounded);
 
-  const CustomerSort(this.label);
-  final String label;
+  const CustomerSort(this.label, this.menuLabel, this.icon);
+  final String label; // tugmada
+  final String menuLabel; // ochiladigan menyuda
+  final IconData icon;
 }
+
+/// Mijozlar filtri tugmalari belgilari
+const Map<String, IconData> _filterIcons = {
+  'Barchasi': Icons.people_alt_rounded,
+  'Qarzdorlar': Icons.account_balance_wallet_rounded,
+  'Faol xaridorlar': Icons.shopping_bag_rounded,
+};
 
 /// Ko'pdan kamga: eng ko'p xarid qilgan (summa) birinchi; teng bo'lsa savdolar
 /// soni, keyin ism. A–Z: ism bo'yicha (katta-kichik harf farqlanmaydi).
@@ -222,8 +231,11 @@ class _CustomersScreenState extends State<CustomersScreen> {
           ),
           const SizedBox(height: 12),
 
-          // Filter chiplari
-          SingleChildScrollView(
+          // Filter chiplari va o'ng tomonda saralash menyusi
+          Row(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children:
@@ -232,6 +244,9 @@ class _CustomersScreenState extends State<CustomersScreen> {
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
+                    avatar: Icon(_filterIcons[cat],
+                        size: 16,
+                        color: sel ? Colors.white : AppColors.ink),
                     label: Text(
                       cat,
                       style: TextStyle(
@@ -255,52 +270,54 @@ class _CustomersScreenState extends State<CustomersScreen> {
               }).toList(),
             ),
           ),
-          const SizedBox(height: 8),
-
-          // Saralash: ko'pdan kamga / kamdan ko'pga / A–Z
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                Icon(Icons.sort_rounded, size: 16, color: context.mutedColor),
-                const SizedBox(width: 6),
-                Text('Saralash:',
-                    style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: context.mutedColor)),
-                const SizedBox(width: 8),
-                for (final mode in CustomerSort.values)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(
-                        mode.label,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: _sort == mode
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                          color:
-                              _sort == mode ? Colors.white : AppColors.ink,
-                        ),
+              ),
+              const SizedBox(width: 8),
+              // Saralash (Nasiyalar bo'limidagi kabi ochiladigan menyu)
+              PopupMenuButton<CustomerSort>(
+                key: const ValueKey('customer_sort_menu'),
+                tooltip: 'Saralash',
+                initialValue: _sort,
+                onSelected: (v) => setState(() => _sort = v),
+                itemBuilder: (ctx) => [
+                  for (final mode in CustomerSort.values)
+                    PopupMenuItem(
+                      value: mode,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(mode.icon, size: 18),
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: Text(mode.menuLabel,
+                                maxLines: 1, overflow: TextOverflow.ellipsis),
+                          ),
+                        ],
                       ),
-                      selected: _sort == mode,
-                      selectedColor: AppColors.darkCard,
-                      backgroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
-                        side: BorderSide(
-                            color: _sort == mode
-                                ? AppColors.darkCard
-                                : AppColors.border),
-                      ),
-                      showCheckmark: false,
-                      onSelected: (_) => setState(() => _sort = mode),
                     ),
+                ],
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: context.borderColor),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-              ],
-            ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.sort_rounded, size: 16),
+                      const SizedBox(width: 4),
+                      Text(
+                        _sort.label,
+                        style: const TextStyle(
+                            fontSize: 11.5, fontWeight: FontWeight.w700),
+                      ),
+                      const Icon(Icons.arrow_drop_down_rounded, size: 18),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 14),
 

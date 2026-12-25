@@ -69,13 +69,20 @@ void main() {
     expect(find.byKey(const ValueKey('rank_4')), findsOneWidget);
     expect(find.byKey(const ValueKey('rank_5')), findsNothing); // xaridsiz mijozga o'rin berilmaydi
 
-    await tester.tap(find.text('A dan Z gacha'));
-    await tester.pumpAndSettle();
+    Future<void> pick(String item) async {
+      await tester.tap(find.byKey(const ValueKey('customer_sort_menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(item).last);
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.text('Ko‘pdan kamga'), findsOneWidget); // tugmada tanlangan saralash
+    await pick('Ism: A dan Z gacha');
+    expect(find.text('A dan Z gacha'), findsOneWidget);
     expect(y('Akmal') < y('Bobur') && y('Bobur') < y('Dilshod'), isTrue);
     expect(find.byKey(const ValueKey('rank_1')), findsNothing);
 
-    await tester.tap(find.text('Kamdan ko‘pga'));
-    await tester.pumpAndSettle();
+    await pick('Xarid: Kamdan ko‘pga');
     expect(y('Bobur') < y('Akmal'), isTrue);
   });
 }
