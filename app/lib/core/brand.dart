@@ -50,6 +50,9 @@ class Brand {
   static const double receiptLogoPdf58 = 70;
   static const double receiptLogoPdf80 = 92;
 
+  // Dollar (USD): kurs belgisi, kassada dollarda to'lash, narxni dollarda kiritish
+  static const bool usesUsd = true;
+
   // Bo'limlar
   static const bool studioEnabled = true; // AI Reklama Studio
 }

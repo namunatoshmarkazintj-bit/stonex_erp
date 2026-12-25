@@ -7,6 +7,7 @@ import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../core/brand.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/local_image_store.dart';
@@ -985,6 +986,7 @@ class _ProductCardState extends State<_ProductCard> {
                                                 : AppColors.ink,
                                           ),
                                         ),
+                                        if (Brand.usesUsd)
                                         Text(
                                           '${moneyUsd(context.watch<CurrencyController>().toUsd(p.price))} / ${_u(p.unit)}',
                                           maxLines: 1,
@@ -2099,7 +2101,7 @@ class _CartPanel extends StatelessWidget {
                               fontSize: 26,
                               fontWeight: FontWeight.w800)),
                     ),
-                    if (v > 0)
+                    if (v > 0 && Brand.usesUsd)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
                         child: Text(
@@ -2994,6 +2996,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
                   fontWeight: FontWeight.w600,
                 ),
               ),
+            if (Brand.usesUsd)
             Text('≈ ${moneyUsd(totalUsd)}',
                 style: const TextStyle(
                     fontSize: 17,
@@ -3100,8 +3103,11 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
                                       : context.inkColor,
                                 ),
                                 const SizedBox(width: 5),
-                                Text(
+                                Flexible(
+                                  child: Text(
                                   'Buyurtma (Pre-order)',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w700,
@@ -3110,6 +3116,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
                                             ? AppColors.ink
                                             : Colors.white)
                                         : context.inkColor,
+                                  ),
                                   ),
                                 ),
                               ],
@@ -3189,6 +3196,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
                         onChanged: (_) => setState(() => _error = null),
                       ),
                     ),
+                    if (Brand.usesUsd) ...[
                     const SizedBox(width: 10),
                     Expanded(
                       flex: 2,
@@ -3205,6 +3213,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
                         onChanged: (_) => setState(() => _error = null),
                       ),
                     ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -3217,6 +3226,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
                         _isOrder ? 'To‘liq avans (So‘m)' : 'To‘liq so‘mda'),
                     onPressed: () => _setPaidUzs(effTotal),
                   ),
+                  if (Brand.usesUsd) ...[
                   ActionChip(
                     avatar: const Icon(Icons.attach_money_rounded,
                         size: 14, color: Color(0xFF10B981)),
@@ -3230,6 +3240,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
                     onPressed: () =>
                         _setSplit(effTotal / 2, (effTotal / 2) / rate),
                   ),
+                  ],
                   ActionChip(
                     label: Text(_isOrder ? 'Avanssiz (0)' : 'Hammasi nasiya'),
                     onPressed: () => _setSplit(0, 0),
@@ -3316,9 +3327,9 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
                           children: [
                             Text(
                               isOverpaid
-                                  ? 'Qaytim berilishi kerak: ${money(change)} (≈ ${moneyUsd(change / rate)})'
+                                  ? 'Qaytim berilishi kerak: ${money(change)}${Brand.usesUsd ? ' (≈ ${moneyUsd(change / rate)})' : ''}'
                                   : (hasDebt
-                                      ? 'Nasiya (qarz): ${money(debt)} (≈ ${moneyUsd(debt / rate)})'
+                                      ? 'Nasiya (qarz): ${money(debt)}${Brand.usesUsd ? ' (≈ ${moneyUsd(debt / rate)})' : ''}'
                                       : 'To‘liq to‘landi (0 qoldiq)'),
                               style: TextStyle(
                                 fontWeight: FontWeight.w800,

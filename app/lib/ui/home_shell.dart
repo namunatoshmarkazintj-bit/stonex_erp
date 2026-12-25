@@ -1216,7 +1216,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         actions: [
           Center(child: OnlineSyncBadge(isCompact: true, api: appApiClient)),
           const SizedBox(width: 6),
-          if (isDashboard) ...[
+          if (isDashboard && Brand.usesUsd) ...[
             const Center(child: CurrencyBadge(isCompact: true)),
             const SizedBox(width: 4),
           ],
@@ -1394,7 +1394,7 @@ class _VaultHeader extends StatelessWidget {
                       letterSpacing: -0.6,
                     ),
                   ),
-                  if (isDashboard) ...[
+                  if (isDashboard && Brand.usesUsd) ...[
                     const SizedBox(width: 12),
                     const CurrencyBadge(),
                   ],

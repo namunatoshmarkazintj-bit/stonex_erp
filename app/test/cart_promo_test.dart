@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:stonex_erp/core/brand.dart';
 import 'package:stonex_erp/data/mock_repositories.dart';
 import 'package:stonex_erp/data/repositories.dart';
 import 'package:stonex_erp/domain/models.dart';
@@ -120,5 +121,44 @@ void main() {
     await tester.tap(find.text('Saqlash'));
     await tester.pumpAndSettle();
     expect(cart.lines.first.manualPrice, 95000);
+  });
+
+  testWidgets('Dollar faqat dollar ishlatadigan brendda ko‘rinadi (kassa)', (tester) async {
+    tester.view.physicalSize = const Size(1280, 860);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final store = MockStore();
+    final repos = AppRepositories(
+      auth: MockAuthRepository(store),
+      products: MockProductRepository(store),
+      sales: MockSalesRepository(store),
+      finance: MockFinanceRepository(store),
+      production: MockProductionRepository(store),
+      users: MockUserRepository(store),
+      stock: MockStockRepository(store),
+      notifications: MockNotificationRepository(store),
+      customers: MockCustomerRepository(store),
+      attendance: MockAttendanceRepository(store),
+      deliveries: MockDeliveryRepository(store),
+    );
+    final cart = CartController(repos.sales);
+    cart.add(const Product(
+        id: 5, sku: 'U-1', name: 'Kafel', category: 'Kafel', unit: 'm2',
+        price: 100000, costPrice: 50000, stock: 50));
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        Provider<AppRepositories>.value(value: repos),
+        ChangeNotifierProvider(create: (_) => AuthController(repos.auth)),
+        ChangeNotifierProvider<CartController>.value(value: cart),
+        ChangeNotifierProvider(create: (_) => CurrencyController()),
+      ],
+      child: const MaterialApp(home: Scaffold(body: PosScreen())),
+    ));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('To‘lovni qabul qilish'));
+    await tester.pumpAndSettle();
+    final usdField = find.widgetWithText(TextField, 'To‘lov (\$ USD)');
+    expect(usdField, Brand.usesUsd ? findsOneWidget : findsNothing);
+    expect(find.textContaining('dollarda'), Brand.usesUsd ? findsWidgets : findsNothing);
   });
 }

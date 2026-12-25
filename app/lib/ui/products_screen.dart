@@ -2045,6 +2045,7 @@ class _ProductDialogState extends State<ProductDialog> {
                   ],
                 ),
               ),
+              if (Brand.usesUsd) ...[
               const SizedBox(width: 8),
               // Markazdagi proporsional bog'lanish ikonkasi
               Padding(
@@ -2103,6 +2104,7 @@ class _ProductDialogState extends State<ProductDialog> {
                   ],
                 ),
               ),
+              ],
             ],
           ),
         ],
@@ -3290,6 +3292,7 @@ class _ProductDialogState extends State<ProductDialog> {
                   ),
                 ),
               ],
+              if (Brand.usesUsd) ...[
               const SizedBox(height: 12),
               // Valyuta kursi banneri
               Container(
@@ -3333,10 +3336,11 @@ class _ProductDialogState extends State<ProductDialog> {
                   ],
                 ),
               ),
+              ],
               const SizedBox(height: 12),
               _buildDualPriceCard(
                 title: 'Sotuv narxi',
-                subtitle: '1 $_unit uchun sotish narxi (So‘m va Dollarda)',
+                subtitle: '1 $_unit uchun sotish narxi${Brand.usesUsd ? ' (So‘m va Dollarda)' : ''}',
                 uzsController: _price,
                 usdController: _priceUsd,
                 onUzsChanged: _onPriceUzsChanged,
