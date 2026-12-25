@@ -28,11 +28,49 @@ class CustomersScreen extends StatefulWidget {
   State<CustomersScreen> createState() => _CustomersScreenState();
 }
 
+/// Mijozlar ro'yxatini saralash: xarid summasi bo'yicha yoki ism bo'yicha.
+enum CustomerSort {
+  most('Ko‘pdan kamga'),
+  least('Kamdan ko‘pga'),
+  az('A dan Z gacha');
+
+  const CustomerSort(this.label);
+  final String label;
+}
+
+/// Ko'pdan kamga: eng ko'p xarid qilgan (summa) birinchi; teng bo'lsa savdolar
+/// soni, keyin ism. A–Z: ism bo'yicha (katta-kichik harf farqlanmaydi).
+List<Customer> sortCustomers(List<Customer> list, CustomerSort mode) {
+  int byName(Customer a, Customer b) =>
+      a.name.trim().toLowerCase().compareTo(b.name.trim().toLowerCase());
+  final out = [...list];
+  switch (mode) {
+    case CustomerSort.most:
+      out.sort((a, b) {
+        final c = b.totalSpent.compareTo(a.totalSpent);
+        if (c != 0) return c;
+        final n = b.salesCount.compareTo(a.salesCount);
+        return n != 0 ? n : byName(a, b);
+      });
+    case CustomerSort.least:
+      out.sort((a, b) {
+        final c = a.totalSpent.compareTo(b.totalSpent);
+        if (c != 0) return c;
+        final n = a.salesCount.compareTo(b.salesCount);
+        return n != 0 ? n : byName(a, b);
+      });
+    case CustomerSort.az:
+      out.sort(byName);
+  }
+  return out;
+}
+
 class _CustomersScreenState extends State<CustomersScreen> {
   final _searchCtrl = TextEditingController();
   late Future<List<Customer>> _future;
   String _selectedFilter =
       'Barchasi'; // 'Barchasi', 'Qarzdorlar', 'Faol xaridorlar'
+  CustomerSort _sort = CustomerSort.most;
 
   CustomerRepository get _repo => context.read<AppRepositories>().customers;
 
@@ -217,6 +255,53 @@ class _CustomersScreenState extends State<CustomersScreen> {
               }).toList(),
             ),
           ),
+          const SizedBox(height: 8),
+
+          // Saralash: ko'pdan kamga / kamdan ko'pga / A–Z
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                Icon(Icons.sort_rounded, size: 16, color: context.mutedColor),
+                const SizedBox(width: 6),
+                Text('Saralash:',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: context.mutedColor)),
+                const SizedBox(width: 8),
+                for (final mode in CustomerSort.values)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(
+                        mode.label,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: _sort == mode
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color:
+                              _sort == mode ? Colors.white : AppColors.ink,
+                        ),
+                      ),
+                      selected: _sort == mode,
+                      selectedColor: AppColors.darkCard,
+                      backgroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                        side: BorderSide(
+                            color: _sort == mode
+                                ? AppColors.darkCard
+                                : AppColors.border),
+                      ),
+                      showCheckmark: false,
+                      onSelected: (_) => setState(() => _sort = mode),
+                    ),
+                  ),
+              ],
+            ),
+          ),
           const SizedBox(height: 14),
 
           // Asosiy ro'yxat
@@ -251,6 +336,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                 } else if (_selectedFilter == 'Faol xaridorlar') {
                   list = list.where((c) => c.salesCount > 0).toList();
                 }
+                list = sortCustomers(list, _sort);
 
                 if (list.isEmpty) {
                   return Center(
@@ -359,6 +445,11 @@ class _CustomersScreenState extends State<CustomersScreen> {
                         itemBuilder: (context, i) {
                           final c = list[i];
                           final hasDebt = c.totalDebt > 0.5;
+                          // Eng ko'p xarid qilganlar reytingi (faqat "Ko'pdan kamga" da)
+                          final rank = _sort == CustomerSort.most &&
+                                  c.totalSpent > 0
+                              ? i + 1
+                              : null;
 
                           return InkWell(
                             borderRadius: BorderRadius.circular(18),
@@ -405,6 +496,10 @@ class _CustomersScreenState extends State<CustomersScreen> {
                                       children: [
                                         Row(
                                           children: [
+                                            if (rank != null) ...[
+                                              _RankBadge(rank: rank),
+                                              const SizedBox(width: 6),
+                                            ],
                                             Expanded(
                                               child: Text(
                                                 c.name,
@@ -577,6 +672,40 @@ class _CustomersScreenState extends State<CustomersScreen> {
               },
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Reyting belgisi: 1–3 o'rin oltin, kumush, bronza; qolganlari kulrang.
+class _RankBadge extends StatelessWidget {
+  const _RankBadge({required this.rank});
+  final int rank;
+
+  @override
+  Widget build(BuildContext context) {
+    const medals = [Color(0xFFF5B301), Color(0xFF9CA3AF), Color(0xFFCD7F32)];
+    final top = rank <= 3;
+    final color = top ? medals[rank - 1] : context.mutedColor;
+    return Container(
+      key: ValueKey('rank_$rank'),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: top ? 0.18 : 0.10),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.6)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (top) ...[
+            Icon(Icons.emoji_events_rounded, size: 12, color: color),
+            const SizedBox(width: 2),
+          ],
+          Text('#$rank',
+              style: TextStyle(
+                  fontSize: 11, fontWeight: FontWeight.w800, color: color)),
         ],
       ),
     );
