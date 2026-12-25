@@ -1,14 +1,53 @@
 """Autentifikatsiya va ruxsatlar. Rol HAR SAFAR bazadan olinadi — tokenga ishonilmaydi."""
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from .config import settings
 from .database import get_db
-from .models import User
-from .security import decode_token
+from .models import AuditLog, User
+from .security import decode_token_claims
 
 _bearer = HTTPBearer(auto_error=False)
+
+
+def get_client_ip(request: Request | None) -> str:
+    if request is None:
+        return "unknown"
+    xff = request.headers.get("x-forwarded-for")
+    if xff:
+        return xff.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def log_audit(
+    db: Session,
+    *,
+    action: str,
+    actor: User | None = None,
+    actor_name: str | None = None,
+    target: str | None = None,
+    ip: str | None = None,
+    details: str | None = None,
+    commit: bool = False,
+) -> None:
+    """Muhim xavfsizlik va boshqaruv hodisalarini bazaga yozish."""
+    try:
+        db.add(
+            AuditLog(
+                actor_id=actor.id if actor else None,
+                actor_name=(actor.full_name or actor.username) if actor else actor_name,
+                action=action[:64],
+                target=target[:128] if target else None,
+                ip=ip[:64] if ip else None,
+                details=details,
+            )
+        )
+        if commit:
+            db.commit()
+    except Exception:
+        if commit:
+            db.rollback()
 
 
 def get_current_user(
@@ -18,12 +57,25 @@ def get_current_user(
     unauth = HTTPException(status.HTTP_401_UNAUTHORIZED, "Kirish talab qilinadi")
     if creds is None:
         raise unauth
-    sub = decode_token(creds.credentials, settings.secret_key)
-    if sub is None:
+    claims = decode_token_claims(creds.credentials, settings.secret_key)
+    if claims is None or claims.get("typ", "access") != "access":
         raise unauth
-    user = db.get(User, int(sub))
-    if user is None or not user.is_active:
+    try:
+        user_id = int(claims["sub"])
+    except (KeyError, TypeError, ValueError):
         raise unauth
+    user = db.get(User, user_id)
+    if (
+        user is None
+        or not user.is_active
+        or not getattr(user, "can_login", True)
+        or getattr(user, "is_archived", False)
+        or int(claims.get("ver", 1)) != int(getattr(user, "token_version", 1) or 1)
+    ):
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED,
+            "Hisobingiz bloklangan, chiqilgan yoki sessiya eskirgan. Qayta kiring.",
+        )
     return user
 
 

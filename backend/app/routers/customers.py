@@ -9,9 +9,11 @@ from sqlalchemy.orm import Session
 
 from .. import models as m
 from .. import roles
+from ..config import settings
 from ..database import get_db
 from ..deps import require_roles
 from ..schemas import CustomerIn, CustomerOut
+from ..security import create_file_signature
 
 router = APIRouter(prefix="/customers", tags=["customers"])
 _sellers = require_roles(roles.ADMIN, roles.HEAD, roles.CASHIER)
@@ -37,6 +39,27 @@ def _sales_stats(db: Session, customer_id: int | None = None) -> dict[int, tuple
     return {cid: (count, spent, paid) for cid, count, spent, paid in db.execute(stmt)}
 
 
+def _sanitize_photo_url(raw: str | None) -> str | None:
+    if not raw or not raw.strip():
+        return None
+    val = raw.strip()
+    if ".." in val or "\\" in val:
+        raise HTTPException(400, "Rasm manzili noto'g'ri")
+    if val.startswith("/uploads/customers/"):
+        return val.split("?", 1)[0]
+    if val.startswith(("http://", "https://", "data:image/")):
+        return val
+    raise HTTPException(400, "Qo'llab-quvvatlanmaydigan rasm manzili")
+
+
+def _sign_customer_photo(photo_url: str | None) -> str | None:
+    if not photo_url or not photo_url.startswith("/uploads/customers/"):
+        return photo_url
+    clean = photo_url.split("?", 1)[0]
+    exp, sig = create_file_signature(clean, settings.secret_key, minutes=720)
+    return f"{clean}?exp={exp}&sig={sig}"
+
+
 def _to_out(c: m.Customer, stats: tuple[int, Decimal, Decimal] | None = None) -> CustomerOut:
     count, spent, paid = stats or (0, Decimal(0), Decimal(0))
     return CustomerOut(
@@ -44,7 +67,7 @@ def _to_out(c: m.Customer, stats: tuple[int, Decimal, Decimal] | None = None) ->
         name=c.name,
         phone=c.phone,
         passport=c.passport,
-        photo_url=c.photo_url,
+        photo_url=_sign_customer_photo(c.photo_url),
         created_at=c.created_at,
         total_spent=spent,
         total_debt=spent - paid,
@@ -88,7 +111,7 @@ def create_customer(data: CustomerIn, db: Session = Depends(get_db), _: m.User =
         name=data.name.strip(),
         phone=data.phone.strip() if data.phone else None,
         passport=data.passport.strip() if data.passport else None,
-        photo_url=data.photo_url.strip() if data.photo_url else None,
+        photo_url=_sanitize_photo_url(data.photo_url),
     )
     db.add(c)
     db.commit()
@@ -105,7 +128,7 @@ def update_customer(id: int, data: CustomerIn, db: Session = Depends(get_db), _:
     c.phone = data.phone.strip() if data.phone else None
     c.passport = data.passport.strip() if data.passport else None
     if data.photo_url is not None:
-        c.photo_url = data.photo_url.strip() if data.photo_url else None
+        c.photo_url = _sanitize_photo_url(data.photo_url)
     db.commit()
     db.refresh(c)
     return _to_out(c, _sales_stats(db, id).get(id))
@@ -128,7 +151,8 @@ def upload_customer_image(file: UploadFile = File(...), _: m.User = Depends(_sel
     dest_path = UPLOAD_DIR / filename
     with dest_path.open("wb") as buffer:
         buffer.write(data)
-    return {"image_url": f"/uploads/customers/{filename}"}
+    rel_url = f"/uploads/customers/{filename}"
+    return {"image_url": _sign_customer_photo(rel_url)}
 
 
 @router.delete("/{id}", status_code=204)

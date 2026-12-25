@@ -180,6 +180,10 @@ class CartController extends ChangeNotifier {
     String? customerPhotoUrl,
     double? serviceFee,
   }) async {
+    // Tugma o'chiq bo'lsa ham: tannarxdan past narxli savat sotilmaydi
+    if (hasBelowCost) {
+      throw StateError('Tannarxdan past narxdagi mahsulot bor — sotuv amalga oshmaydi');
+    }
     busy = true;
     notifyListeners();
     try {

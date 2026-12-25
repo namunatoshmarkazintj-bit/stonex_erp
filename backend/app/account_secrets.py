@@ -5,7 +5,8 @@ tiklab bo'lmaydi, shuning uchun kodni o'qigan odam yoki dastur parolni bilib olo
 
 Xesh manbai (ustuvorlik tartibida):
     1. Server muhiti (Render -> Environment): MASTER_PASSWORD_HASH, ADMIN_PASSWORD_HASH
-    2. Quyidagi standart xeshlar (2026-12-07 da tasodifiy yaratilgan parollarniki)
+    2. Brend fayli (app/brand.py) dagi standart xesh — NTJ'da bor, Kafel'da yo'q
+    3. Mahalliy server: backend/.env.local (scripts/local_password.py yaratadi)
 
 Har bir xesh faqat BIR MARTA qo'yiladi: qo'yilgan xesh bazada (app_settings) eslab qolinadi.
 Keyin parol ilovada o'zgartirilsa, server uni qayta almashtirmaydi. Parolni qayta tiklash
@@ -15,14 +16,15 @@ import os
 
 from sqlalchemy import select
 
+from . import brand
 from . import models as m
 from .config import settings
 from .database import SessionLocal
 
 MASTER_USERNAME = "master"
 
-DEFAULT_MASTER_HASH = "pbkdf2_sha256$240000$BcrBlmDfsN76J1w2WxQvmQ$oMsGSQ2UmI2GmpeCIBUUUujCkGX9CFSHTq-JO688s4w"
-DEFAULT_ADMIN_HASH = "pbkdf2_sha256$240000$UBs_7nYhayRnhR3mHR7tzQ$Q8zA8U81twr9EhrHjKWrjlq_OJVFmaaxfxMV5lqzaIg"
+DEFAULT_MASTER_HASH = brand.DEFAULT_MASTER_HASH
+DEFAULT_ADMIN_HASH = brand.DEFAULT_ADMIN_HASH
 
 
 def _valid_hash(value: str | None) -> str | None:

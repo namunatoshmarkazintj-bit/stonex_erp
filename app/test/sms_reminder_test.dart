@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:stonex_erp/core/config.dart';
 import 'package:stonex_erp/core/sms.dart';
 import 'package:stonex_erp/data/mock_repositories.dart';
 import 'package:stonex_erp/data/repositories.dart';
@@ -63,10 +64,13 @@ void main() {
       (3, 'Qaytarilgan tovar', 0),
     ]);
     final text = SmsReminder.plain(SmsReminder.saleLetter(sale, units));
+    // Korxona nomi va telefoni brendga bog'liq (NTJ / Namuna Kafel)
+    final company = SmsReminder.plain(CompanyInfo.name);
+    final phone = SmsReminder.plain(CompanyInfo.primaryPhone);
     expect(text, '''
 Assalomu alaykum, hurmatli Ali G'aniyev!
 
-Sizga NTJ - NAMUNA TOSH JILO tomonidan eslatma.
+Sizga $company tomonidan eslatma.
 
 01.12.2026 sanasidagi #197-sonli xaridingiz bo'yicha 400 000 so'm to'lov qoldig'i mavjud.
 
@@ -79,8 +83,8 @@ To'lov muddati: 25.12.2099.
 Imkoningiz bo'lganda, to'lovni belgilangan muddatda amalga oshirishingizni so'raymiz.
 
 Hamkorligingiz uchun rahmat!
-NTJ - NAMUNA TOSH JILO
-Tel: +998 (90) 588-66-99''');
+$company
+Tel: $phone''');
     expect(text.runes.every((r) => r < 128), isTrue);
     final uri = SmsReminder.uri('+998901234567', text);
     expect(uri.path, '+998901234567');

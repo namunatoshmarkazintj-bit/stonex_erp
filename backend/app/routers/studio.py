@@ -1,6 +1,7 @@
 """AI Reklama Studio: katalog, tayyor mahsulotlar, AI interyer dizayner, galereya, mijozlar va reklama."""
 from __future__ import annotations
 
+from .. import brand
 import json
 import os
 import uuid
@@ -606,13 +607,13 @@ def get_studio_settings(
         ai_provider=provider.name,
         ai_model=os.getenv("GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image"),
         company_phone=phone_row.value if phone_row else "+998 90 000 00 00",
-        company_name=name_row.value if name_row else "Namuna Tosh Jilo",
+        company_name=name_row.value if name_row else brand.COMPANY_SHORT,
     )
 
 
 @router.put("/settings", response_model=StudioSettingsOut)
 def update_studio_settings(
-    company_name: str = Query("Namuna Tosh Jilo"),
+    company_name: str = Query(brand.COMPANY_SHORT),
     company_phone: str = Query("+998 90 000 00 00"),
     db: Session = Depends(get_db),
     _: m.User = Depends(require_roles(*CATALOG_ROLES)),

@@ -1120,6 +1120,7 @@ class _EditPriceDialogState extends State<_EditPriceDialog> {
   late final TextEditingController _deductCtrl;
   double? _price;
   String? _err;
+  bool _checking = false;
 
   double get _base => widget.line.basePrice;
   double get _qty => widget.line.baseQty > 0 ? widget.line.baseQty : 1.0;
@@ -1161,13 +1162,31 @@ class _EditPriceDialogState extends State<_EditPriceDialog> {
         _priceCtrl.text = _price != null && _price! > 0 ? _fmt(_price!) : '';
       });
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_checking) return;
     final v = _price;
     if (v == null || v < 0.01) {
       setState(() => _err = 'Narxni to‘g‘ri kiriting');
       return;
     }
-    if (widget.line.isBelowCostAt(v)) {
+    var belowCost = widget.line.isBelowCostAt(v);
+    // Tannarx yashirilgan rollarda (masalan, kassir) server tekshiradi
+    final p = widget.line.product;
+    if (!belowCost && !p.isService && p.costPrice <= 0 && v < _base - 0.005) {
+      setState(() => _checking = true);
+      try {
+        belowCost = await context
+                .read<AppRepositories>()
+                .products
+                .checkPriceBelowCost(p.id, v) ??
+            false;
+      } catch (_) {
+      } finally {
+        if (mounted) setState(() => _checking = false);
+      }
+    }
+    if (!mounted) return;
+    if (belowCost) {
       setState(() => _err = 'Tannarxdan past narxda sotib bo‘lmaydi');
       return;
     }
@@ -1265,7 +1284,9 @@ class _EditPriceDialogState extends State<_EditPriceDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Bekor'),
         ),
-        FilledButton(onPressed: _submit, child: const Text('Saqlash')),
+        FilledButton(
+            onPressed: _checking ? null : _submit,
+            child: const Text('Saqlash')),
       ],
     );
   }

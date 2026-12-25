@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'api_client.dart';
 import 'offline_cache_store.dart';
 
-/// Stonex ERP Oflayn Sinxronizatsiya Dvigateli.
+/// Namuna Kafel Oflayn Sinxronizatsiya Dvigateli.
 /// Barcha rollar uchun internet uzilganda to'xtovsiz ishlashni va
 /// internet paydo bo'lganda avtomatik yangilanishni ta'minlaydi.
 class OfflineSyncEngine extends ChangeNotifier {

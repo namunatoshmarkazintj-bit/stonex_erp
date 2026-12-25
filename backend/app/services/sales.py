@@ -157,6 +157,7 @@ def create_sale(db: Session, cashier: m.User, data: SaleIn) -> m.Sale:
         if it.manual_price is not None and q2(it.manual_price) > q2(list_price):
             raised.append((product, qty, q2(list_price), q2(it.manual_price)))
 
+
         lines.append((product, qty, it.custom_name, eff_price))
 
     service_fee = q2(getattr(data, "service_fee", Decimal(0)) or Decimal(0))

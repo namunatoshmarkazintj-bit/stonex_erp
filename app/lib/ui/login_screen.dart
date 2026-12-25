@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../state/auth_controller.dart';
 import 'auth_palette.dart';
+import '../core/brand.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -141,12 +142,35 @@ class _LoginScreenState extends State<LoginScreen>
   // ---------------------------------------------------------------------------
 
   Widget _buildHeader() {
+    // Brendning to'liq rasm-logosi bo'lsa (Namuna Kafel) — shu rasm
+    if (Brand.fullLogoAsset.isNotEmpty) {
+      final size = MediaQuery.of(context).size.width < 500 ? 190.0 : 230.0;
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: Image.asset(
+          Brand.fullLogoAsset,
+          width: size,
+          height: size * 1275 / 1251,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const Text(
+            Brand.upperName,
+            style: TextStyle(
+              fontSize: 26,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 2.2,
+              color: Colors.white,
+            ),
+          ),
+        ),
+      );
+    }
+    // Aks holda belgi + qisqa nom + to'liq nom (NTJ)
     return Column(
       children: [
         ClipRRect(
           borderRadius: AuthPalette.radius(20),
           child: Image.asset(
-            'assets/app_icon.png',
+            Brand.appIconAsset,
             width: 72,
             height: 72,
             fit: BoxFit.cover,
@@ -163,7 +187,7 @@ class _LoginScreenState extends State<LoginScreen>
         ),
         const SizedBox(height: 14),
         const Text(
-          'NTJ',
+          Brand.headline,
           style: TextStyle(
             fontSize: 26,
             fontWeight: FontWeight.w900,
@@ -173,7 +197,7 @@ class _LoginScreenState extends State<LoginScreen>
         ),
         const SizedBox(height: 4),
         Text(
-          'NAMUNA TOSH JILO',
+          Brand.upperName,
           style: TextStyle(
             fontSize: 12.5,
             letterSpacing: 1.6,

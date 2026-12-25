@@ -1,3 +1,4 @@
+from . import brand
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
@@ -40,6 +41,17 @@ class LoginOut(BaseModel):
 
 class RefreshIn(BaseModel):
     refresh_token: str = Field(min_length=10, max_length=2000)
+
+
+class AuditLogOut(ORM):
+    id: int
+    actor_id: int | None = None
+    actor_name: str | None = None
+    action: str
+    target: str | None = None
+    ip: str | None = None
+    details: str | None = None
+    created_at: datetime
 
 
 class UserCreate(BaseModel):
@@ -119,6 +131,7 @@ class SalaryReportItem(BaseModel):
     base_salary: Decimal
     salary_type: str
     days_worked: int
+    month_days: int = 26  # shu oydagi kalendar kunlari (28-31)
     hours_worked: Decimal
     days_late: int
     calculated_salary: Decimal
@@ -753,7 +766,7 @@ class StudioSettingsOut(BaseModel):
     ai_provider: str
     ai_model: str
     company_phone: str = "+998 90 000 00 00"
-    company_name: str = "Namuna Tosh Jilo"
+    company_name: str = brand.COMPANY_SHORT
 
 
 class StudioDashboardOut(BaseModel):

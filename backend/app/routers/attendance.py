@@ -1,3 +1,5 @@
+import calendar
+import json
 from datetime import datetime, timezone, time as dt_time
 from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -8,7 +10,7 @@ from sqlalchemy.orm import Session
 from .. import roles
 from ..database import get_db
 from ..deps import get_current_user, require_roles
-from ..models import Attendance, User, Delivery, Expense
+from ..models import AppSetting, Attendance, User, Delivery, Expense, get_server_now
 from ..schemas import (
     AttendanceBulkCheckIn,
     AttendanceCheckIn,
@@ -36,8 +38,47 @@ _paid_salaries: dict[str, Decimal] = {}  # "user_id:YYYY-MM" -> Decimal(amount)
 _manual_bonuses: dict[str, Decimal] = {}  # "user_id:YYYY-MM" -> Decimal(amount)
 
 
+_SHIFT_KEY = "attendance_shift_config"
+
+
+def _load_shift_config(db: Session) -> dict:
+    """Sozlamalar bazada saqlanadi: server qayta ishga tushganda 09:00 ga qaytib ketmaydi."""
+    row = db.get(AppSetting, _SHIFT_KEY)
+    if row is not None:
+        try:
+            saved = json.loads(row.value)
+            _shift_config.update({k: v for k, v in saved.items() if k in _shift_config})
+        except (ValueError, TypeError):
+            pass
+    return _shift_config
+
+
+def _is_late(check_in: datetime | None) -> bool:
+    """Ish boshlanish vaqti + kechikish chegarasidan keyin kelgan bo'lsa kechikkan."""
+    if check_in is None:
+        return False
+    cin = check_in.replace(tzinfo=None) if check_in.tzinfo else check_in
+    start_h, start_m = [int(x) for x in _shift_config["start_time"].split(":")]
+    expected = datetime.combine(cin.date(), dt_time(start_h, start_m))
+    return (cin - expected).total_seconds() > int(_shift_config.get("grace_minutes", 10)) * 60
+
+
+def _fix_stale_late(db: Session, records: list[Attendance]) -> None:
+    """Vaqti to'g'rilangan, lekin "kechikkan" bo'lib qolgan yozuvlarni tuzatadi."""
+    changed = False
+    for r in records:
+        if r.status == "late" and r.check_in and not _is_late(r.check_in):
+            r.status = "present"
+            changed = True
+    if changed:
+        try:
+            db.commit()
+        except Exception:
+            db.rollback()
+
+
 def _today_str() -> str:
-    return datetime.now().strftime("%Y-%m-%d")
+    return get_server_now().strftime("%Y-%m-%d")
 
 
 def _calc_hours(check_in: datetime | None, check_out: datetime | None) -> Decimal:
@@ -55,7 +96,7 @@ def _apply_auto_checkout(db: Session, records: list[Attendance]) -> None:
     if not _shift_config.get("auto_checkout", True):
         return
 
-    now = datetime.now()
+    now = get_server_now()
     today = _today_str()
     end_h, end_m = [int(x) for x in _shift_config["end_time"].split(":")]
     changed = False
@@ -104,6 +145,8 @@ def list_attendance(
         q = q.where(Attendance.user_id == user.id)
 
     records = db.scalars(q).all()
+    _load_shift_config(db)
+    _fix_stale_late(db, records)
     _apply_auto_checkout(db, records)
     out = []
     for r in records:
@@ -144,16 +187,18 @@ def check_in(
         )
     )
 
-    now = data.check_in or datetime.now()
-    # 09:15 dan kech kelsa late deb belgilaymiz
-    is_late = now.hour > 9 or (now.hour == 9 and now.minute > 15)
+    now = data.check_in or get_server_now()
+    if now.tzinfo:
+        now = now.replace(tzinfo=None)
+    _load_shift_config(db)
+    is_late = _is_late(now)
 
     if record:
         record.check_in = now
         if record.check_out:
             record.worked_hours = _calc_hours(now, record.check_out)
-        if is_late:
-            record.status = "late"
+        if record.status in ("present", "late"):
+            record.status = "late" if is_late else "present"
         if data.note:
             record.note = data.note
     else:
@@ -201,7 +246,7 @@ def check_out(
         )
     )
 
-    now = data.check_out or datetime.now()
+    now = data.check_out or get_server_now()
     if not record:
         record = Attendance(
             user_id=data.user_id,
@@ -242,10 +287,11 @@ def bulk_check_in(
         raise HTTPException(403, "Faqat admin barcha xodimlarni bir vaqtda keldi qila oladi")
 
     date_str = data.date or _today_str()
-    now = data.check_in or datetime.now()
+    now = data.check_in or get_server_now()
     if now.tzinfo:
         now = now.replace(tzinfo=None)
-    is_late = now.hour > 9 or (now.hour == 9 and now.minute > 15)
+    _load_shift_config(db)
+    is_late = _is_late(now)
 
     results = []
     for uid in data.user_ids:
@@ -321,6 +367,11 @@ def record_attendance(
     rec.check_in = data.check_in
     rec.check_out = data.check_out
     rec.status = data.status
+    # Kelish vaqti to'g'rilansa, eski "kechikkan" holati qolib ketmasin.
+    # "Vaqtida" ni admin o'zi tanlasa (masalan, ruxsat olgan), u hurmat qilinadi.
+    _load_shift_config(db)
+    if rec.status == "late" and not _is_late(rec.check_in):
+        rec.status = "present"
     rec.note = data.note
     if data.worked_hours > 0:
         rec.worked_hours = data.worked_hours
@@ -396,17 +447,25 @@ def add_bonus(
 
 
 @router.get("/shift-config")
-def get_shift_config(_: User = Depends(get_current_user)):
+def get_shift_config(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     """Ish vaqti va davomat qoidalarini olish."""
-    return _shift_config
+    return _load_shift_config(db)
 
 
 @router.post("/shift-config")
 def update_shift_config(
     data: ShiftConfigIn,
+    db: Session = Depends(get_db),
     _: User = Depends(require_roles(roles.ADMIN)),
 ):
     """Ish vaqti va davomat qoidalarini sozlash (faqat admin)."""
+    _load_shift_config(db)
+    for t in (data.start_time, data.end_time):
+        if t is not None:
+            try:
+                datetime.strptime(t, "%H:%M")
+            except ValueError:
+                raise HTTPException(400, "Vaqt HH:MM ko'rinishida bo'lishi kerak")
     if data.start_time is not None:
         _shift_config["start_time"] = data.start_time
     if data.end_time is not None:
@@ -421,6 +480,14 @@ def update_shift_config(
         _shift_config["overtime_enabled"] = data.overtime_enabled
     if data.auto_checkout is not None:
         _shift_config["auto_checkout"] = data.auto_checkout
+    row = db.get(AppSetting, _SHIFT_KEY)
+    if row is None:
+        db.add(AppSetting(key=_SHIFT_KEY, value=json.dumps(_shift_config)))
+    else:
+        row.value = json.dumps(_shift_config)
+    db.commit()
+    # Yangi vaqtga ko'ra endi kechikmagan yozuvlar ham to'g'rilanadi
+    _fix_stale_late(db, db.scalars(select(Attendance).where(Attendance.status == "late")).all())
     return _shift_config
 
 
@@ -456,10 +523,16 @@ def pay_salary(
 @router.get("/salary-report", response_model=list[SalaryReportItem])
 def get_salary_report(
     month: str = Query(..., description="YYYY-MM formati"),
-    total_working_days: int = Query(26, ge=1, le=31),
+    # Eski ilovalar 26 yuboradi: e'tiborsiz qoldiriladi, oydagi kunlar kalendardan olinadi
+    total_working_days: int | None = Query(None, ge=1, le=31),
     db: Session = Depends(get_db),
     _: User = Depends(require_roles(roles.ADMIN, roles.HEAD)),
 ):
+    try:
+        year, mon = (int(x) for x in month.split("-"))
+        total_working_days = calendar.monthrange(year, mon)[1]
+    except (ValueError, calendar.IllegalMonthError):
+        raise HTTPException(400, "Oy YYYY-MM ko'rinishida bo'lishi kerak")
     # Xo'jayinga (admin) oylik to'lanmaydi - ro'yxatdan chiqariladi!
     users = db.scalars(
         select(User).where(User.is_active == True, User.role != roles.ADMIN).order_by(User.id)
@@ -468,6 +541,8 @@ def get_salary_report(
     attendances = db.scalars(
         select(Attendance).where(Attendance.date.startswith(month))
     ).all()
+    _load_shift_config(db)
+    _fix_stale_late(db, attendances)
     _apply_auto_checkout(db, attendances)
 
     user_att: dict[int, list[Attendance]] = {}
@@ -589,6 +664,7 @@ def get_salary_report(
                 base_salary=base_sal,
                 salary_type=sal_type,
                 days_worked=days_worked,
+                month_days=total_working_days,
                 hours_worked=hours_worked,
                 days_late=days_late,
                 calculated_salary=calc_sal,

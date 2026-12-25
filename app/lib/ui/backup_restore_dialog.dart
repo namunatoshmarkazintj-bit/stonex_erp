@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 
 import '../core/config.dart';
 import '../core/theme.dart';
+import '../data/auto_backup_service.dart';
 import '../data/repository_factory.dart';
 import 'common.dart';
 
@@ -53,7 +54,7 @@ class _BackupRestoreDialogState extends State<BackupRestoreDialog> {
 
       final now = DateTime.now();
       final defaultName =
-          'stonex_backup_${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}_${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}.sql';
+          'kafel_backup_${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}_${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}.sql';
 
       final bytes = res.bodyBytes;
 
@@ -119,7 +120,7 @@ class _BackupRestoreDialogState extends State<BackupRestoreDialog> {
 
       final now = DateTime.now();
       final defaultName =
-          'stonex_excel_data_${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}.zip';
+          'kafel_excel_data_${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}.zip';
 
       final bytes = res.bodyBytes;
 
@@ -278,122 +279,134 @@ class _BackupRestoreDialogState extends State<BackupRestoreDialog> {
               ),
             ],
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Sarlavha
-              Row(
+          child: Material(
+            type: MaterialType.transparency,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: AppColors.neonLime,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(Icons.cloud_sync_rounded,
-                        color: AppColors.ink, size: 24),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Ma’lumotlar Bazasi va Zaxira',
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w900,
-                            color: context.inkColor,
-                          ),
-                        ),
-                        Text(
-                          'Disaster Recovery: Server yo‘qolsa ham 100% tiklash',
-                          style: TextStyle(
-                              fontSize: 11.5, color: context.mutedColor),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    icon: Icon(Icons.close_rounded,
-                        color: context.inkColor, size: 20),
-                    onPressed: _isLoading ? null : () => Navigator.pop(context),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              const Divider(height: 1),
-              const SizedBox(height: 16),
-
-              if (_isLoading) ...[
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 24),
-                  child: Column(
+                  // Sarlavha
+                  Row(
                     children: [
-                      const CircularProgressIndicator(
-                          color: AppColors.neonLime),
-                      const SizedBox(height: 14),
-                      Text(
-                        _statusText ?? 'Amal bajarilmoqda...',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w700),
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: AppColors.neonLime,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(Icons.cloud_sync_rounded,
+                            color: AppColors.ink, size: 24),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Ma’lumotlar Bazasi va Zaxira',
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w900,
+                                color: context.inkColor,
+                              ),
+                            ),
+                            Text(
+                              'Disaster Recovery: Server yo‘qolsa ham 100% tiklash',
+                              style: TextStyle(
+                                  fontSize: 11.5, color: context.mutedColor),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        icon: Icon(Icons.close_rounded,
+                            color: context.inkColor, size: 20),
+                        onPressed:
+                            _isLoading ? null : () => Navigator.pop(context),
                       ),
                     ],
                   ),
-                ),
-              ] else ...[
-                // 1. SQL Zaxira yuklash tugmasi
-                _ActionCard(
-                  icon: Icons.storage_rounded,
-                  iconColor: const Color(0xFF3B82F6),
-                  title: 'SQL Zaxira nusxasini yuklab olish (.sql)',
-                  subtitle:
-                      'Barcha jadvallar, qoldiqlar, mijozlar va savdolar SQL dump fayli sifatida kompyuteringizga saqlanadi.',
-                  btnLabel: 'SQL Yuklab Olish',
-                  btnColor: const Color(0xFF3B82F6),
-                  onTap: _downloadSqlBackup,
-                ),
-                const SizedBox(height: 12),
+                  const SizedBox(height: 16),
+                  const Divider(height: 1),
+                  const SizedBox(height: 16),
 
-                // 2. Excel hisoboti yuklash tugmasi
-                _ActionCard(
-                  icon: Icons.table_chart_rounded,
-                  iconColor: const Color(0xFF10B981),
-                  title: 'Excel / CSV ma’lumotlarini yuklab olish (.zip)',
-                  subtitle:
-                      'Mahsulotlar, mijozlar, savdolar va ombor jadvallarini Excel dasturida ko‘rish uchun qulay arxiv.',
-                  btnLabel: 'Excel Yuklab Olish',
-                  btnColor: const Color(0xFF10B981),
-                  onTap: _downloadExcelBackup,
-                ),
-                const SizedBox(height: 12),
+                  if (_isLoading) ...[
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      child: Column(
+                        children: [
+                          const CircularProgressIndicator(
+                              color: AppColors.neonLime),
+                          const SizedBox(height: 14),
+                          Text(
+                            _statusText ?? 'Amal bajarilmoqda...',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                                fontSize: 13, fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ] else ...[
+                    if (AutoBackupService.isSupported) ...[
+                      AutoBackupCard(service: AutoBackupService.instance),
+                      const SizedBox(height: 12),
+                    ],
 
-                // 3. Qayta tiklash tugmasi (Qizil hoshiyali xavfsizlik kartochkasi)
-                _ActionCard(
-                  icon: Icons.restore_page_rounded,
-                  iconColor: const Color(0xFFEF4444),
-                  title: 'Zaxiradan qayta tiklash (.sql fayl orqali)',
-                  subtitle:
-                      'Server tozalangan yoki yangi server ochilgan taqdirda, avval saqlangan .sql faylini yuklab butun bazani bir zumda tiklash.',
-                  btnLabel: 'Faylni tanlash va tiklash',
-                  btnColor: const Color(0xFFEF4444),
-                  onTap: _restoreFromSql,
-                  isDestructive: true,
-                ),
-              ],
+                    // 1. SQL Zaxira yuklash tugmasi
+                    _ActionCard(
+                      icon: Icons.storage_rounded,
+                      iconColor: const Color(0xFF3B82F6),
+                      title: 'SQL Zaxira nusxasini yuklab olish (.sql)',
+                      subtitle:
+                          'Barcha jadvallar, qoldiqlar, mijozlar va savdolar SQL dump fayli sifatida kompyuteringizga saqlanadi.',
+                      btnLabel: 'SQL Yuklab Olish',
+                      btnColor: const Color(0xFF3B82F6),
+                      onTap: _downloadSqlBackup,
+                    ),
+                    const SizedBox(height: 12),
 
-              const SizedBox(height: 16),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: _isLoading ? null : () => Navigator.pop(context),
-                  child: const Text('Yopish'),
-                ),
+                    // 2. Excel hisoboti yuklash tugmasi
+                    _ActionCard(
+                      icon: Icons.table_chart_rounded,
+                      iconColor: const Color(0xFF10B981),
+                      title: 'Excel / CSV ma’lumotlarini yuklab olish (.zip)',
+                      subtitle:
+                          'Mahsulotlar, mijozlar, savdolar va ombor jadvallarini Excel dasturida ko‘rish uchun qulay arxiv.',
+                      btnLabel: 'Excel Yuklab Olish',
+                      btnColor: const Color(0xFF10B981),
+                      onTap: _downloadExcelBackup,
+                    ),
+                    const SizedBox(height: 12),
+
+                    // 3. Qayta tiklash tugmasi (Qizil hoshiyali xavfsizlik kartochkasi)
+                    _ActionCard(
+                      icon: Icons.restore_page_rounded,
+                      iconColor: const Color(0xFFEF4444),
+                      title: 'Zaxiradan qayta tiklash (.sql fayl orqali)',
+                      subtitle:
+                          'Server tozalangan yoki yangi server ochilgan taqdirda, avval saqlangan .sql faylini yuklab butun bazani bir zumda tiklash.',
+                      btnLabel: 'Faylni tanlash va tiklash',
+                      btnColor: const Color(0xFFEF4444),
+                      onTap: _restoreFromSql,
+                      isDestructive: true,
+                    ),
+                  ],
+
+                  const SizedBox(height: 16),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed:
+                          _isLoading ? null : () => Navigator.pop(context),
+                      child: const Text('Yopish'),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -496,6 +509,143 @@ class _ActionCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Avtomatik zaxira: yoqish tugmasi, papka va qo'lda saqlash.
+class AutoBackupCard extends StatefulWidget {
+  const AutoBackupCard({super.key, required this.service});
+  final AutoBackupService service;
+
+  @override
+  State<AutoBackupCard> createState() => _AutoBackupCardState();
+}
+
+class _AutoBackupCardState extends State<AutoBackupCard> {
+  String _folder = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFolder();
+  }
+
+  Future<void> _loadFolder() async {
+    try {
+      final f = await widget.service.folder();
+      if (mounted) setState(() => _folder = f);
+    } catch (_) {}
+  }
+
+  Future<void> _pickFolder() async {
+    final path = await FilePicker.getDirectoryPath(
+        dialogTitle: 'Zaxira fayllari saqlanadigan papkani tanlang');
+    if (path == null) return;
+    await widget.service.setFolder(path);
+    await _loadFolder();
+  }
+
+  Future<void> _saveNow() async {
+    try {
+      final path = await widget.service.saveManually();
+      if (mounted) showMessage(context, '✓ Zaxira saqlandi: $path');
+    } catch (e) {
+      if (mounted) {
+        showMessage(context,
+            'Zaxira saqlanmadi: ${e.toString().replaceFirst('Exception: ', '')}',
+            error: true);
+      }
+    }
+  }
+
+  String _when(DateTime t) {
+    String p(int n) => n.toString().padLeft(2, '0');
+    return '${p(t.day)}.${p(t.month)}.${t.year} ${p(t.hour)}:${p(t.minute)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.service,
+      builder: (context, _) {
+        final s = widget.service;
+        final last = s.lastAutoBackup;
+        final small =
+            TextStyle(fontSize: 11, color: context.mutedColor, height: 1.35);
+        return Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: context.cardSubtle,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+                color:
+                    s.enabled ? const Color(0xFF10B981) : context.borderColor),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Avtomatik saqlash (kuniga 1 marta)',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: context.inkColor,
+                      ),
+                    ),
+                  ),
+                  Switch(
+                    value: s.enabled,
+                    activeTrackColor: const Color(0xFF10B981),
+                    onChanged: s.busy ? null : s.setEnabled,
+                  ),
+                ],
+              ),
+              Text(
+                s.enabled
+                    ? 'Yoqilgan. Har kuni ilovaga birinchi kirilganda bitta yangi fayl saqlanadi. Kassir kirganda ham ishlaydi.'
+                    : 'O‘chirilgan. Zaxira faqat «Hozir saqlash» bosilganda olinadi.',
+                style: small,
+              ),
+              const SizedBox(height: 6),
+              Text('Papka: $_folder', style: small),
+              if (last != null)
+                Text('Oxirgi avtomatik zaxira: ${_when(last)}', style: small),
+              if (s.lastError != null)
+                Text('Xatolik: ${s.lastError}',
+                    style: small.copyWith(color: const Color(0xFFEF4444))),
+              const SizedBox(height: 10),
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: s.busy ? null : _pickFolder,
+                    icon: const Icon(Icons.folder_open_rounded, size: 16),
+                    label: const Text('Papkani tanlash',
+                        style: TextStyle(fontSize: 12)),
+                  ),
+                  FilledButton.icon(
+                    onPressed: s.busy ? null : _saveNow,
+                    icon: const Icon(Icons.save_rounded, size: 16),
+                    label: Text(s.busy ? 'Saqlanmoqda...' : 'Hozir saqlash',
+                        style: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w700)),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF10B981),
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

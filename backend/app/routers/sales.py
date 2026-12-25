@@ -158,8 +158,8 @@ def inspect_recent_sales(
             "items": [dict(r) for r in items_rows],
             "movements": [dict(r) for r in movements],
         }
-    except Exception as e:
-        raise HTTPException(500, f"Xatolik: {e}")
+    except Exception:
+        raise HTTPException(500, "Savdolarni tekshirishda ichki xatolik yuz berdi")
 
 
 @router.get("/{sale_id}", response_model=SaleOut)

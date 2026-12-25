@@ -16,12 +16,14 @@ import '../core/format.dart';
 import '../core/qr_svg.dart';
 import '../core/theme.dart';
 import '../data/local_printer_store.dart';
+import '../data/raw_pos_printer.dart';
 import '../data/repositories.dart';
 import '../domain/models.dart';
 import 'common.dart';
 import 'receipt_html_printer.dart';
-import 'receipt_logo_data.dart';
+import 'brand_receipt_logo.dart';
 import 'return_product_dialog.dart';
+import '../core/brand.dart';
 
 String _cleanAscii(String? text) {
   if (text == null || text.isEmpty) return '';
@@ -61,6 +63,9 @@ String _cleanAscii(String? text) {
   s = s.replaceAll(RegExp(r'[\u25CF\u25AA]'), '-');
 
   s = s
+      .replaceAll('×', 'x')
+      .replaceAll('Қ', 'Q')
+      .replaceAll('қ', 'q')
       .replaceAll('№', 'No.')
       .replaceAll('²', '2')
       .replaceAll('³', '3')
@@ -143,8 +148,7 @@ String _cleanAscii(String? text) {
 
 bool isReceiptQr(String code) {
   final c = code.trim().toUpperCase();
-  return c.startsWith('NTJ-CHEK-') ||
-      c.startsWith('NTJ-SALE-') ||
+  return c.startsWith('KAFEL-') ||
       c.startsWith('NTJ-') ||
       c.startsWith('NTM-CHEK-') ||
       c.startsWith('NTM-SALE-') ||
@@ -170,6 +174,12 @@ class ReceiptDialogTestHelper {
   static Future<Uint8List> buildPdfBytes(SaleResult sale, PdfPageFormat driverFormat) {
     return _ReceiptDialogState().buildPdfBytesForTest(sale, driverFormat);
   }
+
+  static String buildPlainText(SaleResult sale) =>
+      _ReceiptDialogState()._buildPlainText(sale);
+
+  static String buildHtml(SaleResult sale, {bool is58mm = false}) =>
+      _ReceiptDialogState()._buildReceiptHtml(sale, is58mm);
 }
 
 class ReceiptDialog extends StatefulWidget {
@@ -224,8 +234,8 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
     return item.productName;
   }
 
-  String _buildPlainText() {
-    final sale = widget.sale;
+  String _buildPlainText([SaleResult? overrideSale]) {
+    final sale = overrideSale ?? widget.sale;
     final is80 = LocalPrinterStore.getSavedPaperWidth() >= 80;
     final cols = is80 ? 48 : 32;
     final dividerDbl = '=' * cols;
@@ -239,6 +249,7 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
 
     final sb = StringBuffer();
     sb.writeln(dividerDbl);
+    sb.writeln(center(_cleanAscii(CompanyInfo.name)));
     sb.writeln(center(_cleanAscii(CompanyInfo.businessType)));
     sb.writeln(center(_cleanAscii('Manzil: ${CompanyInfo.address}')));
     for (final phone in CompanyInfo.phones) {
@@ -293,7 +304,9 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
     if (sale.discountText != null) {
       sb.writeln('Chegirma       : -${sale.discountText!}');
     }
-    if (sale.currencyRate != null && sale.currencyRate! > 0) {
+    if (Brand.receiptShowsUsd &&
+        sale.currencyRate != null &&
+        sale.currencyRate! > 0) {
       final rate = sale.currencyRate!;
       final totalUsd = sale.total / rate;
       sb.writeln('JAMI (So\'m)    : ${money(sale.total)}');
@@ -303,7 +316,7 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
       sb.writeln('JAMI SUMMA     : ${money(sale.total)}');
     }
     sb.writeln('To\'landi       : ${money(sale.paid)} ($pMethodLabel)');
-    if (sale.paidUsd != null && sale.paidUsd! > 0) {
+    if (Brand.receiptShowsUsd && sale.paidUsd != null && sale.paidUsd! > 0) {
       sb.writeln(
           'To\'lov tafsili : ${money(sale.paidUzs ?? 0)} + ${moneyUsd(sale.paidUsd!)}');
     }
@@ -312,10 +325,6 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
       if (sale.debtDueDate != null) {
         sb.writeln('Nasiya muddati : ${formatDate(sale.debtDueDate!)}');
       }
-    }
-    if (sale.orderDeliveryDate != null) {
-      final typeLbl = sale.orderDeliveryType ?? 'Olib ketish';
-      sb.writeln('Olib ketish    : ${formatDate(sale.orderDeliveryDate!)} ($typeLbl)');
     }
     if (sale.orderDeliveryDate != null) {
       sb.writeln(
@@ -416,27 +425,34 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
     );
   }
 
+  static String _escapeHtml(String input) => input
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#39;');
+
   String _buildReceiptHtml(SaleResult sale, bool is58mm) {
-    final companyName = _cleanAscii(CompanyInfo.name);
-    final businessType = _cleanAscii(CompanyInfo.businessType);
-    final address = _cleanAscii(CompanyInfo.address);
-    final phones = _cleanAscii(CompanyInfo.phonesInline);
-    final cashier = _cleanAscii(sale.cashierName ?? 'Kassir');
-    final customer = _cleanAscii(sale.customerName?.isNotEmpty == true
+    final companyName = _escapeHtml(_cleanAscii(CompanyInfo.name));
+    final businessType = _escapeHtml(_cleanAscii(CompanyInfo.businessType));
+    final address = _escapeHtml(_cleanAscii(CompanyInfo.address));
+    final phones = _escapeHtml(_cleanAscii(CompanyInfo.phonesInline));
+    final cashier = _escapeHtml(_cleanAscii(sale.cashierName ?? 'Kassir'));
+    final customer = _escapeHtml(_cleanAscii(sale.customerName?.isNotEmpty == true
         ? sale.customerName
-        : 'Chakana xaridor');
-    final customerPhone = _cleanAscii(sale.customerPhone);
+        : 'Chakana xaridor'));
+    final customerPhone = _escapeHtml(_cleanAscii(sale.customerPhone));
     final widthCss = is58mm ? '54mm' : '74mm';
     final pageSize = is58mm ? '58mm auto' : '80mm auto';
     final fontSize = is58mm ? '11px' : '12.5px';
     final titleSize = is58mm ? '14px' : '16px';
-    final qrData = 'NTJ-CHEK-#${sale.id}-${sale.total.round()}UZS';
+    final qrData = '${Brand.receiptQrPrefix}-CHEK-#${sale.id}-${sale.total.round()}UZS';
     final qrSvgTag = generateQrSvg(qrData, size: is58mm ? 95 : 120);
 
     final itemsHtml = StringBuffer();
     for (final item in sale.items) {
-      final name = _cleanAscii(item.productName);
-      final code = _cleanAscii(_productCode(item));
+      final name = _escapeHtml(_cleanAscii(item.productName));
+      final code = _escapeHtml(_cleanAscii(_productCode(item)));
       final codeHtml = code.isNotEmpty
           ? '<br><span style="font-size: 10px; font-weight: 600;">Kod: $code</span>'
           : '';
@@ -452,7 +468,9 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
     }
 
     String usdHtml = '';
-    if (sale.currencyRate != null && sale.currencyRate! > 0) {
+    if (Brand.receiptShowsUsd &&
+        sale.currencyRate != null &&
+        sale.currencyRate! > 0) {
       final totalUsd = _cleanAscii(moneyUsd(sale.total / sale.currencyRate!));
       final rate = _cleanAscii(money(sale.currencyRate!));
       usdHtml = '''
@@ -478,12 +496,6 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
           <span>${_cleanAscii(money(sale.debt))}</span>
         </div>
         $dueStr
-      ''';
-    }
-    if (sale.orderDeliveryDate != null) {
-      final typeLbl = _cleanAscii(sale.orderDeliveryType ?? 'Olib ketish');
-      debtHtml += '''
-        <div style="font-size: ${is58mm ? '9.5px' : '11px'}; color: #000000; font-weight: bold; margin-top: 2px;">Olib ketish sanasi: ${formatDate(sale.orderDeliveryDate!)} ($typeLbl)</div>
       ''';
     }
     if (sale.orderDeliveryDate != null) {
@@ -552,8 +564,10 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
 </head>
 <body>
   <div style="text-align: center; margin: 0 auto 6px auto;">
-    <img src="data:image/png;base64,${ReceiptLogoData.base64PngWhite}" style="width: ${is58mm ? '105px' : '135px'}; height: auto; display: block; margin: 0 auto;" alt="NTJ" />
+    <img src="data:image/png;base64,${BrandReceiptLogo.base64PngWhite}" style="width: ${is58mm ? Brand.receiptLogoHtml58 : Brand.receiptLogoHtml80}px; height: auto; display: block; margin: 0 auto;" alt="${BrandReceiptLogo.alt}" />
   </div>
+  <div class="text-center bold" style="font-size: $titleSize;">$companyName</div>
+  <div class="text-center bold" style="font-size: ${is58mm ? '8.5px' : '9.5px'};">$businessType</div>
   <div class="text-center bold" style="font-size: ${is58mm ? '8.5px' : '10px'};">Manzil: $address</div>
   <div class="text-center bold" style="font-size: ${is58mm ? '8.5px' : '10px'};">Tel: $phones</div>
 
@@ -730,19 +744,19 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
                 crossAxisAlignment: pw.CrossAxisAlignment.stretch,
                 mainAxisSize: pw.MainAxisSize.min,
               children: [
-                // 1. NTJ Logotipi
+                // 1. Logotip
                 pw.Center(
                   child: pw.Image(
-                    pw.MemoryImage(ReceiptLogoData.bytesWhite),
-                    width: is58mm ? 70 : 92,
+                    pw.MemoryImage(BrandReceiptLogo.bytesWhite),
+                    width: is58mm ? Brand.receiptLogoPdf58 : Brand.receiptLogoPdf80,
                     fit: pw.BoxFit.contain,
                   ),
                 ),
                 pw.SizedBox(height: 3),
 
-                // 2. NAMUNA TOSH JILO nomi
+                // 2. Korxona nomi
                 pw.Text(
-                  'NAMUNA TOSH JILO',
+                  Brand.upperName,
                   style: pw.TextStyle(
                     font: fontBold,
                     fontSize: fontSizeHeader,
@@ -937,8 +951,10 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
                   ],
                 ),
 
-                // 9. USD ekvivalenti va valyuta kursi
-                if (sale.currencyRate != null && sale.currencyRate! > 0) ...[
+                // 9. USD ekvivalenti va valyuta kursi (faqat dollar ishlatadigan brendda)
+                if (Brand.receiptShowsUsd &&
+                    sale.currencyRate != null &&
+                    sale.currencyRate! > 0) ...[
                   pw.SizedBox(height: 1),
                   pw.Row(
                     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
@@ -1000,25 +1016,6 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
                                 fontSize: is58mm ? 6.5 : 7.5,
                                 color: PdfColors.black)),
                         pw.Text(formatDate(sale.debtDueDate!),
-                            style: pw.TextStyle(
-                                font: fontBold,
-                                fontSize: is58mm ? 6.5 : 7.5,
-                                color: PdfColors.black)),
-                      ],
-                    ),
-                  ],
-                  if (sale.orderDeliveryDate != null) ...[
-                    pw.SizedBox(height: 1),
-                    pw.Row(
-                      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                      children: [
-                        pw.Text('Olib ketish sanasi:',
-                            style: pw.TextStyle(
-                                font: fontBold,
-                                fontSize: is58mm ? 6.5 : 7.5,
-                                color: PdfColors.black)),
-                        pw.Text(
-                            '${formatDate(sale.orderDeliveryDate!)} (${_cleanAscii(sale.orderDeliveryType ?? 'Olib ketish')})',
                             style: pw.TextStyle(
                                 font: fontBold,
                                 fontSize: is58mm ? 6.5 : 7.5,
@@ -1091,7 +1088,7 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
                 // 12. QR-kod
                 pw.Center(
                   child: pw.BarcodeWidget(
-                    data: 'NTJ-CHEK-#${sale.id}-${sale.total.round()}UZS',
+                    data: '${Brand.receiptQrPrefix}-CHEK-#${sale.id}-${sale.total.round()}UZS',
                     barcode: pw.Barcode.qrCode(),
                     color: PdfColors.black,
                     width: is58mm ? 42 : 54,
@@ -1168,7 +1165,7 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
 
       List<Printer> printers = [];
       try {
-        printers = await Printing.listPrinters();
+        printers = _withoutXprinter(await Printing.listPrinters());
       } catch (_) {}
 
       if (!forcePickPrinter && printers.isNotEmpty) {
@@ -1180,13 +1177,14 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
         if (targetPrinter == null && savedName != null && savedName.isNotEmpty) {
           targetPrinter = printers.where((p) => p.name.trim().toLowerCase() == savedName.trim().toLowerCase()).firstOrNull;
         }
-        // 3. Tizimda Xprinter yoki XP-80 deb nomlangan termal printerni avtomatik aniqlash:
+        // 3. Tizimdagi termal printerni avtomatik aniqlash (Xprinter / XP-80 / POS-80):
         targetPrinter ??= printers.where((p) {
           final n = p.name.toLowerCase();
           return n.contains('xprinter') ||
               n.contains('xp-80') ||
               n.contains('xp80') ||
               n.contains('pos-80') ||
+              n.contains('pos80') ||
               n.contains('thermal');
         }).firstOrNull;
         // 4. Tizimdagi standart (default) printer:
@@ -1205,7 +1203,17 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
         if (targetPrinter == null) return;
       }
 
-      if (targetPrinter != null) {
+      if (targetPrinter != null &&
+          !forcePdf &&
+          Brand.rawPosReceipt &&
+          RawPosPrinter.isSupported) {
+        // Windows: chek printer drayverisiz, to'g'ridan-to'g'ri ESC/POS buyruqlari
+        // bilan yuboriladi (drayver yozuvlarni buzmasligi va ish qotib qolmasligi uchun).
+        await _printRawPos(sale, targetPrinter.name, is58mm);
+        if (mounted) {
+          showMessage(context, '✓ "${targetPrinter.name}" printeriga chop etildi');
+        }
+      } else if (targetPrinter != null) {
         // Printer drayver sozlamalarini (usePrinterSettings: true) olgan holda to'g'ridan-to'g'ri chop etish:
         try {
           final success = await Printing.directPrintPdf(
@@ -1267,6 +1275,48 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
     }
   }
 
+  /// RAW chek chiqaradigan brendda (Kafel) shu kompyuterdagi boshqa do'konning
+  /// Xprinter printerlari ro'yxatga chiqmaydi; qolgan brendlarda hammasi ko'rinadi.
+  static List<Printer> _withoutXprinter(List<Printer> list) =>
+      !Brand.rawPosReceipt ? list : list.where((p) {
+        final n = p.name.toLowerCase();
+        return !n.contains('xprinter') && !n.contains('xp-80') && !n.contains('xp80');
+      }).toList();
+
+  /// Chekni printer kallagi kengligidagi rasmga aylantirib, drayversiz yuboradi.
+  /// 80 mm printer: kallak 72 mm (576 nuqta), 58 mm printer: 48 mm (384 nuqta).
+  ///
+  /// MUHIM — CHOP ETISH TARTIBINI O'ZGARTIRMANG (2026-12-13 da POS-80 da sinalgan):
+  /// Windows'da chek faqat shu yo'l bilan chiqadi: PDF -> 203 DPI rasm -> ESC/POS
+  /// "GS v 0" -> RAW (raw_pos_printer.dart). Printing.directPrintPdf / Xprinter
+  /// drayveri orqali yuborilsa, ish qotib qoladi yoki yozuvlar buziladi.
+  /// Chekdagi yozuvlar, shriftlar va qatorlarni _buildReceiptPdfBytes ichida
+  /// bemalol o'zgartirish mumkin — bu funksiya va raw_pos_printer.dart esa o'zgarmasin.
+  Future<void> _printRawPos(
+      SaleResult sale, String printerName, bool is58mm) async {
+    const mm = PdfPageFormat.mm;
+    final headMm = is58mm ? 48.0 : 72.0;
+    final format = PdfPageFormat(
+      (headMm + 4) * mm,
+      double.infinity,
+      marginLeft: 2 * mm,
+      marginRight: 2 * mm,
+      marginTop: 2 * mm,
+      marginBottom: 2 * mm,
+    );
+    final pdf = await _buildReceiptPdfBytes(sale, format);
+    // 203 DPI = termal printerning o'z aniqligi (1 mm = 8 nuqta)
+    final page = await Printing.raster(pdf, dpi: 203.2, pages: [0]).first;
+    await RawPosPrinter.printRaster(
+      printerName: printerName,
+      rgba: page.pixels,
+      width: page.width,
+      height: page.height,
+      headDots: is58mm ? 384 : 576,
+      docName: 'Chek_${sale.id}',
+    );
+  }
+
   void _showPluginNotice(BuildContext context) {
     showDialog<void>(
       context: context,
@@ -1326,7 +1376,7 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
     List<Printer> printers = [];
     if (!kIsWeb) {
       try {
-        printers = await Printing.listPrinters();
+        printers = _withoutXprinter(await Printing.listPrinters());
       } catch (_) {}
     }
 
@@ -1670,8 +1720,8 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
                             // Brand Logo
                             Center(
                               child: Image.memory(
-                                ReceiptLogoData.bytes,
-                                width: 140,
+                                BrandReceiptLogo.bytes,
+                                width: 118,
                                 fit: BoxFit.contain,
                                 filterQuality: FilterQuality.medium,
                               ),
@@ -1895,25 +1945,6 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
                               fontSize: 15,
                               valueColor: Colors.black,
                             ),
-                            if (sale.currencyRate != null &&
-                                sale.currencyRate! > 0) ...[
-                              const SizedBox(height: 3),
-                              _receiptRow(
-                                'AQSH DOLLARI:',
-                                moneyUsd(sale.total / sale.currencyRate!),
-                                isBold: true,
-                                fontSize: 13,
-                                valueColor: Colors.black,
-                              ),
-                              const SizedBox(height: 2),
-                              _receiptRow(
-                                'Kurs (\$1 =):',
-                                money(sale.currencyRate!),
-                                fontSize: 11,
-                                isBold: true,
-                                valueColor: Colors.black,
-                              ),
-                            ],
                             const SizedBox(height: 5),
                             _receiptRow(
                               'To‘landi ($pLabel):',
@@ -1922,16 +1953,6 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
                               isBold: true,
                               valueColor: Colors.black,
                             ),
-                            if (sale.paidUsd != null && sale.paidUsd! > 0) ...[
-                              const SizedBox(height: 2),
-                              _receiptRow(
-                                'To‘lov tafsili:',
-                                '${money(sale.paidUzs ?? 0)} + ${moneyUsd(sale.paidUsd!)}',
-                                fontSize: 11,
-                                isBold: true,
-                                valueColor: Colors.black,
-                              ),
-                            ],
                             if (sale.debt > 0.005) ...[
                               const SizedBox(height: 5),
                               _receiptRow(
@@ -1946,16 +1967,6 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
                                 _receiptRow(
                                   'Nasiya qaytarish sanasi:',
                                   formatDate(sale.debtDueDate!),
-                                  isBold: true,
-                                  fontSize: 12,
-                                  valueColor: Colors.black,
-                                ),
-                              ],
-                              if (sale.orderDeliveryDate != null) ...[
-                                const SizedBox(height: 3),
-                                _receiptRow(
-                                  'Olib ketish sanasi:',
-                                  '${formatDate(sale.orderDeliveryDate!)} (${sale.orderDeliveryType ?? 'Olib ketish'})',
                                   isBold: true,
                                   fontSize: 12,
                                   valueColor: Colors.black,
@@ -2042,7 +2053,7 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
                                 height: 85,
                                 child: QrImageView(
                                   data:
-                                      'NTJ-CHEK-#${sale.id}-${sale.total.round()}UZS',
+                                      '${Brand.receiptQrPrefix}-CHEK-#${sale.id}-${sale.total.round()}UZS',
                                   version: QrVersions.auto,
                                   size: 85.0,
                                   eyeStyle: const QrEyeStyle(

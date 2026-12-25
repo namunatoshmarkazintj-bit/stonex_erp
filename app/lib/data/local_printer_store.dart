@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'app_data_root.dart';
+import '../core/brand.dart';
 
 /// Standart chek printeri (USB yoki Bluetooth) sozlamalarini saqlash
 class LocalPrinterStore {
@@ -12,7 +13,7 @@ class LocalPrinterStore {
     if (kIsWeb) return null;
     try {
       final appData = appDataRoot();
-      final dir = Directory('$appData/stonex_erp');
+      final dir = Directory('$appData/${Brand.storageFolder}');
       if (!dir.existsSync()) {
         try {
           dir.createSync(recursive: true);

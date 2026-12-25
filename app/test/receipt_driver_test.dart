@@ -1,7 +1,8 @@
-import 'dart:typed_data';
-
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/pdf.dart';
+import 'package:stonex_erp/core/config.dart';
+import 'package:stonex_erp/data/local_printer_store.dart';
 import 'package:stonex_erp/domain/models.dart';
 import 'package:stonex_erp/ui/receipt_dialog.dart';
 
@@ -50,7 +51,7 @@ void main() {
     );
 
     test('1. Drayver 78.0 mm qog\'oz qaytarganda (New paper 78.0 x 296.9 mm)', () async {
-      final driverFormat = const PdfPageFormat(
+      const driverFormat = PdfPageFormat(
         78.0 * PdfPageFormat.mm,
         296.9 * PdfPageFormat.mm,
         marginLeft: 0,
@@ -63,7 +64,7 @@ void main() {
     });
 
     test('2. Drayver 80.0 mm qog\'oz qaytarganda (Standart 80mm roll)', () async {
-      final driverFormat = const PdfPageFormat(
+      const driverFormat = PdfPageFormat(
         80.0 * PdfPageFormat.mm,
         297.0 * PdfPageFormat.mm,
         marginLeft: 0,
@@ -76,7 +77,7 @@ void main() {
     });
 
     test('3. Drayver 58.0 mm qog\'oz qaytarganda', () async {
-      final driverFormat = const PdfPageFormat(
+      const driverFormat = PdfPageFormat(
         58.0 * PdfPageFormat.mm,
         210.0 * PdfPageFormat.mm,
         marginLeft: 0,
@@ -86,6 +87,95 @@ void main() {
       final bytes = await ReceiptDialogTestHelper.buildPdfBytes(testSale, driverFormat);
       expect(bytes, isNotNull);
       expect(bytes.length, greaterThan(1000));
+    });
+
+    test('4. Assimetrik drayver chegaralari (marginLeft=0, marginRight=8mm) xatosiz ishlaydi', () async {
+      const driverFormat = PdfPageFormat(
+        80.0 * PdfPageFormat.mm,
+        297.0 * PdfPageFormat.mm,
+        marginLeft: 0,
+        marginRight: 8.0 * PdfPageFormat.mm,
+      );
+
+      final bytes = await ReceiptDialogTestHelper.buildPdfBytes(testSale, driverFormat);
+      expect(bytes.length, greaterThan(1000));
+    });
+
+    test('5. Topshirish sanasi matn, HTML va UI da faqat bir marta chiqadi', () async {
+      final orderSale = SaleResult(
+        id: 77,
+        items: const [
+          SaleItemRecord(
+            productId: 1,
+            productName: 'Қора Kafel 60×60 <1-sort>',
+            quantity: 10.0,
+            unitPrice: 100000,
+            lineTotal: 1000000,
+          ),
+        ],
+        total: 1000000,
+        paid: 400000,
+        debt: 600000,
+        paymentMethod: 'cash',
+        cashierName: 'Kassir',
+        customerName: 'Ali & Vali',
+        note: '[Topshirish sanasi: 20.12.2026] [Topshirish turi: Yetkazib berish]',
+        createdAt: DateTime(2026, 12, 13, 12, 0),
+      );
+
+      final plain = ReceiptDialogTestHelper.buildPlainText(orderSale);
+      expect('Chiqarish sanasi'.allMatches(plain).length, 1);
+      expect('Olib ketish'.allMatches(plain).length, 0);
+      expect(plain, contains('Qora Kafel 60x60'));
+      expect(plain, contains(CompanyInfo.name.toUpperCase().replaceAll('—', '-')));
+
+      final html = ReceiptDialogTestHelper.buildHtml(orderSale);
+      expect('Chiqarish sanasi'.allMatches(html).length, 1);
+      expect('Olib ketish'.allMatches(html).length, 0);
+      expect(html, contains(CompanyInfo.name.replaceAll('—', '-')));
+      expect(html, contains('Ali &amp; Vali'));
+      expect(html, contains('Qora Kafel 60x60 &lt;1-sort&gt;'));
+    });
+
+    testWidgets('6. ReceiptDialog widgetida nasiya + topshirish sanasi takrorlanmaydi', (tester) async {
+      final orderSale = SaleResult(
+        id: 78,
+        items: const [
+          SaleItemRecord(
+            productId: 1,
+            productName: 'Kafel 60×60',
+            quantity: 5.0,
+            unitPrice: 100000,
+            lineTotal: 500000,
+          ),
+        ],
+        total: 500000,
+        paid: 200000,
+        debt: 300000,
+        paymentMethod: 'cash',
+        cashierName: 'Kassir',
+        customerName: 'Sardor',
+        note: '[Topshirish sanasi: 21.12.2026] [Topshirish turi: Olib ketish]',
+        createdAt: DateTime(2026, 12, 13, 12, 0),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ReceiptDialog(sale: orderSale),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Olib ketish sanasi:'), findsOneWidget);
+      expect(find.text('21.12.2026'), findsOneWidget);
+    });
+
+    test('7. LocalPrinterStore.savePrinter qog\'oz kengligini (58mm) saqlab qoladi', () {
+      LocalPrinterStore.savePaperWidth(58);
+      LocalPrinterStore.savePrinter('printer://xp58', 'Xprinter XP-58');
+      expect(LocalPrinterStore.getSavedPaperWidth(), 58);
+      LocalPrinterStore.clearPrinter();
     });
   });
 }

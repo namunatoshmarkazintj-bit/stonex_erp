@@ -1,7 +1,6 @@
 """Bir marta kirgach ilova har kuni login so'ramasligi: 30 kunlik refresh token."""
 import os
 import tempfile
-import time
 import unittest
 
 os.environ.setdefault("DATABASE_URL", "sqlite:///" + os.path.join(tempfile.mkdtemp(), "refresh.db"))
@@ -13,7 +12,7 @@ from app import models as m  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.database import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
-from app.security import _sign, hash_password  # noqa: E402
+from app.security import create_refresh_token, create_token, hash_password  # noqa: E402
 
 
 class RefreshSessionTest(unittest.TestCase):
@@ -52,7 +51,7 @@ class RefreshSessionTest(unittest.TestCase):
         j = self.login()
         self.assertTrue(j["refresh_token"])
         uid = j["user"]["id"]
-        expired = _sign({"sub": str(uid), "exp": int(time.time()) - 60}, settings.secret_key)
+        expired = create_token(str(uid), settings.secret_key, -1)
         self.assertEqual(self.me(expired), 401)
         r = self.refresh(j["refresh_token"])
         self.assertEqual(r.status_code, 200, r.text)
@@ -66,7 +65,7 @@ class RefreshSessionTest(unittest.TestCase):
         self.assertEqual(self.refresh(j["access_token"]).status_code, 401)
         self.assertEqual(self.refresh(j["refresh_token"][:-3] + "abc").status_code, 401)
         uid = j["user"]["id"]
-        old = _sign({"sub": str(uid), "exp": int(time.time()) - 1, "typ": "refresh", "pw": "x"}, settings.secret_key)
+        old = create_refresh_token(str(uid), settings.secret_key, -1, stamp="x")
         self.assertEqual(self.refresh(old).status_code, 401)
 
     def test_password_change_and_block_end_the_session(self):

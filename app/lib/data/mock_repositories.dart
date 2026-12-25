@@ -570,11 +570,21 @@ class MockStore {
 class MockAuthRepository implements AuthRepository {
   MockAuthRepository(this._s);
   final MockStore _s;
+  AppUser? _activeUser;
+  void Function(String? message)? _onUnauthorized;
+
+  @override
+  set onUnauthorized(void Function(String? message)? cb) {
+    _onUnauthorized = cb;
+  }
 
   @override
   Future<AppUser> login(String username, String password, [Role? role]) async {
     final rec = _s.users[username.trim()];
     if (rec == null) throw ApiException('Login yoki parol noto‘g‘ri', 401);
+    if (!rec.user.isActive || !rec.user.canLogin || rec.user.isArchived) {
+      throw ApiException('Hisobingiz bloklangan yoki faol emas', 401);
+    }
     if (!rec.user.canLogin) {
       throw ApiException(
           'Ushbu xodim uchun dasturga kirish huquqi berilmagan', 403);
@@ -586,14 +596,37 @@ class MockAuthRepository implements AuthRepository {
     if (role != null && rec.user.role != role) {
       throw ApiException('Bu akkaunt tanlangan rol uchun emas', 403);
     }
+    _activeUser = rec.user;
     return rec.user;
   }
 
   @override
-  Future<AppUser?> tryRestoreSession() async => null;
+  Future<AppUser?> tryRestoreSession() async => _activeUser;
 
   @override
-  Future<void> logout() async {}
+  Future<AppUser?> checkSession() async {
+    final cur = _activeUser;
+    if (cur == null) return null;
+    for (final rec in _s.users.values) {
+      if (rec.user.id == cur.id) {
+        if (!rec.user.isActive || !rec.user.canLogin || rec.user.isArchived) {
+          _activeUser = null;
+          _onUnauthorized?.call('Hisobingiz bloklangan yoki faol emas. Qayta kiring.');
+          return null;
+        }
+        _activeUser = rec.user;
+        return rec.user;
+      }
+    }
+    _activeUser = null;
+    _onUnauthorized?.call('Hisobingiz topilmadi. Qayta kiring.');
+    return null;
+  }
+
+  @override
+  Future<void> logout() async {
+    _activeUser = null;
+  }
 }
 
 class MockProductRepository implements ProductRepository {
@@ -619,6 +652,16 @@ class MockProductRepository implements ProductRepository {
       if (p.qrCode.toLowerCase() == c ||
           (p.sku.isNotEmpty && p.sku.toLowerCase() == c)) {
         return p;
+      }
+    }
+    return null;
+  }
+
+  @override
+  Future<bool?> checkPriceBelowCost(int productId, double price) async {
+    for (final p in _s.products) {
+      if (p.id == productId) {
+        return !p.isService && p.costPrice > 0 && price + 0.005 < p.costPrice;
       }
     }
     return null;
@@ -1995,6 +2038,7 @@ class MockAttendanceRepository implements AttendanceRepository {
         baseSalary: u.salary,
         salaryType: u.salaryType,
         daysWorked: daysWorked > 0 ? daysWorked : totalWorkingDays,
+        monthDays: totalWorkingDays,
         hoursWorked: hoursWorked > 0 ? hoursWorked : (totalWorkingDays * 8.0),
         daysLate: daysLate,
         calculatedSalary: calculated,

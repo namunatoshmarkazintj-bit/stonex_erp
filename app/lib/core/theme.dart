@@ -1,19 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Vault / STONEX dizayn tizimi (zamonaviy quyuq grafit menyu + och kulrang panel + neon-laym urg‘ular).
+
+/// Namuna Kafel dizayn tizimi (zamonaviy quyuq grafit menyu + och kulrang panel + neon-laym urg‘ular).
 class AppColors {
-  static const sidebar = Color(0xFF131517);
-  static const sidebarSelected = Color(0xFF1E2124);
-  static const sidebarText = Color(0xFF8E959E);
+  // To'q dengiz-firuza menyu
+  static const sidebar = Color(0xFF0B1F2A);
+  static const sidebarSelected = Color(0xFF12303F);
+  static const sidebarText = Color(0xFF8FA7B3);
   static const panel = Color(0xFFF5F6F8);
-  static const darkCard = Color(0xFF131517);
+  static const darkCard = Color(0xFF0B1F2A);
   static const cardBg = Colors.white;
 
   // Vault dizaynidagi xos Neon-Laym (sariq-yashil) urg‘u
-  static const neonLime = Color(0xFFD4F638);
-  static const neonLimeSoft = Color(0xFFF4FCD3);
-  static const neonLimeDark = Color(0xFF3C4800);
+  // Asosiy urg'u rangi: firuza
+  static const neonLime = Color(0xFF2DD4BF);
+  static const neonLimeSoft = Color(0xFFCCFBF1);
+  static const neonLimeDark = Color(0xFF134E4A);
 
   // Standart yashil va ko‘rsatkichlar
   static const green = Color(0xFF10B981);

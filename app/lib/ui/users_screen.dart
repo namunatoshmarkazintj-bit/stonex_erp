@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -55,7 +56,11 @@ class _UsersScreenState extends State<UsersScreen> {
 
   // Tab 2: Oylik hisobi
   DateTime _selectedMonth = DateTime(DateTime.now().year, DateTime.now().month);
-  final int _totalWorkingDays = 26;
+  // Oydagi kunlar kalendardan (28/29/30/31); maoshni server shu bilan hisoblaydi
+  int get _monthDays =>
+      DateUtils.getDaysInMonth(_selectedMonth.year, _selectedMonth.month);
+  Timer? _dayTimer;
+  DateTime _lastTick = DateTime.now();
   late Future<List<SalaryReportItem>> _salaryFuture;
   final _salarySearchCtrl = TextEditingController();
   String _salaryFilter =
@@ -79,10 +84,34 @@ class _UsersScreenState extends State<UsersScreen> {
     _reloadUsers();
     _reloadAttendance();
     _reloadSalary();
+    // Kun yoki oy almashsa (masalan, har oyning 1-sanasida) bugungi kun va joriy oy o'zi yangilanadi
+    _dayTimer = Timer.periodic(
+        const Duration(minutes: 1), (_) => _rollOverIfNewDay());
+  }
+
+  void _rollOverIfNewDay() {
+    final now = DateTime.now();
+    final prev = _lastTick;
+    _lastTick = now;
+    if (!mounted || DateUtils.isSameDay(prev, now)) return;
+    var dayChanged = false, monthChanged = false;
+    if (DateUtils.isSameDay(_selectedDate, prev)) {
+      _selectedDate = now;
+      dayChanged = true;
+    }
+    if (_selectedMonth.year == prev.year &&
+        _selectedMonth.month == prev.month &&
+        (prev.year != now.year || prev.month != now.month)) {
+      _selectedMonth = DateTime(now.year, now.month);
+      monthChanged = true;
+    }
+    if (dayChanged) _reloadAttendance();
+    if (monthChanged) _reloadSalary();
   }
 
   @override
   void dispose() {
+    _dayTimer?.cancel();
     _searchCtrl.dispose();
     _attSearchCtrl.dispose();
     _salarySearchCtrl.dispose();
@@ -105,7 +134,7 @@ class _UsersScreenState extends State<UsersScreen> {
     setState(() {
       _salaryFuture = _attRepo.getSalaryReport(
         month: _monthStr,
-        totalWorkingDays: _totalWorkingDays,
+        totalWorkingDays: _monthDays,
       );
     });
   }
@@ -515,7 +544,7 @@ class _UsersScreenState extends State<UsersScreen> {
   Widget _buildTopTabs() {
     final tabs = [
       ('Xodimlar', Icons.people_alt_rounded),
-      ('Davomat (Keldi / Ketdi)', Icons.access_time_rounded),
+      ('Davomat', Icons.access_time_rounded),
       ('Oylik hisobi', Icons.account_balance_wallet_rounded),
     ];
 
@@ -1041,7 +1070,7 @@ class _UsersScreenState extends State<UsersScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // TAB 1: Davomat (Keldi / Ketdi) - Zamonaviy, qulay va tezkor UI
+  // TAB 1: Davomat - Zamonaviy, qulay va tezkor UI
   // ---------------------------------------------------------------------------
   Widget _buildAttendanceTab() {
     return FutureBuilder<List<dynamic>>(
@@ -1194,10 +1223,10 @@ class _UsersScreenState extends State<UsersScreen> {
                             visualDensity: VisualDensity.compact,
                           ),
 
-                          // Markaziy interaktiv sana (Stonex Custom Kalendar)
+                          // Markaziy interaktiv sana (maxsus kalendar)
                           InkWell(
                             onTap: () async {
-                              final picked = await StonexDatePickerDialog.show(
+                              final picked = await KafelDatePickerDialog.show(
                                 context: context,
                                 initialDate: _selectedDate,
                               );
@@ -1773,7 +1802,7 @@ class _UsersScreenState extends State<UsersScreen> {
                                   size: 13, color: AppColors.green),
                               const SizedBox(width: 5),
                               Text(
-                                '${_formatTime(att!.checkIn!)} – ${_formatTime(att.checkOut!)} (${att.workedHours.toStringAsFixed(1)} soat)',
+                                '${_formatTime(att!.checkIn!)} – ${_formatTime(att.checkOut!)} (${hoursMinutes(att.workedHours)})',
                                 style: TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w600,
@@ -2835,9 +2864,8 @@ class _UsersScreenState extends State<UsersScreen> {
             : (r.salaryType == "trip" ? "reys" : "oy"));
 
     final hasSalaryRate = r.baseSalary > 0;
-    final progress = _totalWorkingDays > 0
-        ? (r.daysWorked / _totalWorkingDays).clamp(0.0, 1.0)
-        : 0.0;
+    final monthDays = r.monthDays > 0 ? r.monthDays : _monthDays;
+    final progress = (r.daysWorked / monthDays).clamp(0.0, 1.0);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -3044,14 +3072,14 @@ class _UsersScreenState extends State<UsersScreen> {
                             spacing: 4,
                             children: [
                               Text(
-                                '${r.daysWorked}/$_totalWorkingDays kun',
+                                '${r.daysWorked}/$monthDays kun',
                                 style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w800,
                                     color: context.inkColor),
                               ),
                               Text(
-                                '(${r.hoursWorked.toStringAsFixed(1)}s)',
+                                '(${hoursMinutes(r.hoursWorked, short: true)})',
                                 style: TextStyle(
                                     fontSize: 11,
                                     color: context.mutedColor,
@@ -3399,7 +3427,7 @@ class _UsersScreenState extends State<UsersScreen> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '${_getMonthNameUz(_selectedMonth.month)} ${_selectedMonth.year} davomat tabeli · ${r.daysWorked} kun / ${r.hoursWorked.toStringAsFixed(1)} soat',
+                              '${_getMonthNameUz(_selectedMonth.month)} ${_selectedMonth.year} davomat tabeli · ${r.daysWorked} kun / ${hoursMinutes(r.hoursWorked)}',
                               style: TextStyle(
                                   fontSize: 12, color: dialogCtx.mutedColor),
                             ),
@@ -3555,7 +3583,7 @@ class _UsersScreenState extends State<UsersScreen> {
                                       if (att.workedHours > 0) ...[
                                         const SizedBox(height: 2),
                                         Text(
-                                          'Ishlangan: ${att.workedHours.toStringAsFixed(1)} soat',
+                                          'Ishlangan: ${hoursMinutes(att.workedHours)}',
                                           style: TextStyle(
                                               fontSize: 10.5,
                                               color: dialogCtx.mutedColor),
@@ -4302,7 +4330,7 @@ class _AttendanceDialogState extends State<AttendanceDialog> {
     if (inDt != null && outDt != null) {
       worked = double.parse((outDt.difference(inDt).inMinutes / 60.0)
           .clamp(0.0, 24.0)
-          .toStringAsFixed(1));
+          .toStringAsFixed(3));
     }
 
     final rec = AttendanceRecord(

@@ -1,15 +1,24 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import roles
 from ..database import get_db
-from ..deps import get_current_user, require_roles
+from ..deps import get_client_ip, get_current_user, log_audit, require_roles
 from ..models import User
 from ..schemas import UserCreate, UserOut, UserShiftUpdate, UserUpdate
 from ..security import hash_password
 
 router = APIRouter(prefix="/users", tags=["users"])
+
+_WEAK_PASSWORDS = {"123456", "1234567", "12345678", "password", "qwerty", "admin123", "admin12345", "admin777", "admin77777", "master777"}
+
+
+def _validate_password_strength(pw: str) -> None:
+    if len(pw) < 6:
+        raise HTTPException(400, "Parol kamida 6 ta belgidan iborat bo'lishi shart")
+    if pw.strip().lower() in _WEAK_PASSWORDS:
+        raise HTTPException(400, "Bu juda oddiy yoki taqiqlangan parol. Kuchliroq parol tanlang.")
 
 
 @router.get("", response_model=list[UserOut])
@@ -33,8 +42,8 @@ def list_archived_users(db: Session = Depends(get_db), _: User = Depends(require
 
 
 @router.post("", response_model=UserOut, status_code=201)
-def create_user(data: UserCreate, db: Session = Depends(get_db),
-                _: User = Depends(require_roles(roles.ADMIN))):
+def create_user(data: UserCreate, request: Request, db: Session = Depends(get_db),
+                admin: User = Depends(require_roles(roles.ADMIN))):
     import uuid
     if data.role == roles.FOREMAN:
         existing = db.scalar(select(User).where(User.role == roles.FOREMAN, User.is_active == True))
@@ -44,8 +53,9 @@ def create_user(data: UserCreate, db: Session = Depends(get_db),
     if data.can_login:
         if not data.username or len(data.username.strip()) < 3:
             raise HTTPException(400, "Dasturga kiruvchi xodim uchun login kiritilishi shart (kamida 3 belgi)")
-        if not data.password or len(data.password) < 6:
+        if not data.password:
             raise HTTPException(400, "Dasturga kiruvchi xodim uchun parol kiritilishi shart (kamida 6 belgi)")
+        _validate_password_strength(data.password)
         if db.scalar(select(User).where(User.username == data.username.strip())):
             raise HTTPException(409, "Bu login band")
         username = data.username.strip()
@@ -64,18 +74,21 @@ def create_user(data: UserCreate, db: Session = Depends(get_db),
         password_hash=pwd_hash,
     )
     db.add(u)
+    db.flush()
+    log_audit(db, action="user_create", actor=admin, target=f"{u.username} ({u.role})", ip=get_client_ip(request))
     db.commit()
     return u
 
 
 @router.patch("/{user_id}", response_model=UserOut)
-def update_user(user_id: int, data: UserUpdate, db: Session = Depends(get_db),
+def update_user(user_id: int, data: UserUpdate, request: Request, db: Session = Depends(get_db),
                 admin: User = Depends(require_roles(roles.ADMIN))):
     u = db.get(User, user_id)
     if u is None:
         raise HTTPException(404, "Foydalanuvchi topilmadi")
     if u.id == admin.id and (data.is_active is False or (data.role and data.role != roles.ADMIN)):
         raise HTTPException(400, "O'zingizni o'chira yoki rolingizni pasaytira olmaysiz")
+    revoke_session = False
     if data.full_name is not None:
         u.full_name = data.full_name
     if data.username is not None and data.username.strip() and data.username.strip() != u.username:
@@ -92,19 +105,37 @@ def update_user(user_id: int, data: UserUpdate, db: Session = Depends(get_db),
             existing = db.scalar(select(User).where(User.role == roles.FOREMAN, User.is_active == True, User.id != u.id))
             if existing:
                 raise HTTPException(400, "Tizimda faqat 1 ta Ish boshqaruvchi akkaunti bo'lishi mumkin!")
+        if data.role != u.role:
+            revoke_session = True
         u.role = data.role
     if data.can_login is not None:
+        if data.can_login is False and u.can_login:
+            revoke_session = True
         u.can_login = data.can_login
     if data.salary is not None:
         u.salary = data.salary
     if data.salary_type is not None:
         u.salary_type = data.salary_type
     if data.is_active is not None:
+        if data.is_active is False and u.is_active:
+            revoke_session = True
         u.is_active = data.is_active
     if data.is_on_shift is not None:
         u.is_on_shift = data.is_on_shift
     if data.password:
+        _validate_password_strength(data.password)
         u.password_hash = hash_password(data.password)
+        revoke_session = True
+    if revoke_session:
+        u.token_version = int(getattr(u, "token_version", 1) or 1) + 1
+    log_audit(
+        db,
+        action="user_update",
+        actor=admin,
+        target=u.username,
+        ip=get_client_ip(request),
+        details="session_revoked" if revoke_session else None,
+    )
     db.commit()
     return u
 
@@ -138,6 +169,7 @@ def toggle_user_shift(
 @router.delete("/{user_id}")
 def delete_user(
     user_id: int,
+    request: Request,
     db: Session = Depends(get_db),
     admin: User = Depends(require_roles(roles.ADMIN)),
 ):
@@ -153,8 +185,10 @@ def delete_user(
     u.is_active = False
     u.can_login = False
     u.is_on_shift = False
+    u.token_version = int(getattr(u, "token_version", 1) or 1) + 1
     u.archived_at = get_server_now()
     u.archived_by_name = admin.full_name or admin.username
+    log_audit(db, action="user_archive", actor=admin, target=u.username, ip=get_client_ip(request))
     db.commit()
     return {"status": "ok", "message": f"{u.full_name} ({u.username}) arxivga o'tkazildi"}
 
@@ -162,8 +196,9 @@ def delete_user(
 @router.post("/{user_id}/restore", response_model=UserOut)
 def restore_user(
     user_id: int,
+    request: Request,
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(roles.ADMIN)),
+    admin: User = Depends(require_roles(roles.ADMIN)),
 ):
     """Arxivlangan xodimni qayta tiklash."""
     u = db.get(User, user_id)
@@ -174,6 +209,7 @@ def restore_user(
     u.can_login = True
     u.archived_at = None
     u.archived_by_name = None
+    log_audit(db, action="user_restore", actor=admin, target=u.username, ip=get_client_ip(request))
     db.commit()
     return u
 
@@ -181,6 +217,7 @@ def restore_user(
 @router.delete("/{user_id}/permanent")
 def permanently_delete_user(
     user_id: int,
+    request: Request,
     db: Session = Depends(get_db),
     admin: User = Depends(require_roles(roles.ADMIN)),
 ):
@@ -192,10 +229,12 @@ def permanently_delete_user(
         raise HTTPException(404, "Foydalanuvchi topilmadi")
 
     from ..models import Attendance, StockMovement, Delivery
+    target_name = u.username
     db.query(Attendance).filter(Attendance.user_id == user_id).delete(synchronize_session=False)
     db.query(StockMovement).filter(StockMovement.created_by == user_id).update({StockMovement.created_by: None}, synchronize_session=False)
     db.query(Delivery).filter(Delivery.driver_id == user_id).update({Delivery.driver_id: None}, synchronize_session=False)
 
     db.delete(u)
+    log_audit(db, action="user_delete_permanent", actor=admin, target=target_name, ip=get_client_ip(request))
     db.commit()
     return {"status": "ok", "message": f"{u.full_name} butunlay o'chirildi"}

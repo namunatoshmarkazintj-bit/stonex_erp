@@ -9,6 +9,7 @@ import '../core/theme.dart';
 import '../data/repositories.dart';
 import '../domain/models.dart';
 import 'common.dart';
+import '../core/brand.dart';
 
 class DeliveriesScreen extends StatefulWidget {
   const DeliveriesScreen({super.key, this.currentUser});
@@ -2296,7 +2297,7 @@ class DeliveryWaybillDialog extends StatelessWidget {
                   const Center(
                     child: Column(
                       children: [
-                        Text('NAMUNA TOSH JILO · NTJ ERP', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+                        Text(Brand.waybillName, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
                         SizedBox(height: 2),
                         Text('Tovarlarni avtotransport orqali yetkazib berish hujjati', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
                       ],

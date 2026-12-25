@@ -28,6 +28,8 @@ class AppLockController extends ChangeNotifier with WidgetsBindingObserver {
   bool get isLocked => _isLocked;
   bool get hasPin => _currentUser != null && LocalSecurityStore.hasPin(_currentUser!.id);
   bool get isLockEnabled => _currentUser != null && LocalSecurityStore.isLockEnabled(_currentUser!.id);
+  int get remainingLockSeconds =>
+      _currentUser == null ? 0 : LocalSecurityStore.remainingLockSeconds(_currentUser!.id);
   int get unlockCount => _unlockCount;
   bool get lastUnlockWithin30Min => _lastUnlockWithin30Min;
 
@@ -98,8 +100,7 @@ class AppLockController extends ChangeNotifier with WidgetsBindingObserver {
   /// PIN kodni tekshirish va qulfni ochish
   bool unlock(String enteredPin) {
     if (_currentUser == null) return false;
-    final savedPin = LocalSecurityStore.getPin(_currentUser!.id);
-    if (savedPin == enteredPin.trim()) {
+    if (LocalSecurityStore.verifyPin(_currentUser!.id, enteredPin)) {
       _completeUnlock();
       return true;
     }

@@ -1,3 +1,4 @@
+import os
 import ssl
 
 from sqlalchemy import create_engine
@@ -10,8 +11,9 @@ if settings.database_url.startswith("sqlite"):
     _connect_args["check_same_thread"] = False
 elif "mysql" in settings.database_url and ("aivencloud.com" in settings.database_url or "ssl" in settings.database_url.lower()):
     ctx = ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
+    if os.getenv("DB_SSL_INSECURE") == "1":
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
     _connect_args["ssl"] = ctx
 
 engine = create_engine(
@@ -78,6 +80,12 @@ def ensure_migrations():
     from sqlalchemy import inspect, text
     inspector = inspect(engine)
     table_names = inspector.get_table_names()
+    if "users" in table_names:
+        u_columns = [c["name"] for c in inspector.get_columns("users")]
+        with engine.begin() as conn:
+            if "token_version" not in u_columns:
+                conn.execute(text("ALTER TABLE users ADD COLUMN token_version INTEGER DEFAULT 1"))
+                conn.execute(text("UPDATE users SET token_version = 1 WHERE token_version IS NULL"))
     if "products" in table_names:
         columns = [c["name"] for c in inspector.get_columns("products")]
         with engine.begin() as conn:

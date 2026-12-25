@@ -69,3 +69,13 @@ String formatDate(DateTime dt) {
   final y = local.year;
   return '$d.$m.$y';
 }
+
+/// Ishlangan vaqt: 6.2 -> "6 soat 12 daqiqa", short bilan "6 s 12 daq".
+String hoursMinutes(double hours, {bool short = false}) {
+  final total = (hours * 60).round().clamp(0, 1 << 31);
+  final h = total ~/ 60, m = total % 60;
+  final hs = short ? 's' : 'soat', ms = short ? 'daq' : 'daqiqa';
+  if (m == 0) return '$h $hs';
+  if (h == 0) return '$m $ms';
+  return '$h $hs $m $ms';
+}

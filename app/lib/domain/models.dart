@@ -225,6 +225,7 @@ class SalaryReportItem {
   final double baseSalary;
   final String salaryType;
   final int daysWorked;
+  final int monthDays; // shu oydagi kalendar kunlari (28-31), server hisoblaydi
   final double hoursWorked;
   final int daysLate;
   final double calculatedSalary;
@@ -242,6 +243,7 @@ class SalaryReportItem {
     required this.baseSalary,
     this.salaryType = 'monthly',
     this.daysWorked = 0,
+    this.monthDays = 0,
     this.hoursWorked = 0,
     this.daysLate = 0,
     required this.calculatedSalary,
@@ -260,6 +262,7 @@ class SalaryReportItem {
         baseSalary: parseNum(j['base_salary']),
         salaryType: (j['salary_type'] ?? 'monthly').toString(),
         daysWorked: (j['days_worked'] as num?)?.toInt() ?? 0,
+        monthDays: (j['month_days'] as num?)?.toInt() ?? 0,
         hoursWorked: parseNum(j['hours_worked']),
         daysLate: (j['days_late'] as num?)?.toInt() ?? 0,
         calculatedSalary: parseNum(j['calculated_salary']),
@@ -278,6 +281,7 @@ class SalaryReportItem {
         'base_salary': baseSalary,
         'salary_type': salaryType,
         'days_worked': daysWorked,
+        'month_days': monthDays,
         'hours_worked': hoursWorked,
         'days_late': daysLate,
         'calculated_salary': calculatedSalary,
@@ -987,7 +991,12 @@ class CartLine {
       cutPieces: (j['cutPieces'] as num?)?.toInt(),
       cutSpec: j['cutSpec']?.toString(),
       unitPriceOverride: (j['unitPriceOverride'] as num?)?.toDouble(),
-      manualPrice: (j['manualPrice'] as num?)?.toDouble(),
+      // Eski Namuna Kafel savatlarida manualPrice belgi (true) bo'lib saqlangan
+      manualPrice: j['manualPrice'] is num
+          ? (j['manualPrice'] as num).toDouble()
+          : (j['manualPrice'] == true
+              ? (j['unitPriceOverride'] as num?)?.toDouble()
+              : null),
     );
   }
 }
@@ -1350,6 +1359,13 @@ class SaleResult {
     final m = note == null ? null : _serviceFeeRe.firstMatch(note!);
     if (m == null) return 0;
     return double.tryParse(m.group(2)!.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+  }
+
+  /// Sotuvga qo'shilgan xizmat haqi summasi (matn, masalan "50 000 so'm")
+  String? get serviceFeeText {
+    final m = note == null ? null : _serviceFeeRe.firstMatch(note!);
+    final v = m?.group(2)?.trim();
+    return (v == null || v.isEmpty) ? null : v;
   }
 
   String? get cleanNote {

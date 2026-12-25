@@ -3,16 +3,18 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'app_data_root.dart';
+import '../core/brand.dart';
+import '../core/local_crypto.dart';
 import 'local_storage_service.dart';
 
-/// Stonex ERP Oflayn Kesh va Ma'lumotlar ombori.
+/// Namuna Kafel Oflayn Kesh va Ma'lumotlar ombori.
 /// Android, Windows va Vebda ma'lumotlar xotirada doimiy saqlanadi.
 class OfflineCacheStore {
   static Directory? _getCacheDir() {
     if (kIsWeb) return null;
     try {
       final appData = appDataRoot();
-      final dir = Directory('$appData/stonex_erp/offline_cache');
+      final dir = Directory('$appData/${Brand.storageFolder}/offline_cache');
       if (!dir.existsSync()) {
         dir.createSync(recursive: true);
       }
@@ -30,28 +32,35 @@ class OfflineCacheStore {
 
   static String? _readString(String filename) {
     try {
-      final key = 'stonex_cache_$filename';
-      final val = LocalStorageService.getString(key);
-      if (val != null && val.trim().isNotEmpty) return val;
-      final f = _getFile(filename);
-      if (f != null && f.existsSync()) {
-        final text = f.readAsStringSync();
-        if (text.trim().isNotEmpty) {
-          LocalStorageService.setString(key, text);
-          return text;
+      final key = '${Brand.cachePrefix}$filename';
+      var raw = LocalStorageService.getString(key);
+      if (raw == null || raw.trim().isEmpty) {
+        final f = _getFile(filename);
+        if (f != null && f.existsSync()) {
+          raw = f.readAsStringSync();
+          if (raw.trim().isNotEmpty) {
+            LocalStorageService.setString(key, raw);
+          }
         }
       }
+      if (raw == null || raw.trim().isEmpty) return null;
+      final plain = LocalCrypto.unsealText(raw);
+      if (plain != null && !LocalCrypto.isSealed(raw)) {
+        _writeString(filename, plain);
+      }
+      return plain;
     } catch (_) {}
     return null;
   }
 
   static void _writeString(String filename, String content) {
     try {
-      final key = 'stonex_cache_$filename';
-      LocalStorageService.setString(key, content);
+      final key = '${Brand.cachePrefix}$filename';
+      final sealed = LocalCrypto.sealText(content);
+      LocalStorageService.setString(key, sealed);
       final f = _getFile(filename);
       if (f != null) {
-        f.writeAsStringSync(content);
+        f.writeAsStringSync(sealed);
       }
     } catch (_) {}
   }

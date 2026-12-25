@@ -13,10 +13,40 @@ from app import seed  # noqa: E402
 from app.main import app  # noqa: E402
 
 
+def _add_test_products():
+    """Kafel bazasi bo'sh boshlanadi: testlar uchun mahsulotlarni shu yerda yaratamiz."""
+    from decimal import Decimal
+    from sqlalchemy import select
+    from app import models as m
+    from app.database import SessionLocal
+    from app.services.stock import add_movement
+    rows = [  # nomi, birlik, dona_m2, narx, tannarx, qoldiq, kategoriya, sort
+        ("Angola", "m2", "0.25", 180000, 120000, 200, "Marmar", "sort 1"),
+        ("Miramir", "m2", "0.25", 170000, 110000, 150, "Marmar", "sort 1"),
+        ("Tan Brown", "m2", "0.25", 190000, 130000, 120, "Marmar", "sort 1"),
+        ("Metalogranit", "m2", None, 150000, 95000, 80, "Kerama granit", "sort 1"),
+        ("Kley", "dona", None, 45000, 30000, 100, "Qo‘shimcha", None),
+        ("Sim", "m", None, 12000, 7000, 500, "Xomashyo", None),
+        ("Disk", "dona", None, 250000, 170000, 30, "Qo‘shimcha", None),
+    ]
+    with SessionLocal() as db:
+        for name, unit, dona, price, cost, stock, cat, s_val in rows:
+            if db.scalar(select(m.Product).where(m.Product.name == name)):
+                continue
+            p = m.Product(name=name, unit=unit, dona_m2=Decimal(dona) if dona else None,
+                          price=price, cost_price=cost, category=cat, sort=s_val)
+            db.add(p)
+            db.flush()
+            add_movement(db, product_id=p.id, qty_delta=stock, kind=m.MV_OPENING,
+                         note="Boshlang'ich qoldiq")
+        db.commit()
+
+
 class ApiTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         seed.main()
+        _add_test_products()
         cls.c = TestClient(app)
         r = cls.c.post("/auth/login", json={"username": "admin", "password": "admin-test-123"})
         cls.h = {"Authorization": f"Bearer {r.json()['access_token']}"}
@@ -84,13 +114,14 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(r.status_code, 400)
 
     def test_product_image_upload(self):
-        # 1. Rasm faylini yuklash
-        fake_image = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x01\x00`\x00`\x00\x00"
+        # 1. Rasm faylini yuklash (bazada doimiy saqlash uchun Data URI qaytadi)
+        fake_jpg = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x01\x00`\x00`\x00\x00"
+        fake_png = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00"
         r = self.c.post("/products/upload-image", headers=self.h,
-                        files={"file": ("granit.jpg", fake_image, "image/jpeg")})
+                        files={"file": ("granit.jpg", fake_jpg, "image/jpeg")})
         self.assertEqual(r.status_code, 200)
         img_url = r.json()["image_url"]
-        self.assertTrue(img_url.startswith("/uploads/products/"))
+        self.assertTrue(img_url.startswith("data:image/jpeg;base64,"))
 
         # 2. Yangi mahsulotni ushbu rasm bilan yaratish
         r = self.c.post("/products", headers=self.h, json={
@@ -102,9 +133,9 @@ class ApiTest(unittest.TestCase):
 
         # 3. Mavjud mahsulotga to'g'ridan-to'g'ri rasm yuklash
         r = self.c.post(f"/products/{created['id']}/image", headers=self.h,
-                        files={"file": ("granit_new.png", fake_image, "image/png")})
+                        files={"file": ("granit_new.png", fake_png, "image/png")})
         self.assertEqual(r.status_code, 200)
-        self.assertTrue(r.json()["image_url"].endswith(".png"))
+        self.assertTrue(r.json()["image_url"].startswith("data:image/png;base64,"))
 
     def test_attendance_and_salary_calculation(self):
         # 1. Yangi xodim maoshi bilan
@@ -153,6 +184,55 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(rep["days_worked"], 2)
         self.assertEqual(rep["days_late"], 1)
         self.assertGreater(float(rep["calculated_salary"]), 0)
+
+        # Oydagi kunlar kalendardan: eski ilova yuborgan 26 hisobga olinmaydi
+        self.assertEqual(rep["month_days"], 31)
+        self.assertAlmostEqual(float(rep["calculated_salary"]), round(5200000 / 31 * 2, 2), places=1)
+        for month, days in (("2026-11", 30), ("2026-02", 28), ("2028-02", 29)):
+            r = self.c.get(f"/attendance/salary-report?month={month}", headers=self.h)
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(next(x for x in r.json() if x["user_id"] == uid)["month_days"], days, month)
+        self.assertEqual(self.c.get("/attendance/salary-report?month=2026-13", headers=self.h).status_code, 400)
+
+    def test_corrected_check_in_time_clears_late_status(self):
+        uid = self.c.post("/users", headers=self.h, json={
+            "username": "kech_qolgan", "full_name": "Kech Qolgan", "password": "parol12345",
+            "role": "kassir", "salary": 3000000, "salary_type": "monthly"}).json()["id"]
+        cfg = lambda **kw: self.c.post("/attendance/shift-config", headers=self.h, json=kw)
+        self.assertEqual(cfg(start_time="09:00", grace_minutes=10).status_code, 200)
+        try:
+            r = self.c.post("/attendance/check-in", headers=self.h, json={
+                "user_id": uid, "date": "2026-11-02", "check_in": "2026-11-02T10:00:00"})
+            self.assertEqual(r.json()["status"], "late")
+            rec_id = r.json()["id"]
+
+            # Admin vaqtni 08:00 ga to'g'rilaydi, ilova esa eski "late" holatini yuboradi
+            r = self.c.post("/attendance/record", headers=self.h, json={
+                "id": rec_id, "user_id": uid, "date": "2026-11-02",
+                "check_in": "2026-11-02T08:00:00", "status": "late"})
+            self.assertEqual(r.json()["status"], "present")
+
+            # Haqiqatan kechikkan vaqt bilan "late" saqlanadi; "Vaqtida" ni admin tanlasa hurmat qilinadi
+            body = {"id": rec_id, "user_id": uid, "date": "2026-11-02", "check_in": "2026-11-02T09:40:00"}
+            self.assertEqual(self.c.post("/attendance/record", headers=self.h, json={**body, "status": "late"}).json()["status"], "late")
+            self.assertEqual(self.c.post("/attendance/record", headers=self.h, json={**body, "status": "present"}).json()["status"], "present")
+
+            # Ish boshlanishi 07:00 bo'lsa 07:25 kechikish; 08:00 ga surilsa eski yozuv ham tuzaladi
+            self.assertEqual(cfg(start_time="07:00").status_code, 200)
+            r = self.c.post("/attendance/check-in", headers=self.h, json={
+                "user_id": uid, "date": "2026-11-03", "check_in": "2026-11-03T07:25:00"})
+            self.assertEqual(r.json()["status"], "late")
+            self.assertEqual(cfg(start_time="08:00").status_code, 200)
+            day = self.c.get("/attendance?date=2026-11-03", headers=self.h).json()
+            self.assertEqual(next(a for a in day if a["user_id"] == uid)["status"], "present")
+
+            # Sozlama bazada saqlanadi (server qayta ishga tushsa ham qoladi)
+            from app.routers import attendance as att
+            att._shift_config["start_time"] = "09:00"
+            self.assertEqual(self.c.get("/attendance/shift-config", headers=self.h).json()["start_time"], "08:00")
+            self.assertEqual(cfg(start_time="9 da").status_code, 400)
+        finally:
+            cfg(start_time="09:00", grace_minutes=10)
 
     def test_sale_return_rules(self):
         # 1. Yangi mahsulot

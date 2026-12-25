@@ -12,6 +12,10 @@ from ..services.telegram import notify_new_delivery
 from ..utils.phone import normalize_phone
 
 router = APIRouter(prefix="/deliveries", tags=["deliveries"])
+_dispatchers = require_roles(roles.ADMIN, roles.HEAD, roles.CASHIER, roles.FOREMAN)
+_delivery_readers = require_roles(
+    roles.ADMIN, roles.HEAD, roles.CASHIER, roles.FOREMAN, roles.DRIVER
+)
 
 VALID_TRANSITIONS = {
     "loading": {"on_the_way", "cancelled"},
@@ -28,7 +32,7 @@ def list_deliveries(
     driver_id: int | None = None,
     limit: int = 100,
     db: Session = Depends(get_db),
-    current_user: m.User = Depends(get_current_user),
+    current_user: m.User = Depends(_delivery_readers),
 ):
     stmt = (
         select(m.Delivery)
@@ -69,7 +73,7 @@ def list_deliveries(
 def get_delivery(
     delivery_id: int,
     db: Session = Depends(get_db),
-    current_user: m.User = Depends(get_current_user),
+    current_user: m.User = Depends(_delivery_readers),
 ):
     stmt = (
         select(m.Delivery)
@@ -89,7 +93,7 @@ def get_delivery(
 def create_delivery(
     data: DeliveryCreate,
     db: Session = Depends(get_db),
-    _: m.User = Depends(get_current_user),
+    _: m.User = Depends(_dispatchers),
 ):
     driver_id = data.driver_id
     if not driver_id and data.driver_name:
@@ -150,7 +154,7 @@ def update_delivery(
     delivery_id: int,
     data: DeliveryUpdate,
     db: Session = Depends(get_db),
-    _: m.User = Depends(get_current_user),
+    _: m.User = Depends(_dispatchers),
 ):
     stmt = (
         select(m.Delivery)
@@ -219,7 +223,7 @@ def update_delivery_status(
     delivery_id: int,
     data: DeliveryStatusUpdate,
     db: Session = Depends(get_db),
-    current_user: m.User = Depends(get_current_user),
+    current_user: m.User = Depends(_delivery_readers),
 ):
     stmt = (
         select(m.Delivery)

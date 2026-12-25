@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:provider/provider.dart';
 
+import 'package:stonex_erp/core/brand.dart';
 import 'package:stonex_erp/data/mock_repositories.dart';
 
 import 'package:stonex_erp/data/repositories.dart';
@@ -100,7 +101,7 @@ void main() {
 
 
 
-    await tester.pumpWidget(StonexApp(repos: repos));
+    await tester.pumpWidget(NamunaApp(repos: repos));
 
     await tester.pump();
 
@@ -108,7 +109,11 @@ void main() {
 
 
 
-    expect(find.text('NTJ'), findsWidgets);
+    if (Brand.fullLogoAsset.isNotEmpty) {
+      expect(find.image(const AssetImage(Brand.fullLogoAsset)), findsOneWidget);
+    } else {
+      expect(find.text(Brand.headline), findsWidgets);
+    }
 
     expect(find.text('Tizimga kirish'), findsWidgets);
 
@@ -482,7 +487,7 @@ void main() {
 
     expect(find.text('Mahsulot QR Yorlig‘i'), findsOneWidget);
 
-    expect(find.text('NTM MARBLE'), findsOneWidget);
+    expect(find.text(Brand.qrLabelBrand), findsWidgets);
 
 
 
@@ -1139,6 +1144,8 @@ void main() {
 
           Provider<AppRepositories>.value(value: repos),
 
+          ChangeNotifierProvider(create: (_) => AuthController(repos.auth)),
+
           ChangeNotifierProvider.value(value: cartCtrl),
 
           ChangeNotifierProvider(create: (_) => CurrencyController()),
@@ -1167,7 +1174,7 @@ void main() {
 
     final search = find.byType(TextField).first;
 
-    await tester.enterText(search, 'STONEX-CHEK-#95-1800000UZS');
+    await tester.enterText(search, '${Brand.receiptQrPrefix}-CHEK-#95-1800000UZS');
 
     await tester.testTextInput.receiveAction(TextInputAction.done);
 

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'core/theme.dart';
+import 'data/auto_backup_service.dart';
 import 'data/local_company_store.dart';
 import 'data/local_storage_service.dart';
 import 'data/repositories.dart';
@@ -18,6 +19,7 @@ import 'ui/home_shell.dart';
 import 'ui/login_screen.dart';
 import 'ui/pin_lock_screen.dart';
 import 'ui/studio/studio_shell.dart';
+import 'core/brand.dart';
 
 void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,10 +30,12 @@ void main(List<String> args) async {
   );
   _syncCompanyInfo();
   final repos = buildRepositories();
-  final studioOnly = args.contains('--studio');
+  // AI Reklama Studio alohida oynada (--studio) faqat studiyasi bor brendda
+  final studioOnly = Brand.studioEnabled && args.contains('--studio');
   AppUpdater.launchArgs = args;
   AuthPalette.studio = studioOnly;
-  runApp(StonexApp(repos: repos, studioOnly: studioOnly));
+  runApp(NamunaApp(repos: repos, studioOnly: studioOnly));
+  AutoBackupService.instance.start();
 }
 
 Future<void> _syncCompanyInfo() async {
@@ -52,8 +56,8 @@ Future<void> _syncCompanyInfo() async {
   } catch (_) {}
 }
 
-class StonexApp extends StatelessWidget {
-  const StonexApp({super.key, required this.repos, this.studioOnly = false});
+class NamunaApp extends StatelessWidget {
+  const NamunaApp({super.key, required this.repos, this.studioOnly = false});
   final AppRepositories repos;
   final bool studioOnly;
 
@@ -87,7 +91,7 @@ class StonexApp extends StatelessWidget {
           return AnnotatedRegion<SystemUiOverlayStyle>(
             value: overlayStyle,
             child: MaterialApp(
-              title: 'NTJ — Namuna Tosh Jilo',
+              title: Brand.appTitle,
               debugShowCheckedModeBanner: false,
               navigatorKey: rootNavigatorKey,
               theme: buildTheme(Brightness.light),
@@ -124,8 +128,7 @@ class StonexApp extends StatelessWidget {
               builder: (context, child) {
                 return Consumer2<AuthController, AppLockController>(
                   builder: (ctx, auth, appLock, _) {
-                    if (auth.user != null &&
-                        appLock.currentUser?.id != auth.user?.id) {
+                    if (appLock.currentUser?.id != auth.user?.id) {
                       WidgetsBinding.instance.addPostFrameCallback((_) {
                         appLock.syncUser(auth.user);
                       });

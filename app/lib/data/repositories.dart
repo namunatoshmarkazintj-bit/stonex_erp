@@ -2,14 +2,17 @@ import '../domain/models.dart';
 
 /// UI faqat shu interfeyslarga murojaat qiladi. Mock yoki API ekanini bilmaydi.
 abstract class AuthRepository {
+  set onUnauthorized(void Function(String? message)? cb);
   Future<AppUser> login(String username, String password, [Role? role]);
   Future<AppUser?> tryRestoreSession();
+  Future<AppUser?> checkSession();
   Future<void> logout();
 }
 
 abstract class ProductRepository {
   Future<List<Product>> list({String? query});
   Future<Product?> findByCode(String code);
+  Future<bool?> checkPriceBelowCost(int productId, double price);
   Future<Product> create(Product p, {double initialStock = 0});
   Future<Product> update(Product p);
   Future<void> deactivate(int id);

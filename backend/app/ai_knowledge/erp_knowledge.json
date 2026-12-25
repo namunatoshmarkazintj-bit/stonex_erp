@@ -1,7 +1,7 @@
 {
  "schema_version": 2,
- "generated_at": "2026-12-23T12:11:16+00:00",
- "server_version": "3.4-ai-fixes",
+ "generated_at": "2026-12-24T17:37:16+00:00",
+ "server_version": "4.0-unified",
  "roles": [
   {
    "code": "master",
@@ -81,6 +81,7 @@
     "GET /products/",
     "GET /products",
     "GET /products/by-code/{code}",
+    "GET /products/{product_id}/check-price",
     "POST /products/upload-image",
     "POST /products/{product_id}/image",
     "POST /products",
@@ -169,6 +170,7 @@
     "GET /products/",
     "GET /products",
     "GET /products/by-code/{code}",
+    "GET /products/{product_id}/check-price",
     "POST /products/upload-image",
     "POST /products/{product_id}/image",
     "POST /products",
@@ -631,6 +633,7 @@
     "GET /products/",
     "GET /products",
     "GET /products/by-code/{code}",
+    "GET /products/{product_id}/check-price",
     "POST /products/upload-image",
     "POST /products/{product_id}/image",
     "POST /products",
@@ -869,6 +872,8 @@
     "GET /settings/permissions",
     "POST /settings/permissions",
     "GET /backup/sql",
+    "POST /backup/device-token",
+    "GET /backup/auto",
     "GET /backup/excel",
     "POST /backup/restore"
    ]
@@ -985,9 +990,19 @@
    "module": "auth",
    "method": "POST",
    "path": "/auth/refresh",
-   "summary": "Ilova login so'ramasdan sessiyani uzaytiradi. Bloklangan xodim yoki parol",
+   "summary": "Yaroqli refresh token orqali yangi access va refresh token berish.",
    "access": {
     "level": "public",
+    "roles": []
+   }
+  },
+  {
+   "module": "auth",
+   "method": "POST",
+   "path": "/auth/logout",
+   "summary": "Faqat shu qurilmadan chiqish: ilova o'z tokenlarini o'chiradi.",
+   "access": {
+    "level": "login",
     "roles": []
    }
   },
@@ -1150,6 +1165,16 @@
    "method": "GET",
    "path": "/products/by-code/{code}",
    "summary": "",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "products",
+   "method": "GET",
+   "path": "/products/{product_id}/check-price",
+   "summary": "Tannarx raqamini ochmasdan sotish narxi tannarxdan past emasligini tekshiradi.",
    "access": {
     "level": "login",
     "roles": []
@@ -1849,8 +1874,11 @@
    "path": "/notifications",
    "summary": "",
    "access": {
-    "level": "login",
-    "roles": []
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
    }
   },
   {
@@ -1997,8 +2025,15 @@
    "path": "/deliveries",
    "summary": "",
    "access": {
-    "level": "login",
-    "roles": []
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "haydovchi",
+     "ish_boshqaruvchi",
+     "kassir",
+     "master"
+    ]
    }
   },
   {
@@ -2007,8 +2042,15 @@
    "path": "/deliveries/{delivery_id}",
    "summary": "",
    "access": {
-    "level": "login",
-    "roles": []
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "haydovchi",
+     "ish_boshqaruvchi",
+     "kassir",
+     "master"
+    ]
    }
   },
   {
@@ -2017,8 +2059,14 @@
    "path": "/deliveries",
    "summary": "",
    "access": {
-    "level": "login",
-    "roles": []
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "ish_boshqaruvchi",
+     "kassir",
+     "master"
+    ]
    }
   },
   {
@@ -2027,8 +2075,14 @@
    "path": "/deliveries/{delivery_id}",
    "summary": "",
    "access": {
-    "level": "login",
-    "roles": []
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "ish_boshqaruvchi",
+     "kassir",
+     "master"
+    ]
    }
   },
   {
@@ -2037,8 +2091,15 @@
    "path": "/deliveries/{delivery_id}/status",
    "summary": "",
    "access": {
-    "level": "login",
-    "roles": []
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "haydovchi",
+     "ish_boshqaruvchi",
+     "kassir",
+     "master"
+    ]
    }
   },
   {
@@ -2126,7 +2187,7 @@
    "path": "/settings/permissions",
    "summary": "Barcha rollar uchun ruxsatlar matritsasini olish.",
    "access": {
-    "level": "public",
+    "level": "login",
     "roles": []
    }
   },
@@ -2136,8 +2197,11 @@
    "path": "/settings/permissions",
    "summary": "Rollar ruxsatlarini yangilash (faqat Master va Admin).",
    "access": {
-    "level": "login",
-    "roles": []
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
    }
   },
   {
@@ -2151,6 +2215,29 @@
      "admin",
      "master"
     ]
+   }
+  },
+  {
+   "module": "backup",
+   "method": "POST",
+   "path": "/backup/device-token",
+   "summary": "Shu kompyuterga faqat zaxira olish huquqini beradi.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "backup",
+   "method": "GET",
+   "path": "/backup/auto",
+   "summary": "Kunlik avtomatik zaxira (qurilma tokeni bilan).",
+   "access": {
+    "level": "public",
+    "roles": []
    }
   },
   {
@@ -3166,6 +3253,13 @@
      "name": "archived_by_name",
      "type": "VARCHAR(128)",
      "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "token_version",
+     "type": "INTEGER",
+     "nullable": false,
      "primary_key": false,
      "fk": []
     },
@@ -4790,6 +4884,107 @@
     },
     {
      "name": "updated_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "login_throttles",
+   "columns": [
+    {
+     "name": "rate_key",
+     "type": "VARCHAR(160)",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "attempts",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "window_start",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "blocked_until",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "updated_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "audit_logs",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "actor_id",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "actor_name",
+     "type": "VARCHAR(128)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "action",
+     "type": "VARCHAR(64)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "target",
+     "type": "VARCHAR(128)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "ip",
+     "type": "VARCHAR(64)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "details",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_at",
      "type": "DATETIME",
      "nullable": false,
      "primary_key": false,
@@ -6496,11 +6691,11 @@
   }
  ],
  "stats": {
-  "api": 159,
-  "tables": 33,
+  "api": 163,
+  "tables": 35,
   "modules": 17,
   "domains": 12
  },
- "fingerprint": "aaa03260cfef8c9b",
+ "fingerprint": "44062f6f4c923825",
  "unverified": []
 }

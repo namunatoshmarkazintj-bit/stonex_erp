@@ -1,6 +1,6 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Stonex ERP Universal Lokal Xotira Xizmati.
+/// Namuna Kafel Universal Lokal Xotira Xizmati.
 /// Android (SharedPreferences), Windows Desktop (AppData), Web (localStorage) va iOS
 /// platformalarida ma'lumotlar doimiy va xavfsiz saqlanishini ta'minlaydi.
 class LocalStorageService {

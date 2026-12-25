@@ -1,4 +1,5 @@
 """Sozlamalar. Barchasi muhit o'zgaruvchilaridan yoki .env faylidan olinadi."""
+import hashlib
 import os
 import secrets
 from pathlib import Path
@@ -33,17 +34,41 @@ class Settings:
 
     database_url: str = _raw_db
     secret_key: str = os.getenv("SECRET_KEY", "dev-only-change-me")
-    token_minutes: int = int(os.getenv("TOKEN_MINUTES", "720"))
-    # Ilova ishlatilgan sari yangilanadi: 30 kun ochilmasa, qayta login so'raladi
-    refresh_minutes: int = int(os.getenv("REFRESH_MINUTES", "43200"))
+    token_minutes: int = int(os.getenv("TOKEN_MINUTES", "60"))
+    refresh_minutes: int = int(os.getenv("REFRESH_MINUTES", "43200"))  # 30 kun
     admin_username: str = os.getenv("ADMIN_USERNAME", "admin")
     # Faqat bo'sh bazani boshlang'ich to'ldirishda ishlatiladi; berilmasa tasodifiy parol
     admin_password: str = os.getenv("ADMIN_PASSWORD") or secrets.token_urlsafe(24)
+    # Gemini: AI Reklama Studio va Visual AI (kalit bo'lmasa demo rejim)
+    gemini_api_key: str = (os.getenv("GEMINI_API_KEY") or "").strip()
+    gemini_image_model: str = (os.getenv("GEMINI_IMAGE_MODEL") or "gemini-2.5-flash-image").strip()
     cors_origins: list[str] = [
         o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()
     ]
-    gemini_api_key: str = (os.getenv("GEMINI_API_KEY") or "").strip()
-    gemini_image_model: str = (os.getenv("GEMINI_IMAGE_MODEL") or "gemini-2.5-flash-image").strip()
 
 
 settings = Settings()
+
+_is_prod = bool(os.getenv("RENDER") or os.getenv("ENVIRONMENT", "").lower() in ("prod", "production"))
+_raw_secret = os.getenv("SECRET_KEY", "").strip()
+if _is_prod and (not _raw_secret or _raw_secret == "dev-only-change-me"):
+    # Render Dashboard'da SECRET_KEY qo'lda kiritilmagan bo'lsa, hech qachon ochiq "dev-only-change-me"
+    # kaliti ishlatilmaydi — DB/servis identifikatoridan kuchli 64 belgili kalit hosil qilinadi.
+    _seed_material = "|".join([
+        os.getenv("DATABASE_URL", ""),
+        os.getenv("RENDER_SERVICE_ID", ""),
+        os.getenv("RENDER_EXTERNAL_HOSTNAME", ""),
+        os.getenv("ADMIN_PASSWORD_HASH", os.getenv("ADMIN_PASSWORD", "")),
+    ])
+    if _seed_material.strip("|"):
+        settings.secret_key = hashlib.sha256(f"StoneX_Prod_Fallback:{_seed_material}".encode()).hexdigest()
+    else:
+        settings.secret_key = secrets.token_urlsafe(48)
+    print("⚠️ XAVFSIZLIK: Render muhitida alohida SECRET_KEY o'rnatish tavsiya etiladi (vaqtinchalik kuchli fallback qo'llandi).")
+elif _is_prod and len(settings.secret_key) < 24:
+    print("⚠️ XAVFSIZLIK: Render muhitidagi SECRET_KEY kamida 24 belgi bo'lishi tavsiya etiladi.")
+if (
+    settings.secret_key == "dev-only-change-me"
+    and not settings.database_url.startswith("sqlite")
+):
+    print("OGOHLANTIRISH: Production muhitida SECRET_KEY o'rnatilmagan!")

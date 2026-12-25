@@ -60,6 +60,24 @@ class SaleRestoreTest(unittest.TestCase):
         self.assertEqual(self.stock(pid), 7)
         self.assertEqual(self.c.post(f"/sales/{sale['id']}/restore", headers=self.h).status_code, 400)
 
+    def test_cancelled_order_is_not_debt(self):
+        pid = self.make("Buyurtma plitka", 10)
+        r = self.c.post("/sales", headers=self.h, json={
+            "items": [{"product_id": pid, "quantity": 5, "unit": "base"}], "paid_amount": 100,
+            "status": "order", "customer_name": "Buyurtma mijozi"})
+        self.assertEqual(r.status_code, 201, r.text)
+        sid, cid = r.json()["id"], r.json()["customer"]["id"]
+
+        def debt():
+            listed = sid in [s["id"] for s in self.c.get("/sales/debts", headers=self.h).json()]
+            customer = self.c.get(f"/customers/{cid}", headers=self.h).json()
+            return listed, float(customer["total_debt"])
+
+        self.assertEqual(debt(), (True, 400.0))
+        r = self.c.post(f"/sales/{sid}/cancel", headers=self.h, json={"reason": "mijoz olmadi"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(debt(), (False, 0.0))
+
     def test_restore_blocked_when_stock_used(self):
         pid = self.make("Ishlatilgan plitka", 5)
         sale = self.c.post("/sales", headers=self.h, json={

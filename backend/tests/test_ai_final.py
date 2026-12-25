@@ -362,7 +362,7 @@ class FinalAgentTest(unittest.TestCase):
         self.assertEqual(self.snapshot(), before)  # savollar bazani o'zgartirmaydi
         CASES.append((c, "ai_alert yozish taqiqlangan"))
         self.assertEqual(self.c.post("/notifications", headers=self.k,
-                                     json={"title": "x", "message": "y", "kind": "ai_alert"}).status_code, 400)
+                                     json={"title": "x", "message": "y", "kind": "ai_alert"}).status_code, 403)
 
     # ------------------------------------------------------------ 11. nazorat ostida o'rganish
     def test_11_learning(self):

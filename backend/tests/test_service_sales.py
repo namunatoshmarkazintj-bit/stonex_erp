@@ -68,6 +68,23 @@ class ServiceSalesTest(unittest.TestCase):
         self.assertEqual(float(self.by_sku("SRV-CUT-M2")["stock"]), 0)
         self.assertEqual(float(next(p for p in self.products() if p["id"] == tile["id"])["stock"]), 10)
 
+    def test_below_cost_sale_rejected(self):
+        tile = self.c.post("/products", headers=self.h, json={
+            "name": "Tannarx Kafel", "unit": "m2", "price": 120000, "cost_price": 90000,
+            "initial_stock": 20}).json()
+        # Tannarxdan past narx rad etiladi
+        bad = self.c.post("/sales", headers=self.h, json={
+            "items": [{"product_id": tile["id"], "quantity": 2, "unit": "base", "price": 85000}],
+            "paid_amount": 170000})
+        self.assertEqual(bad.status_code, 400)
+        self.assertIn("tannarx", bad.json()["detail"].lower())
+
+        # Tannarxning o'zida sotishga ruxsat beriladi
+        ok = self.c.post("/sales", headers=self.h, json={
+            "items": [{"product_id": tile["id"], "quantity": 2, "unit": "base", "price": 90000}],
+            "paid_amount": 180000})
+        self.assertEqual(ok.status_code, 201, ok.text)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,3 +1,4 @@
+import base64
 from decimal import Decimal
 import os
 import shutil
@@ -17,6 +18,7 @@ from ..deps import get_current_user, require_roles
 from ..schemas import ProductIn, ProductOut, ProductUpdate
 from ..services.stock import add_movement, get_stock, stock_map
 from ..services.price_log import log_changes, snapshot
+from .settings import has_permission
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -72,7 +74,7 @@ UPLOAD_DIR = Path(__file__).resolve().parent.parent.parent / "uploads" / "produc
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 
-def to_out(p: m.Product, stock) -> ProductOut:
+def to_out(p: m.Product, stock, *, hide_cost: bool = False) -> ProductOut:
     return ProductOut(
         id=p.id,
         name=p.name,
@@ -88,7 +90,7 @@ def to_out(p: m.Product, stock) -> ProductOut:
         box_m2=getattr(p, 'box_m2', None),
         min_stock=getattr(p, 'min_stock', Decimal(15)) if getattr(p, 'min_stock', None) is not None else Decimal(15),
         price=p.price,
-        cost_price=p.cost_price,
+        cost_price=Decimal(0) if hide_cost else p.cost_price,
         sort=getattr(p, 'sort', None),
         has_sorts=getattr(p, 'has_sorts', False) or False,
         color=getattr(p, 'color', None),
@@ -110,7 +112,7 @@ def to_out(p: m.Product, stock) -> ProductOut:
 @router.get("", response_model=list[ProductOut])
 @router.get("/", response_model=list[ProductOut])
 def list_products(response: Response, q: str | None = None, category: str | None = None, db: Session = Depends(get_db),
-                  _: m.User = Depends(get_current_user)):
+                  user: m.User = Depends(get_current_user)):
     t0 = time.time()
     stmt = select(m.Product).where(m.Product.is_active.is_(True)).order_by(m.Product.name)
     if category:
@@ -123,7 +125,8 @@ def list_products(response: Response, q: str | None = None, category: str | None
     t1 = time.time()
     stocks = stock_map(db)
     t2 = time.time()
-    res = [to_out(p, stocks.get(p.id, 0)) for p in prods]
+    hide_cost = not has_permission(db, user, "view_cost_price")
+    res = [to_out(p, stocks.get(p.id, 0), hide_cost=hide_cost) for p in prods]
     t3 = time.time()
     timing_str = f"prods={t1-t0:.3f}s, stocks={t2-t1:.3f}s, to_out={t3-t2:.3f}s"
     response.headers["X-Debug-Timing"] = timing_str
@@ -132,39 +135,53 @@ def list_products(response: Response, q: str | None = None, category: str | None
 
 
 @router.get("/by-code/{code}", response_model=ProductOut)
-def by_code(code: str, db: Session = Depends(get_db), _: m.User = Depends(get_current_user)):
+def by_code(code: str, db: Session = Depends(get_db), user: m.User = Depends(get_current_user)):
     p = db.scalar(select(m.Product).where(
         m.Product.is_active.is_(True), or_(m.Product.qr_code == code, m.Product.sku == code)))
     if p is None:
         raise HTTPException(404, "Mahsulot topilmadi")
-    return to_out(p, get_stock(db, p.id))
+    hide_cost = not has_permission(db, user, "view_cost_price")
+    return to_out(p, get_stock(db, p.id), hide_cost=hide_cost)
 
 
-def _validate_image_upload(file: UploadFile) -> bytes:
+@router.get("/{product_id}/check-price")
+def check_sell_price(
+    product_id: int,
+    price: float,
+    db: Session = Depends(get_db),
+    _: m.User = Depends(get_current_user),
+):
+    """Tannarx raqamini ochmasdan sotish narxi tannarxdan past emasligini tekshiradi."""
+    p = db.get(m.Product, product_id)
+    if p is None:
+        raise HTTPException(404, "Mahsulot topilmadi")
+    is_service = (p.category or "").strip().lower() == "xizmat"
+    cost = Decimal(str(p.cost_price or 0))
+    below = (not is_service) and cost > Decimal(0) and Decimal(str(price)) < cost
+    return {"below_cost": below}
+
+
+def _validate_image_upload(file: UploadFile) -> tuple[bytes, str]:
     """Faqat haqiqiy rasm fayllarini (max 5 MB) qabul qilish — virus va zararli fayllardan himoya."""
     data = file.file.read(5 * 1024 * 1024 + 1)
     if len(data) > 5 * 1024 * 1024:
         raise HTTPException(413, "Rasm hajmi 5 MB dan oshmasligi kerak")
-    is_jpg = data.startswith(b"\xff\xd8\xff")
-    is_png = data.startswith(b"\x89PNG\r\n\x1a\n")
-    is_gif = data.startswith((b"GIF87a", b"GIF89a"))
-    is_webp = len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP"
-    if not (is_jpg or is_png or is_gif or is_webp):
-        raise HTTPException(400, "Faqat haqiqiy JPG, PNG, WEBP yoki GIF rasm fayllari ruxsat etiladi!")
-    return data
+    if data.startswith(b"\xff\xd8\xff"):
+        return data, "image/jpeg"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return data, "image/png"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return data, "image/gif"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return data, "image/webp"
+    raise HTTPException(400, "Faqat haqiqiy JPG, PNG, WEBP yoki GIF rasm fayllari ruxsat etiladi!")
 
 
 @router.post("/upload-image")
 def upload_image(file: UploadFile = File(...), _: m.User = Depends(require_roles(roles.ADMIN))):
-    raw = _validate_image_upload(file)
-    ext = os.path.splitext(file.filename or "")[1].lower()
-    if ext not in [".jpg", ".jpeg", ".png", ".webp", ".gif"]:
-        ext = ".jpg"
-    filename = f"{uuid.uuid4().hex}{ext}"
-    dest_path = UPLOAD_DIR / filename
-    with open(dest_path, "wb") as buffer:
-        buffer.write(raw)
-    return {"image_url": f"/uploads/products/{filename}"}
+    raw, mime = _validate_image_upload(file)
+    data_uri = f"data:{mime};base64,{base64.b64encode(raw).decode('ascii')}"
+    return {"image_url": data_uri}
 
 
 @router.post("/{product_id}/image", response_model=ProductOut)
@@ -174,15 +191,8 @@ def upload_product_image(product_id: int, file: UploadFile = File(...),
     p = db.get(m.Product, product_id)
     if p is None:
         raise HTTPException(404, "Mahsulot topilmadi")
-    raw = _validate_image_upload(file)
-    ext = os.path.splitext(file.filename or "")[1].lower()
-    if ext not in [".jpg", ".jpeg", ".png", ".webp", ".gif"]:
-        ext = ".jpg"
-    filename = f"prod_{product_id}_{uuid.uuid4().hex[:8]}{ext}"
-    dest_path = UPLOAD_DIR / filename
-    with open(dest_path, "wb") as buffer:
-        buffer.write(raw)
-    p.image_url = f"/uploads/products/{filename}"
+    raw, mime = _validate_image_upload(file)
+    p.image_url = f"data:{mime};base64,{base64.b64encode(raw).decode('ascii')}"
     db.commit()
     return to_out(p, get_stock(db, p.id))
 

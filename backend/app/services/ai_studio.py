@@ -1,6 +1,7 @@
 """AI Reklama Studio uchun provayderdan mustaqil AI tasvir tahrirlash va prompt servisi."""
 from __future__ import annotations
 
+from .. import brand
 import base64
 import os
 import uuid
@@ -115,7 +116,7 @@ def build_professional_prompt(
     extra = f"\nAdditional designer instructions: {custom_notes.strip()}" if custom_notes and custom_notes.strip() else ""
 
     return (
-        f"You are an expert architectural interior visualizer for Namuna Tosh Jilo.\n"
+        f"You are an expert architectural interior visualizer for {brand.COMPANY_SHORT}.\n"
         f"Edit the provided original {room_type} photograph (Image 1) in-place.\n\n"
         f"MATERIAL PLACEMENT INSTRUCTIONS:\n"
         f"{placements_block}\n\n"

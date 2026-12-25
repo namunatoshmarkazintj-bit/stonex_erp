@@ -1,17 +1,22 @@
 import io
 import csv
+import hashlib
 import re
 import zipfile
 from datetime import datetime
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File
 from fastapi.responses import Response, StreamingResponse
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from sqlalchemy import text, inspect
 
+from ..config import settings
+from .. import brand
 from ..database import get_db, engine
-from ..deps import require_roles
+from ..deps import _bearer, get_client_ip, log_audit, require_roles
 from .. import roles
 from .. import models as m
+from ..security import create_token, decode_token_claims, sign_text_hmac, verify_text_hmac
 
 router = APIRouter(prefix="/backup", tags=["backup"])
 
@@ -35,6 +40,12 @@ BACKUP_TABLES = [
     "delivery_items",
     "attendance",
     "notifications",
+    # Narxlar tarixi, nasiya eslatmalari va AI Reklama Studio (ota jadvallardan keyin)
+    "product_price_logs",
+    "debt_reminders",
+    "studio_product_meta",
+    "studio_finished_products",
+    "studio_designs",
 ]
 
 
@@ -56,6 +67,8 @@ def _format_sql_value(val, dialect="postgresql"):
 
 
 _COMPLETE_MARK = "-- Zaxiralash muvaffaqiyatli yakunlandi!"
+_HMAC_PREFIX = "-- HMAC-SHA256: "
+_HMAC_RE = re.compile(r"\n-- HMAC-SHA256: ([0-9a-fA-F]{64})\s*$")
 _STMT_RE = re.compile(r'^(DELETE\s+FROM|INSERT\s+INTO)\s+["`]?(\w+)["`]?', re.I)
 
 
@@ -92,12 +105,19 @@ def _split_sql(sql: str, dialect: str) -> list[str]:
 
 
 def _parse_backup(sql_text: str, dialect: str) -> tuple[list[str], list[str]]:
-    """Faqat to'liq va shu dastur yaratgan zaxirani qabul qiladi: (o'chiriladigan jadvallar, INSERT lar)."""
-    if _COMPLETE_MARK not in sql_text:
+    """Faqat to'liq, shu dastur yaratgan va HMAC imzosi tasdiqlangan zaxirani qabul qiladi."""
+    m_sig = _HMAC_RE.search(sql_text)
+    if not m_sig:
+        raise HTTPException(400, "Zaxira fayli raqamli imzosiz (HMAC). Hech narsa o'zgartirilmadi.")
+    body_without_sig = sql_text[: m_sig.start()] + "\n"
+    sig_hex = m_sig.group(1)
+    if not verify_text_hmac(body_without_sig, sig_hex, settings.secret_key):
+        raise HTTPException(400, "Zaxira fayli raqamli imzosi (HMAC) noto'g'ri yoki fayl o'zgartirilgan!")
+    if _COMPLETE_MARK not in body_without_sig:
         raise HTTPException(400, "Bu to'liq StoneX zaxirasi emas. Hech narsa o'zgartirilmadi.")
     deletes: set[str] = set()
     inserts: list[str] = []
-    for stmt in _split_sql(sql_text, dialect):
+    for stmt in _split_sql(body_without_sig, dialect):
         if re.match(r"^(SET|PRAGMA)\s", stmt, re.I):
             continue  # FK rejimini server o'zi boshqaradi
         mt = _STMT_RE.match(stmt)
@@ -124,7 +144,7 @@ def export_sql_backup(
     """Barcha jadvallar va ma'lumotlarni to'liq SQL dump fayl sifatida yuklab olish."""
     try:
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        filename = f"stonex_backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}.sql"
+        filename = f"kafel_backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}.sql"
 
         bind = db.get_bind()
         dialect = bind.dialect.name.lower()
@@ -134,7 +154,7 @@ def export_sql_backup(
 
         out = io.StringIO()
         out.write(f"-- ========================================================\n")
-        out.write(f"-- STONEX ERP (NTJ - NAMUNA TOSH JILO) TO'LIQ ZAXIRA NUSXASI\n")
+        out.write(f"-- {brand.BACKUP_HEADER}\n")
         out.write(f"-- Yaratilgan vaqt: {now_str}\n")
         out.write(f"-- Dialekt: {dialect.upper()}\n")
         out.write(f"-- Tizim versiyasi: 0.1.0\n")
@@ -195,17 +215,76 @@ def export_sql_backup(
 
         out.write(f"-- Zaxiralash muvaffaqiyatli yakunlandi! Jami jadvallar soni: {len(table_stats)}\n")
 
-        sql_content = out.getvalue()
+        sql_body = out.getvalue()
+        sig_hex = sign_text_hmac(sql_body, settings.secret_key)
+        sql_content = f"{sql_body}{_HMAC_PREFIX}{sig_hex}\n"
         return Response(
             content=sql_content,
             media_type="application/sql",
             headers={
                 "Content-Disposition": f"attachment; filename={filename}",
                 "X-Backup-Stats": "; ".join(table_stats),
+                "X-Backup-Hmac": sig_hex,
             },
         )
-    except Exception as e:
-        raise HTTPException(500, f"SQL zaxira nusxasini yaratishda xatolik: {e}")
+    except Exception:
+        raise HTTPException(500, "SQL zaxira nusxasini yaratishda ichki xatolik yuz berdi")
+
+
+# Kompyuterdagi avtomatik zaxira uchun alohida token: kassir kirganda ham ishlaydi, lekin
+# faqat /backup/auto ga yaraydi. Admin paroli almashsa yoki hisobi yopilsa bekor bo'ladi.
+_DEVICE_TOKEN_MINUTES = 365 * 24 * 60
+
+
+def _device_token_version(user: m.User) -> int:
+    return int(hashlib.sha256(user.password_hash.encode()).hexdigest()[:12], 16)
+
+
+def _backup_device_user(
+    creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    db: Session = Depends(get_db),
+) -> m.User:
+    denied = HTTPException(401, "Avtomatik zaxira ruxsati bekor qilingan. Admin uni qayta yoqishi kerak.")
+    claims = decode_token_claims(creds.credentials, settings.secret_key) if creds else None
+    if claims is None or claims.get("typ") != "backup":
+        raise denied
+    user = db.get(m.User, int(claims["sub"]))
+    if (
+        user is None
+        or user.role not in (roles.ADMIN, roles.MASTER)
+        or not user.is_active
+        or not user.can_login
+        or user.is_archived
+        or claims.get("ver") != _device_token_version(user)
+    ):
+        raise denied
+    return user
+
+
+@router.post("/device-token")
+def create_device_token(
+    request: Request,
+    db: Session = Depends(get_db),
+    user: m.User = Depends(_admin_only),
+):
+    """Shu kompyuterga faqat zaxira olish huquqini beradi."""
+    token = create_token(
+        str(user.id), settings.secret_key, _DEVICE_TOKEN_MINUTES,
+        token_version=_device_token_version(user), token_type="backup",
+    )
+    log_audit(db, action="backup_device_token", actor=user, ip=get_client_ip(request), commit=True)
+    return {"token": token}
+
+
+@router.get("/auto")
+def export_auto_backup(
+    request: Request,
+    db: Session = Depends(get_db),
+    user: m.User = Depends(_backup_device_user),
+):
+    """Kunlik avtomatik zaxira (qurilma tokeni bilan)."""
+    log_audit(db, action="backup_auto", actor=user, ip=get_client_ip(request), commit=True)
+    return export_sql_backup(db=db, user=user)
 
 
 @router.get("/excel")
@@ -246,14 +325,14 @@ def export_excel_csv_backup(
                 zip_file.writestr(f"{table_name}.csv", csv_buffer.getvalue().encode("utf-8-sig"))
 
         zip_buffer.seek(0)
-        filename = f"stonex_excel_data_{now_str}.zip"
+        filename = f"kafel_excel_data_{now_str}.zip"
         return StreamingResponse(
             zip_buffer,
             media_type="application/zip",
             headers={"Content-Disposition": f"attachment; filename={filename}"},
         )
-    except Exception as e:
-        raise HTTPException(500, f"Excel ma'lumotlarini yuklashda xatolik: {e}")
+    except Exception:
+        raise HTTPException(500, "Excel ma'lumotlarini yuklashda ichki xatolik yuz berdi")
 
 
 @router.post("/restore")
@@ -355,6 +434,6 @@ async def restore_from_sql(
     except HTTPException:
         db.rollback()
         raise
-    except Exception as e:
+    except Exception:
         db.rollback()
-        raise HTTPException(500, f"Bazani tiklashda xatolik yuz berdi: {e}")
+        raise HTTPException(500, "Bazani tiklashda ichki xatolik yuz berdi")

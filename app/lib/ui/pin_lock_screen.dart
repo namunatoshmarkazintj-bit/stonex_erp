@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +13,7 @@ import '../state/app_lock_controller.dart';
 import '../state/auth_controller.dart';
 import 'auth_palette.dart';
 import 'common.dart';
+import '../core/brand.dart';
 
 /// Ilova qulfi ekrani (PIN kod so'rash)
 class PinLockScreen extends StatefulWidget {
@@ -29,6 +32,7 @@ class _PinLockScreenState extends State<PinLockScreen> with SingleTickerProvider
   final _localAuth = LocalAuthentication();
   bool _biometricAvailable = false;
   bool _biometricBusy = false;
+  Timer? _lockTimer;
 
   /// Barmoq izi / yuz bilan ochish faqat telefonda (Android, iOS)
   static bool get _isPhone =>
@@ -81,13 +85,40 @@ class _PinLockScreenState extends State<PinLockScreen> with SingleTickerProvider
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _focusNode.requestFocus();
+        _syncLockoutTimer();
         _initBiometrics();
+      }
+    });
+  }
+
+  void _syncLockoutTimer() {
+    _lockTimer?.cancel();
+    final rem = context.read<AppLockController>().remainingLockSeconds;
+    if (rem <= 0) return;
+    setState(() {
+      _errorMessage = 'Juda ko‘p noto‘g‘ri urinish. $rem soniya kuting';
+      _enteredPin = '';
+    });
+    _lockTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      final left = context.read<AppLockController>().remainingLockSeconds;
+      if (left <= 0) {
+        t.cancel();
+        setState(() => _errorMessage = null);
+      } else {
+        setState(() {
+          _errorMessage = 'Juda ko‘p noto‘g‘ri urinish. $left soniya kuting';
+        });
       }
     });
   }
 
   @override
   void dispose() {
+    _lockTimer?.cancel();
     _focusNode.dispose();
     _shakeCtrl.dispose();
     super.dispose();
@@ -130,6 +161,11 @@ class _PinLockScreenState extends State<PinLockScreen> with SingleTickerProvider
   }
 
   void _onDigit(String d) {
+    final rem = context.read<AppLockController>().remainingLockSeconds;
+    if (rem > 0) {
+      _syncLockoutTimer();
+      return;
+    }
     if (_enteredPin.length >= 4) return;
     setState(() {
       _enteredPin += d;
@@ -159,13 +195,23 @@ class _PinLockScreenState extends State<PinLockScreen> with SingleTickerProvider
 
   void _verifyPin() {
     final appLock = context.read<AppLockController>();
+    final remBefore = appLock.remainingLockSeconds;
+    if (remBefore > 0) {
+      _syncLockoutTimer();
+      return;
+    }
     final ok = appLock.unlock(_enteredPin);
     if (!ok) {
       _shakeCtrl.forward(from: 0.0);
-      setState(() {
-        _errorMessage = 'PIN kod noto‘g‘ri';
-        _enteredPin = '';
-      });
+      final remAfter = appLock.remainingLockSeconds;
+      if (remAfter > 0) {
+        _syncLockoutTimer();
+      } else {
+        setState(() {
+          _errorMessage = 'PIN kod noto‘g‘ri';
+          _enteredPin = '';
+        });
+      }
     }
   }
 
@@ -232,7 +278,7 @@ class _PinLockScreenState extends State<PinLockScreen> with SingleTickerProvider
                   ClipRRect(
                     borderRadius: AuthPalette.radius(18),
                     child: Image.asset(
-                      'assets/app_icon.png',
+                      Brand.appIconAsset,
                       width: 64,
                       height: 64,
                       fit: BoxFit.cover,

@@ -1541,7 +1541,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
               required DateTime initial,
               required ValueChanged<DateTime> onPicked,
             }) async {
-              final res = await StonexDatePickerDialog.show(
+              final res = await KafelDatePickerDialog.show(
                 context: dialogCtx,
                 initialDate: initial,
                 firstDate: DateTime(2020),

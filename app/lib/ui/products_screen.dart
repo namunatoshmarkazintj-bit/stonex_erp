@@ -12,6 +12,7 @@ import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../core/brand.dart';
 import '../core/format.dart';
 import '../core/qr_svg.dart';
 import '../core/theme.dart';
@@ -2179,11 +2180,8 @@ class _ProductDialogState extends State<ProductDialog> {
         return;
       }
 
-      final pickedFilename = picked.name.isNotEmpty
-          ? picked.name
-          : 'product_${DateTime.now().millisecondsSinceEpoch}.jpg';
-
-      // Rasmni avval ixcham qilib siqish (Base64)
+      // Rasmni ixcham (360px, 78% JPEG) qilib siqish — Data URI sifatida to'g'ridan-to'g'ri
+      // PostgreSQL bazada saqlanadi va Render qayta yuklanganda ham o'chib ketmaydi.
       String finalImageValue;
       try {
         final decoded = img.decodeImage(Uint8List.fromList(fileBytes));
@@ -2202,19 +2200,6 @@ class _ProductDialogState extends State<ProductDialog> {
         }
       } catch (_) {
         finalImageValue = 'data:image/jpeg;base64,${base64Encode(fileBytes)}';
-      }
-
-      // Agar serverda upload yo'li mavjud bo'lsa, yuklashga urinib ko'ramiz
-      try {
-        final uploadedUrl = await widget.repo.uploadImage(
-          fileBytes,
-          pickedFilename,
-        );
-        if (uploadedUrl.isNotEmpty) {
-          finalImageValue = uploadedUrl;
-        }
-      } catch (_) {
-        // Serverda upload yo'li bo'lmasa yoki xato bersa, siqilgan Base64 rasm bevosita ishlatiladi
       }
 
       if (mounted) {
@@ -2773,7 +2758,7 @@ class _ProductDialogState extends State<ProductDialog> {
                         ),
                         const SizedBox(width: 4),
                         const Text(
-                          'NTM ERP',
+                          Brand.qrLabelTitle,
                           style: TextStyle(
                             fontSize: 9.5,
                             fontWeight: FontWeight.w900,
@@ -3704,7 +3689,7 @@ class _ProductQrLabelDialogState extends State<ProductQrLabelDialog> {
                     children: [
                       // Kompaniya brendi (Stiker boshidagi yozuv)
                       const Text(
-                        'NTM MARBLE',
+                        Brand.qrLabelBrand,
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w900,

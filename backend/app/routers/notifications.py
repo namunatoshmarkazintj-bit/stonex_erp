@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from .. import models as m, roles
 from ..database import get_db
-from ..deps import get_current_user
+from ..deps import get_current_user, require_roles
 from ..schemas import NotificationIn, NotificationOut
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
@@ -42,7 +42,7 @@ def list_notifications(
 def create_notification(
     data: NotificationIn,
     db: Session = Depends(get_db),
-    _: m.User = Depends(get_current_user),
+    _: m.User = Depends(require_roles(roles.ADMIN, roles.MASTER)),
 ):
     if data.kind == m.NOTIF_AI:
         raise HTTPException(400, "Bu turdagi xabarni faqat Namuna AI yozadi")

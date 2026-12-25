@@ -1,37 +1,34 @@
 import json
-from fastapi import APIRouter, Depends
+import os
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 
 from ..database import get_db
-from ..deps import get_current_user, require_roles
-from .. import roles
+from ..deps import get_client_ip, get_current_user, log_audit, require_roles
+from .. import brand, roles
 from .. import models as m
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 
 DEFAULT_COMPANY_INFO = {
-    "name": "NTJ — NAMUNA TOSH JILO",
-    "business_type": "Tabiiy tosh va granit markazi",
-    "address": "Namuna MFY, Sokin ko‘cha, 11-uy",
-    "phones": [
-        "+998 (90) 588-66-99",
-        "+998 (50) 588-66-99",
-        "+998 (50) 700-06-06",
-    ],
+    "name": os.getenv("COMPANY_NAME", brand.COMPANY_NAME),
+    "business_type": os.getenv("COMPANY_BUSINESS_TYPE", brand.BUSINESS_TYPE),
+    "address": os.getenv("COMPANY_ADDRESS", brand.ADDRESS),
+    "phones": (
+        [p.strip() for p in os.environ["COMPANY_PHONES"].split(",") if p.strip()]
+        if "COMPANY_PHONES" in os.environ
+        else list(brand.PHONES)
+    ),
 }
 
 
 class CompanyInfoIn(BaseModel):
-    name: str = "NTJ — NAMUNA TOSH JILO"
-    address: str = "Namuna MFY, Sokin ko‘cha, 11-uy"
-    business_type: str = "Tabiiy tosh va granit markazi"
-    phones: list[str] = [
-        "+998 (90) 588-66-99",
-        "+998 (50) 588-66-99",
-        "+998 (50) 700-06-06",
-    ]
+    name: str = brand.COMPANY_NAME
+    address: str = brand.ADDRESS
+    business_type: str = brand.BUSINESS_TYPE
+    phones: list[str] = list(brand.PHONES)
 
 
 SERVICE_PRICES_KEY = "stone_service_prices"
@@ -234,23 +231,44 @@ DEFAULT_ROLE_PERMISSIONS = {
 }
 
 
-@router.get("/permissions")
-def get_role_permissions(db: Session = Depends(get_db)):
-    """Barcha rollar uchun ruxsatlar matritsasini olish."""
+def load_role_permissions(db: Session) -> dict[str, dict[str, bool]]:
+    """Rollar ruxsatlar matritsasini olish (baza + standart qiymatlar)."""
     setting = db.scalar(select(m.AppSetting).where(m.AppSetting.key == "role_permissions"))
     if not setting or not setting.value:
-        return DEFAULT_ROLE_PERMISSIONS
+        return {k: dict(v) for k, v in DEFAULT_ROLE_PERMISSIONS.items()}
     try:
         data = json.loads(setting.value)
         merged = {k: dict(v) for k, v in DEFAULT_ROLE_PERMISSIONS.items()}
         for r, perms in data.items():
+            if not isinstance(perms, dict):
+                continue
+            clean = {pk: bool(pv) for pk, pv in perms.items()}
             if r in merged:
-                merged[r].update(perms)
+                merged[r].update(clean)
             else:
-                merged[r] = perms
+                merged[r] = clean
         return merged
     except Exception:
-        return DEFAULT_ROLE_PERMISSIONS
+        return {k: dict(v) for k, v in DEFAULT_ROLE_PERMISSIONS.items()}
+
+
+def has_permission(db: Session, user: m.User, key: str) -> bool:
+    if user.role == roles.MASTER:
+        return True
+    perms = load_role_permissions(db)
+    role_map = perms.get(user.role)
+    if role_map is None:
+        return False
+    return bool(role_map.get(key, False))
+
+
+@router.get("/permissions")
+def get_role_permissions(
+    db: Session = Depends(get_db),
+    _: m.User = Depends(get_current_user),
+):
+    """Barcha rollar uchun ruxsatlar matritsasini olish."""
+    return load_role_permissions(db)
 
 
 class PermissionsIn(BaseModel):
@@ -260,8 +278,9 @@ class PermissionsIn(BaseModel):
 @router.post("/permissions")
 def update_role_permissions(
     data: PermissionsIn,
+    request: Request,
     db: Session = Depends(get_db),
-    user: m.User = Depends(get_current_user),
+    admin: m.User = Depends(require_roles(roles.ADMIN, roles.MASTER)),
 ):
     """Rollar ruxsatlarini yangilash (faqat Master va Admin)."""
     setting = db.scalar(select(m.AppSetting).where(m.AppSetting.key == "role_permissions"))
@@ -271,5 +290,6 @@ def update_role_permissions(
         db.add(setting)
     else:
         setting.value = val
+    log_audit(db, action="permissions_update", actor=admin, target="role_permissions", ip=get_client_ip(request))
     db.commit()
     return {"status": "ok", "permissions": data.permissions}

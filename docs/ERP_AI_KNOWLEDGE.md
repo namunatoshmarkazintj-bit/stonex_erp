@@ -140,7 +140,7 @@ Manba: `backend/app/services/namuna_ai.py`, `backend/app/routers/ai.py`.
 
 <!-- AVTOMATIK QISM: BOSHI -->
 
-_Koddan avtomatik yig'ildi: 2026-12-23T12:11:16+00:00 (server versiyasi 3.4-ai-fixes). Qo'lda tahrirlamang — `python scripts/build_ai_knowledge.py` qayta yozadi._
+_Koddan avtomatik yig'ildi: 2026-12-24T17:37:16+00:00 (server versiyasi 4.0-unified). Qo'lda tahrirlamang — `python scripts/build_ai_knowledge.py` qayta yozadi._
 
 ### Modullar (17 ta)
 
@@ -150,7 +150,7 @@ Davr (bugun/hafta/oy/yil/barchasi) bo'yicha savdo, kassaga tushgan pul, nasiya v
 
 - **Menyu ruxsat kaliti:** `dashboard`
 - **Ekranlar:** `app/lib/ui/dashboard_screen.dart`
-- **Server routerlari:** finance, sales, products, production (39 ta yo'l)
+- **Server routerlari:** finance, sales, products, production (40 ta yo'l)
 - **Jadvallar:** sales, payments, expenses, products, production_tasks
 - **Bog'liq bo'limlar:** Moliya, Savdolar (cheklar tarixi), Nasiyalar (mijozlar qarzi), Ombor, Ishlab chiqarish (sex)
 - «Barchasi» davrida raqamlar /finance/summary dan olinadi; boshqa davrlarda ilova cheklar ro'yxatidan o'zi hisoblaydi (to'langan qism = kassaga, qolgani = nasiya).
@@ -163,7 +163,7 @@ Chek yaratish: mahsulot tanlash yoki QR skanerlash, miqdor (m2/dona/pachka), sor
 
 - **Menyu ruxsat kaliti:** `pos`
 - **Ekranlar:** `app/lib/ui/pos_screen.dart`, `app/lib/ui/stone_services_dialog.dart`, `app/lib/ui/receipt_dialog.dart`, `app/lib/ui/qr_scanner_screen.dart`
-- **Server routerlari:** sales, products, customers, settings (37 ta yo'l)
+- **Server routerlari:** sales, products, customers, settings (38 ta yo'l)
 - **Jadvallar:** sales, sale_items, payments, stock_movements, customers, notifications, sale_sync_keys
 - **Bog'liq bo'limlar:** Ombor, Mijozlar, Nasiyalar (mijozlar qarzi), Buyurtmalar, Moliya
 - Nasiya yoki buyurtma uchun mijoz majburiy (server 400 qaytaradi).
@@ -279,7 +279,7 @@ Mahsulot kartasi: nom, tur, kod/QR, birlik, o'lchamlar (bo'yi, eni, qalinlik, pa
 
 - **Menyu ruxsat kaliti:** `products`
 - **Ekranlar:** `app/lib/ui/products_screen.dart`, `app/lib/ui/deleted_products_screen.dart`, `app/lib/ui/price_history_dialog.dart`
-- **Server routerlari:** products (14 ta yo'l)
+- **Server routerlari:** products (15 ta yo'l)
 - **Jadvallar:** products, product_price_logs, stock_movements
 - **Bog'liq bo'limlar:** Ombor, Savdo (POS / kassa), Xaridlar (ta'minotchidan kirim), AI Reklama Studio
 - Mahsulot qo'shish/tahrirlash/o'chirish faqat admin (server).
@@ -341,7 +341,7 @@ Kunduzgi/tungi rejim, PIN qulf, chek printeri, korxona rekvizitlari, xizmat narx
 
 - **Menyu ruxsat kaliti:** yo‘q
 - **Ekranlar:** `app/lib/ui/home_shell.dart (sozlamalar oynasi)`, `app/lib/ui/master_permissions_screen.dart`, `app/lib/ui/backup_restore_dialog.dart`
-- **Server routerlari:** settings, backup (9 ta yo'l)
+- **Server routerlari:** settings, backup (11 ta yo'l)
 - **Jadvallar:** app_settings
 - **Bog'liq bo'limlar:** Xodimlar, davomat va maosh
 - Zaxira (SQL/Excel) va tiklash faqat admin/master.
@@ -559,7 +559,7 @@ Ma'lumot: app_settings, ai_user_prefs. Manba: `backend/app/routers/settings.py, 
 - **Xarajat keskin oshishi:** tur bo'yicha oxirgi 30 kun vs oldingi 30 kun: +50% va kamida 100 000 so'm — ogohlantirish, +100% — jiddiy
 - **Haftalik:** «haftalik» = oxirgi 7 kun (Asosiy oyna kabi); «shu hafta» = dushanbadan bugungacha
 
-### API yo'llari (159 ta)
+### API yo'llari (163 ta)
 
 
 **auth**
@@ -567,7 +567,8 @@ Ma'lumot: app_settings, ai_user_prefs. Manba: `backend/app/routers/settings.py, 
 | Usul | Yo'l | Kim ishlata oladi | Izoh |
 |---|---|---|---|
 | POST | `/auth/login` | ochiq (loginsiz) |  |
-| POST | `/auth/refresh` | ochiq (loginsiz) | Ilova login so'ramasdan sessiyani uzaytiradi. Bloklangan xodim yoki parol |
+| POST | `/auth/refresh` | ochiq (loginsiz) | Yaroqli refresh token orqali yangi access va refresh token berish. |
+| POST | `/auth/logout` | har qanday kirgan xodim | Faqat shu qurilmadan chiqish: ilova o'z tokenlarini o'chiradi. |
 | GET | `/auth/me` | har qanday kirgan xodim |  |
 
 **users**
@@ -592,6 +593,7 @@ Ma'lumot: app_settings, ai_user_prefs. Manba: `backend/app/routers/settings.py, 
 | GET | `/products/` | har qanday kirgan xodim |  |
 | GET | `/products` | har qanday kirgan xodim |  |
 | GET | `/products/by-code/{code}` | har qanday kirgan xodim |  |
+| GET | `/products/{product_id}/check-price` | har qanday kirgan xodim | Tannarx raqamini ochmasdan sotish narxi tannarxdan past emasligini tekshiradi. |
 | POST | `/products/upload-image` | admin, master |  |
 | POST | `/products/{product_id}/image` | admin, master |  |
 | POST | `/products` | admin, master |  |
@@ -670,7 +672,7 @@ Ma'lumot: app_settings, ai_user_prefs. Manba: `backend/app/routers/settings.py, 
 | Usul | Yo'l | Kim ishlata oladi | Izoh |
 |---|---|---|---|
 | GET | `/notifications` | har qanday kirgan xodim |  |
-| POST | `/notifications` | har qanday kirgan xodim |  |
+| POST | `/notifications` | admin, master |  |
 | PUT | `/notifications/{notif_id}/read` | har qanday kirgan xodim |  |
 | PUT | `/notifications/read-all` | har qanday kirgan xodim |  |
 
@@ -693,11 +695,11 @@ Ma'lumot: app_settings, ai_user_prefs. Manba: `backend/app/routers/settings.py, 
 
 | Usul | Yo'l | Kim ishlata oladi | Izoh |
 |---|---|---|---|
-| GET | `/deliveries` | har qanday kirgan xodim |  |
-| GET | `/deliveries/{delivery_id}` | har qanday kirgan xodim |  |
-| POST | `/deliveries` | har qanday kirgan xodim |  |
-| PUT | `/deliveries/{delivery_id}` | har qanday kirgan xodim |  |
-| PATCH | `/deliveries/{delivery_id}/status` | har qanday kirgan xodim |  |
+| GET | `/deliveries` | admin, boshliq, haydovchi, ish_boshqaruvchi, kassir, master |  |
+| GET | `/deliveries/{delivery_id}` | admin, boshliq, haydovchi, ish_boshqaruvchi, kassir, master |  |
+| POST | `/deliveries` | admin, boshliq, ish_boshqaruvchi, kassir, master |  |
+| PUT | `/deliveries/{delivery_id}` | admin, boshliq, ish_boshqaruvchi, kassir, master |  |
+| PATCH | `/deliveries/{delivery_id}/status` | admin, boshliq, haydovchi, ish_boshqaruvchi, kassir, master |  |
 | DELETE | `/deliveries/{delivery_id}` | admin, master |  |
 | POST | `/deliveries/{delivery_id}/accept` | har qanday kirgan xodim |  |
 | POST | `/deliveries/{delivery_id}/reject` | har qanday kirgan xodim |  |
@@ -710,14 +712,16 @@ Ma'lumot: app_settings, ai_user_prefs. Manba: `backend/app/routers/settings.py, 
 | POST | `/settings/service-prices` | admin, master | Xizmat narxlarini doimiy saqlash (faqat admin). |
 | GET | `/settings/company` | ochiq (loginsiz) | Korxona nomi, manzili va aloqa telefonlarini olish. |
 | POST | `/settings/company` | admin, master | Korxona rekvizitlari va telefon raqamlarini yangilash (faqat admin). |
-| GET | `/settings/permissions` | ochiq (loginsiz) | Barcha rollar uchun ruxsatlar matritsasini olish. |
-| POST | `/settings/permissions` | har qanday kirgan xodim | Rollar ruxsatlarini yangilash (faqat Master va Admin). |
+| GET | `/settings/permissions` | har qanday kirgan xodim | Barcha rollar uchun ruxsatlar matritsasini olish. |
+| POST | `/settings/permissions` | admin, master | Rollar ruxsatlarini yangilash (faqat Master va Admin). |
 
 **backup**
 
 | Usul | Yo'l | Kim ishlata oladi | Izoh |
 |---|---|---|---|
 | GET | `/backup/sql` | admin, master | Barcha jadvallar va ma'lumotlarni to'liq SQL dump fayl sifatida yuklab olish. |
+| POST | `/backup/device-token` | admin, master | Shu kompyuterga faqat zaxira olish huquqini beradi. |
+| GET | `/backup/auto` | ochiq (loginsiz) | Kunlik avtomatik zaxira (qurilma tokeni bilan). |
 | GET | `/backup/excel` | admin, master | Barcha ma'lumotlarni qulay CSV/Excel arxivi sifatida yuklab olish. |
 | POST | `/backup/restore` | admin, master | Yuklangan .sql fayl orqali butun bazani qayta tiklash (Disaster Recovery). |
 
@@ -806,9 +810,9 @@ Ma'lumot: app_settings, ai_user_prefs. Manba: `backend/app/routers/settings.py, 
 | GET | `/public/catalog` | ochiq (loginsiz) |  |
 | GET | `/public/catalog/{product_id}` | ochiq (loginsiz) |  |
 
-### Ma'lumotlar bazasi jadvallari (33 ta)
+### Ma'lumotlar bazasi jadvallari (35 ta)
 
-- **users** (14 ustun): id, username, full_name, password_hash, role, salary, salary_type, is_active, can_login, is_on_shift, is_archived, archived_at, archived_by_name, created_at
+- **users** (15 ustun): id, username, full_name, password_hash, role, salary, salary_type, is_active, can_login, is_on_shift, is_archived, archived_at, archived_by_name, token_version, created_at
 - **attendance** (9 ustun): id, user_id →users.id, date, check_in, check_out, worked_hours, status, note, created_at
 - **products** (31 ustun): id, name, category, sku, qr_code, unit, dona_m2, thickness, tile_length, tile_width, box_pieces, box_m2, min_stock, price, cost_price, sort, has_sorts, color, price_sort1, price_sort1_5, price_sort2, reserved_qty, raw_material_id →products.id, waste_ratio, cutting_rate, image_url, stock, is_active, deleted_at, deleted_by_name, created_at
 - **stock_movements** (14 ustun): id, product_id →products.id, qty_delta, kind, ref_type, ref_id, note, created_by →users.id, created_at, unit_cost, supplier, payment_method, paid_amount, due_date
@@ -828,6 +832,8 @@ Ma'lumot: app_settings, ai_user_prefs. Manba: `backend/app/routers/settings.py, 
 - **studio_product_meta** (8 ustun): product_id →products.id, material_type, short_description, front_image_url, back_image_url, side_image_url, extra_images_json, updated_at
 - **studio_finished_products** (13 ustun): id, name, category, material_used, images_json, description, price, pricing_method, production_info, is_active, created_by →users.id, created_at, updated_at
 - **studio_designs** (22 ustun): id, title, room_type, original_image_url, result_image_url, ad_poster_url, prompt_used, ai_provider, ai_status, ai_message, placements_json, estimated_total, customer_id →customers.id, customer_name, customer_phone, notes, order_status, sale_id →sales.id, created_by →users.id, created_by_name, created_at, updated_at
+- **login_throttles** (5 ustun): rate_key, attempts, window_start, blocked_until, updated_at
+- **audit_logs** (8 ustun): id, actor_id, actor_name, action, target, ip, details, created_at
 - **debt_reminders** (6 ustun): id, sale_id →sales.id, channel, status, created_by →users.id, created_at
 - **ai_question_logs** (17 ustun): id, user_id →users.id, user_name, question, previous, answer, rows_json, section, understood, marked_wrong, feedback, conversation_id, tool, duration_ms, rating, error, created_at
 - **ai_contexts** (5 ustun): id, user_id →users.id, conversation_id, state_json, updated_at

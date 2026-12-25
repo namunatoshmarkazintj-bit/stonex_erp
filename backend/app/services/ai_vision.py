@@ -1,6 +1,7 @@
 """Namuna Tosh Jilo ERP — Visual AI, OCR va Product Visual Intelligence (Phase 3)."""
 from __future__ import annotations
 
+from .. import brand
 import base64
 import io
 import json
@@ -97,7 +98,7 @@ def _call_gemini_vision(data: bytes, mime: str, question: str, doc_hint: str | N
     if not key:
         return None
     prompt = (
-        "Siz Namuna Tosh Jilo ERP (kafel, marmar, qurilish materiallari) tizimining Visual AI va OCR yordamchisisiz.\n"
+        f"Siz {brand.COMPANY_SHORT} ERP (kafel, marmar, qurilish materiallari) tizimining Visual AI va OCR yordamchisisiz.\n"
         "Yuklangan rasmni tahlil qiling va FAQAT JSON formatda javob bering:\n"
         "{\n"
         '  "doc_type": "product | receipt | invoice | payment | warehouse | label",\n'

@@ -1,18 +1,23 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from starlette.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from .config import settings
-from .database import Base, engine, ensure_migrations
+from . import brand
+from .database import Base, SessionLocal, engine, ensure_migrations
+from .models import User
+from .security import decode_token_claims, verify_file_signature
 from .routers import (
     ai,
     ai_phase6,
     public,
     attendance,
+    audit,
     auth,
     backup,
     customers,
@@ -30,7 +35,8 @@ from .routers import (
 )
 
 uploads_dir = Path(__file__).resolve().parent.parent / "uploads"
-uploads_dir.mkdir(parents=True, exist_ok=True)
+(uploads_dir / "products").mkdir(parents=True, exist_ok=True)
+(uploads_dir / "customers").mkdir(parents=True, exist_ok=True)
 
 
 @asynccontextmanager
@@ -63,7 +69,6 @@ async def lifespan(_: FastAPI):
 
         # Oldin bekor qilingan / qaytarilgan cheklarning qaytarilgan puli moliyada bir marta yoziladi
         try:
-            from .database import SessionLocal
             from .services.refunds import backfill_refunds
             with SessionLocal() as _db:
                 n = backfill_refunds(_db)
@@ -77,7 +82,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="NTM ERP API",
+    title=brand.API_TITLE,
     version="0.1.0",
     lifespan=lifespan,
     docs_url=None,
@@ -85,101 +90,90 @@ app = FastAPI(
     openapi_url=None,
 )
 app.add_middleware(GZipMiddleware, minimum_size=500)
-app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins,
-                   allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept", "Origin"],
+)
 
 
 @app.middleware("http")
-async def security_headers_middleware(request, call_next):
+async def security_headers_middleware(request: Request, call_next):
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    response.headers["X-Permitted-Cross-Domain-Policies"] = "none"
+    if not request.url.path.startswith("/uploads/products"):
+        response.headers.setdefault("Cache-Control", "no-store")
     return response
 
-app.mount("/uploads", StaticFiles(directory=str(uploads_dir)), name="uploads")
 
-for r in (ai, ai_phase6, public, auth, users, products, stock, customers, sales, production, finance, notifications, attendance, deliveries, settings_router, backup, maintenance, studio):
+@app.get("/uploads/customers/{filename:path}")
+def get_protected_customer_upload(
+    filename: str,
+    request: Request,
+    exp: int | None = None,
+    sig: str | None = None,
+):
+    """Mijoz / pasport rasmlari faqat avtorizatsiya yoki imzolangan URL orqali beriladi."""
+    if ".." in filename or filename.startswith("/") or "\\" in filename:
+        raise HTTPException(400, "Noto'g'ri fayl yo'li")
+    rel_url = f"/uploads/customers/{filename}"
+    authorized = False
+    if exp is not None and sig:
+        authorized = verify_file_signature(rel_url, exp, sig, settings.secret_key)
+    if not authorized:
+        auth_hdr = request.headers.get("authorization") or ""
+        if auth_hdr.lower().startswith("bearer "):
+            token = auth_hdr.split(" ", 1)[1].strip()
+            claims = decode_token_claims(token, settings.secret_key)
+            if claims and claims.get("typ", "access") == "access":
+                try:
+                    with SessionLocal() as db:
+                        u = db.get(User, int(claims["sub"]))
+                        if (
+                            u is not None
+                            and u.is_active
+                            and getattr(u, "can_login", True)
+                            and not getattr(u, "is_archived", False)
+                            and int(claims.get("ver", 1)) == int(getattr(u, "token_version", 1) or 1)
+                        ):
+                            authorized = True
+                except Exception:
+                    authorized = False
+    if not authorized:
+        raise HTTPException(401, "Kirish talab qilinadi")
+    customers_root = (uploads_dir / "customers").resolve()
+    target = (customers_root / filename).resolve()
+    if not target.is_relative_to(customers_root) or not target.is_file():
+        raise HTTPException(404, "Fayl topilmadi")
+    return FileResponse(target, headers={"Cache-Control": "private, no-store"})
+
+
+app.mount("/uploads/products", StaticFiles(directory=str(uploads_dir / "products")), name="uploads_products")
+
+for r in (ai, ai_phase6, public, auth, users, products, stock, customers, sales, production, finance, notifications, attendance, deliveries, settings_router, backup, maintenance, studio, audit):
     app.include_router(r.router)
 
 
 @app.get("/")
 def root():
     return {
-        "title": "NTM ERP API (Namuna Tosh Markazi)",
+        "title": brand.API_TITLE,
         "status": "online",
-        "docs": "/docs",
         "ping": "/ping",
-        "version": "3.4-ai-fixes",
+        "version": "4.0-unified",
     }
 
-
-import os
-import shutil
-import platform
 
 @app.get("/health")
 def health():
-    # Disk statistics
-    try:
-        total_d, used_d, free_d = shutil.disk_usage("/")
-        disk_info = {
-            "total_gb": round(total_d / (1024**3), 2),
-            "used_gb": round(used_d / (1024**3), 2),
-            "free_gb": round(free_d / (1024**3), 2),
-            "free_percent": round((free_d / total_d) * 100, 1),
-        }
-    except Exception as e:
-        disk_info = {"error": str(e)}
-
-    # RAM statistics
-    ram_info = {}
-    try:
-        # Cgroup limit (container memory limit)
-        cg_limit = None
-        cg_usage = None
-        for p in ["/sys/fs/cgroup/memory/memory.limit_in_bytes", "/sys/fs/cgroup/memory.max"]:
-            if os.path.exists(p):
-                with open(p) as f:
-                    v = f.read().strip()
-                    if v and v != "max":
-                        cg_limit = int(v)
-                        break
-        for p in ["/sys/fs/cgroup/memory/memory.usage_in_bytes", "/sys/fs/cgroup/memory.current"]:
-            if os.path.exists(p):
-                with open(p) as f:
-                    v = f.read().strip()
-                    if v:
-                        cg_usage = int(v)
-                        break
-
-        if cg_limit and cg_limit < 10**12:
-            ram_info["container_limit_mb"] = round(cg_limit / (1024 * 1024), 2)
-            if cg_usage:
-                ram_info["container_used_mb"] = round(cg_usage / (1024 * 1024), 2)
-                ram_info["container_free_mb"] = round(max(0, cg_limit - cg_usage) / (1024 * 1024), 2)
-                ram_info["container_free_percent"] = round((max(0, cg_limit - cg_usage) / cg_limit) * 100, 1)
-
-        # Linux /proc/meminfo
-        if os.path.exists("/proc/meminfo"):
-            with open("/proc/meminfo") as f:
-                for line in f:
-                    if ":" in line:
-                        k, v = line.split(":", 1)
-                        k = k.strip()
-                        val = v.strip().split()[0]
-                        if k in ("MemTotal", "MemFree", "MemAvailable"):
-                            ram_info[k] = f"{round(int(val) / 1024, 2)} MB"
-    except Exception as e:
-        ram_info["error"] = str(e)
-
-    return {
-        "status": "ok",
-        "disk": disk_info,
-        "ram": ram_info,
-        "os": platform.system(),
-        "python_version": platform.python_version(),
-    }
+    # Ochiq endpoint faqat server uyg'oqligini qaytaradi (ichki RAM/disk/OS ma'lumotlari berilmaydi)
+    return {"status": "ok"}
 
 
 @app.get("/ping")
@@ -204,18 +198,11 @@ def setup_db():
         seed_db()
         return {
             "status": "success",
-            "message": "Baza va namunaviy foydalanuvchilar muvaffaqiyatli tayyorlandi!",
-            "accounts": {
-                "admin": settings.admin_password,
-                "kassir": "kassir123",
-                "ishchi": "ishchi123",
-            },
+            "message": "Baza va boshlang'ich foydalanuvchilar muvaffaqiyatli tayyorlandi!",
         }
-    except Exception as e:
-        import traceback
+    except Exception:
         return {
             "status": "error",
-            "error": str(e),
-            "trace": traceback.format_exc(),
+            "message": "Bazani sozlashda xatolik yuz berdi.",
         }
 

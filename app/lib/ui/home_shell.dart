@@ -5,9 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 
+import '../core/brand.dart';
 import '../core/config.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
+import '../data/auto_backup_service.dart';
 import '../data/local_company_store.dart';
 import '../data/local_printer_store.dart';
 import '../data/repositories.dart';
@@ -205,7 +207,7 @@ List<_Dest> _destinationsFor(Role role,
       actionLabel: '',
     ));
   }
-  if (can('studio')) list.add(aiStudio);
+  if (Brand.studioEnabled && can('studio')) list.add(aiStudio);
 
   if (list.isEmpty) {
     list.add(role == Role.ishchi ? prod : pos);
@@ -228,6 +230,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   final _searchCtrl = TextEditingController();
   List<AppNotification> _notifications = [];
   Timer? _notifTimer;
+  Timer? _sessionTimer;
   bool _isSearchOpen = false;
   bool _sidebarOpen = true;
 
@@ -294,6 +297,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     HardwareKeyboard.instance.addHandler(_handleKeyEvent);
     RolePermissionsStore.instance.addListener(_onPermsChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _verifySession();
       _loadNotifications();
       _checkPinSetup();
       // Yangi versiya bormi (bir marta, jim): bo'lsa «Yangilash» taklif qilinadi
@@ -310,10 +314,32 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _notifTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (mounted) _loadNotifications();
     });
+    // Admin xodimni bloklasa <= 3 soniyada avtomatik chiqarib login so'rash
+    _sessionTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (mounted) _verifySession();
+    });
+    // Kunlik avtomatik zaxira: shu kungi birinchi kirishda (rolidan qat'i nazar) olinadi
+    AutoBackupService.instance.onFailure = (msg) {
+      if (mounted) showMessage(context, msg, error: true);
+    };
+    AutoBackupService.instance.userSignedIn(
+        admin:
+            widget.user.role == Role.admin || widget.user.role == Role.master);
+  }
+
+  Future<void> _verifySession() async {
+    if (!mounted) return;
+    try {
+      await context.read<AuthController>().verifySession();
+    } catch (_) {}
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _verifySession();
+      return;
+    }
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.paused) {
@@ -406,6 +432,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     RolePermissionsStore.instance.removeListener(_onPermsChanged);
     HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
     _notifTimer?.cancel();
+    _sessionTimer?.cancel();
+    AutoBackupService.instance
+      ..onFailure = null
+      ..userSignedOut();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -1604,7 +1634,7 @@ class _VaultSidebar extends StatelessWidget {
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
                 child: Image.asset(
-                  'assets/app_icon.png',
+                  Brand.appIconAsset,
                   width: 36,
                   height: 36,
                   fit: BoxFit.cover,
@@ -1627,7 +1657,7 @@ class _VaultSidebar extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'NTJ',
+                      Brand.headline,
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 19,
@@ -1636,7 +1666,7 @@ class _VaultSidebar extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'Namuna Tosh Jilo',
+                      Brand.tagline,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: Color(0xFF8E959E),

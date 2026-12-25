@@ -348,7 +348,7 @@ class InsightsTest(unittest.TestCase):
         k = self.c.get("/notifications", headers=self.kassir, params={"limit": 100}).json()
         self.assertFalse(any(n["kind"] == "ai_alert" for n in k))
         self.assertEqual(self.c.post("/notifications", headers=self.kassir,
-                                     json={"title": "x", "message": "y", "kind": "ai_alert"}).status_code, 400)
+                                     json={"title": "x", "message": "y", "kind": "ai_alert"}).status_code, 403)
 
     # 7. Nazorat: tahlil hech narsani o'zgartirmaydi
     def test_analysis_changes_nothing(self):

@@ -1,13 +1,16 @@
 """Boshlang'ich ma'lumotlar:  python -m app.seed
-Admin akkaunti (.env dagi ADMIN_*) va namunaviy mahsulotlar yaratiladi. Qayta ishga tushirsa
-mavjudlarini o'zgartirmaydi."""
+Admin akkaunti (.env dagi ADMIN_*) yaratiladi. Namunaviy mahsulotlar faqat brend ruxsat bersa
+(brand.SEED_SAMPLE_DATA yoki SEED_SAMPLE_DATA=1) qo'shiladi; Namuna Kafel bazasi bo'sh boshlanadi.
+Qayta ishga tushirsa mavjudlarini o'zgartirmaydi."""
 from decimal import Decimal
 import json
+import os
 from pathlib import Path
 import re
 
 from sqlalchemy import select
 
+from . import brand
 from . import models as m
 from . import roles
 from .config import settings
@@ -26,6 +29,11 @@ SAMPLE = [  # nomi, birlik, dona_m2, narx, tannarx, boshlang'ich qoldiq, kategor
 ]
 
 
+def _sample_data_enabled() -> bool:
+    env = os.getenv("SEED_SAMPLE_DATA", "").strip()
+    return env == "1" if env in ("0", "1") else bool(brand.SEED_SAMPLE_DATA)
+
+
 def main() -> None:
     Base.metadata.create_all(engine)
     ensure_migrations()
@@ -42,6 +50,11 @@ def main() -> None:
 
         # Master hisobi bu yerda yaratilmaydi: account_secrets.sync_privileged_accounts()
         # uni faqat MASTER_PASSWORD_HASH berilganda yaratadi (kodda parol saqlanmaydi).
+        if not _sample_data_enabled():
+            db.commit()
+            print("Seed tayyor.")
+            return
+
         # Barcha xodimlar va ishchilar bazadan tozalangan, faqat mahsulotlar qoladi.
         for name, unit, dona, price, cost, stock, cat, s_val in SAMPLE:
             existing = db.scalar(select(m.Product).where(m.Product.name == name))

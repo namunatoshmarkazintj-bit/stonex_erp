@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'app_data_root.dart';
+import '../core/brand.dart';
+import '../core/local_crypto.dart';
 import '../domain/models.dart';
 import 'local_storage_service.dart';
 
@@ -59,13 +61,13 @@ class SavedWorkState {
 }
 
 class WorkStateStore {
-  static const String _prefPrefix = 'stonex_work_state_user_';
+  static const String _prefPrefix = Brand.workStatePrefix;
 
   static File? _getDesktopFile(int userId) {
     if (kIsWeb) return null;
     try {
       final appData = appDataRoot();
-      final dir = Directory('$appData/stonex_erp/work_state');
+      final dir = Directory('$appData/${Brand.storageFolder}/work_state');
       if (!dir.existsSync()) {
         dir.createSync(recursive: true);
       }
@@ -95,11 +97,12 @@ class WorkStateStore {
       );
 
       final jsonStr = jsonEncode(state.toJson());
-      LocalStorageService.setString('$_prefPrefix$userId', jsonStr);
+      final sealed = LocalCrypto.sealText(jsonStr);
+      LocalStorageService.setString('$_prefPrefix$userId', sealed);
 
       final f = _getDesktopFile(userId);
       if (f != null) {
-        f.writeAsStringSync(jsonStr);
+        f.writeAsStringSync(sealed);
       }
     } catch (_) {}
   }
@@ -130,19 +133,27 @@ class WorkStateStore {
   /// Saqlangan ish holatini o'qish
   static SavedWorkState? getSavedState(int userId) {
     try {
-      String? text = LocalStorageService.getString('$_prefPrefix$userId');
-      if (text == null || text.trim().isEmpty) {
+      String? raw = LocalStorageService.getString('$_prefPrefix$userId');
+      if (raw == null || raw.trim().isEmpty) {
         final f = _getDesktopFile(userId);
         if (f != null && f.existsSync()) {
-          text = f.readAsStringSync();
-          if (text.trim().isNotEmpty) {
-            LocalStorageService.setString('$_prefPrefix$userId', text);
+          raw = f.readAsStringSync();
+          if (raw.trim().isNotEmpty) {
+            LocalStorageService.setString('$_prefPrefix$userId', raw);
           }
         }
       }
+      if (raw == null || raw.trim().isEmpty) return null;
+      final text = LocalCrypto.unsealText(raw);
       if (text == null || text.trim().isEmpty) return null;
       final map = jsonDecode(text) as Map<String, dynamic>;
-      return SavedWorkState.fromJson(map);
+      final parsed = SavedWorkState.fromJson(map);
+      if (!LocalCrypto.isSealed(raw)) {
+        final resealed = LocalCrypto.sealText(text);
+        LocalStorageService.setString('$_prefPrefix$userId', resealed);
+        _getDesktopFile(userId)?.writeAsStringSync(resealed);
+      }
+      return parsed;
     } catch (_) {
       return null;
     }

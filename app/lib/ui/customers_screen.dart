@@ -19,6 +19,7 @@ import '../state/auth_controller.dart';
 import 'camera_capture_dialog.dart';
 import 'common.dart';
 import 'receipt_dialog.dart';
+import '../core/brand.dart';
 
 class CustomersScreen extends StatefulWidget {
   const CustomersScreen({super.key});
@@ -1905,7 +1906,7 @@ class _CustomerStatementDialogState extends State<_CustomerStatementDialog> {
                     children: [
                       const Center(
                         child: Text(
-                          'NTJ — NAMUNA TOSH JILO',
+                          Brand.fullName,
                           style: TextStyle(
                               fontWeight: FontWeight.w900,
                               fontSize: 15,

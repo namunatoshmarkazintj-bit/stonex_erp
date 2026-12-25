@@ -525,7 +525,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ? Icons.trending_up_rounded
           : Icons.trending_down_rounded,
       height: topCardHeight,
-      onTap: () => _reload(),
+      onTap: () => widget.onNavigateLabel?.call('Moliya'),
     );
 
     final periods = ['Bugun', 'Haftalik', 'Oylik', 'Yillik', 'Barchasi'];

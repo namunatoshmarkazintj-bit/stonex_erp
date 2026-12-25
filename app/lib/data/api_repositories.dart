@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../core/brand.dart';
 
 import '../domain/models.dart';
 import 'api_client.dart';
@@ -38,6 +39,11 @@ class ApiAuthRepository implements AuthRepository {
   }
 
   @override
+  set onUnauthorized(void Function(String? message)? cb) {
+    _api.onUnauthorized = cb;
+  }
+
+  @override
   Future<AppUser> login(String username, String password, [Role? role]) async {
     final body = <String, dynamic>{
       'username': username,
@@ -46,8 +52,9 @@ class ApiAuthRepository implements AuthRepository {
     if (role != null) body['role'] = role.code;
     final j = await _api.post('/auth/login', body: body);
     final token = j['access_token'] as String;
+    final refreshToken = j['refresh_token'] as String?;
     _api.token = token;
-    _api.refreshToken = j['refresh_token'] as String?;
+    _api.refreshToken = refreshToken;
     final user = AppUser.fromJson(j['user'] as Map<String, dynamic>);
     LocalSessionStore.saveSession(
         token: token, refreshToken: _api.refreshToken, user: user);
@@ -70,7 +77,7 @@ class ApiAuthRepository implements AuthRepository {
       final user = AppUser.fromJson(j as Map<String, dynamic>);
       LocalSessionStore.saveSession(
           token: _api.token ?? session.token,
-          refreshToken: _api.refreshToken,
+          refreshToken: _api.refreshToken ?? session.refreshToken,
           user: user);
       return user;
     } catch (e) {
@@ -83,7 +90,47 @@ class ApiAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<AppUser?> checkSession() async {
+    final session = LocalSessionStore.loadSession();
+    if (_api.token == null && session == null) return null;
+    if (_api.token == null && session != null) {
+      _api.token = session.token;
+      _api.refreshToken = session.refreshToken;
+    }
+    try {
+      final j = await _api.get('/auth/me');
+      final user = AppUser.fromJson(j as Map<String, dynamic>);
+      if (!user.isActive || !user.canLogin || user.isArchived) {
+        await logout();
+        return null;
+      }
+      if (_api.token != null) {
+        LocalSessionStore.saveSession(
+          token: _api.token!,
+          refreshToken: _api.refreshToken ?? session?.refreshToken,
+          user: user,
+        );
+      }
+      return user;
+    } on ApiException catch (e) {
+      if (e.status == 401 || e.status == 403) {
+        await logout();
+        return null;
+      }
+      return session?.user;
+    } catch (_) {
+      // Tarmoq vaqtincha uzilganda ishlayotgan xodimni tashqariga chiqarmaymiz
+      return session?.user;
+    }
+  }
+
+  @override
   Future<void> logout() async {
+    if (_api.token != null) {
+      try {
+        await _api.post('/auth/logout').timeout(const Duration(seconds: 4));
+      } catch (_) {}
+    }
     _api.token = null;
     _api.refreshToken = null;
     LocalSessionStore.clearSession();
@@ -169,6 +216,18 @@ class ApiProductRepository implements ProductRepository {
       }
       return null;
     }
+  }
+
+  @override
+  Future<bool?> checkPriceBelowCost(int productId, double price) async {
+    try {
+      final j = await _api.get(
+        '/products/$productId/check-price',
+        query: {'price': '$price'},
+      );
+      if (j is Map) return j['below_cost'] == true;
+    } catch (_) {}
+    return null;
   }
 
   @override
@@ -914,7 +973,7 @@ class ApiNotificationRepository implements NotificationRepository {
     AppNotification(
       id: 5,
       title: 'Tizim ma’lumoti',
-      message: 'STONEX ERP tizimi barcha xodimlar va modullar uchun faol holatda.',
+      message: '${Brand.companyShortName} tizimi barcha xodimlar va modullar uchun faol holatda.',
       kind: 'system',
       isRead: false,
       createdAt: DateTime.now().subtract(const Duration(days: 1)),

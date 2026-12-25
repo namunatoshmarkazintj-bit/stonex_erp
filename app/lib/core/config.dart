@@ -1,4 +1,5 @@
 import '../data/local_company_store.dart';
+import 'brand.dart';
 
 /// Ma'lumotlar manbasi sozlamasi.
 ///
@@ -6,20 +7,16 @@ import '../data/local_company_store.dart';
 class AppConfig {
   static const bool useMock = bool.fromEnvironment('USE_MOCK', defaultValue: false);
   static String apiBaseUrl =
-      const String.fromEnvironment('API_URL', defaultValue: 'https://stonex-erp-ppwx.onrender.com');
+      const String.fromEnvironment('API_URL', defaultValue: Brand.defaultApiUrl);
 }
 
 /// Korxona rekvizitlari va aloqa ma'lumotlari (foydalanuvchi tomonidan tahrirlanadigan).
 class CompanyInfo {
-  static const String defaultName = 'NTJ — NAMUNA TOSH JILO';
-  static const String defaultShortName = 'Namuna Tosh Jilo';
-  static const String defaultBusinessType = 'Tabiiy tosh va granit markazi';
-  static const String defaultAddress = 'Namuna MFY, Sokin ko‘cha, 11-uy';
-  static const List<String> defaultPhones = [
-    '+998 (90) 588-66-99',
-    '+998 (50) 588-66-99',
-    '+998 (50) 700-06-06',
-  ];
+  static const String defaultName = Brand.companyName;
+  static const String defaultShortName = Brand.companyShortName;
+  static const String defaultBusinessType = Brand.companyBusinessType;
+  static const String defaultAddress = Brand.companyAddress;
+  static const List<String> defaultPhones = Brand.companyPhones;
 
   static String get name => LocalCompanyStore.getName() ?? defaultName;
   static String get shortName => defaultShortName;

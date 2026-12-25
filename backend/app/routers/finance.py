@@ -564,6 +564,13 @@ def revenue_breakdown(
     return result
 
 
+def _csv_safe(val: object) -> str:
+    s = str(val or "").replace(";", " ").replace("\r", " ").replace("\n", " ").strip()
+    if s and s[0] in ("=", "+", "-", "@", "\t"):
+        return f"'{s}"
+    return s
+
+
 @router.get("/finance/export")
 def export_transactions_csv(
     date_from: date | None = None,
@@ -588,8 +595,10 @@ def export_transactions_csv(
         dt_str = t.date.strftime("%d.%m.%Y %H:%M")
         t_type = "Kirim" if t.type == "income" else "Chiqim"
         method_str = "Naqd" if t.payment_method == "cash" else ("Karta" if t.payment_method == "card" else "Bank")
-        clean_note = (t.note or "").replace(";", " ")
-        lines.append(f"{i};{dt_str};{t_type};{t.category};{method_str};{int(t.amount)};{clean_note};{t.created_by_name or ''}")
+        clean_cat = _csv_safe(t.category)
+        clean_note = _csv_safe(t.note)
+        clean_author = _csv_safe(t.created_by_name)
+        lines.append(f"{i};{dt_str};{t_type};{clean_cat};{method_str};{int(t.amount)};{clean_note};{clean_author}")
 
         if t.type == "income":
             total_in += t.amount
@@ -604,7 +613,7 @@ def export_transactions_csv(
 
     # UTF-8 with BOM (\ufeff) allows Microsoft Excel to open without UTF-8 encoding problems
     csv_content = "\ufeff" + "\r\n".join(lines)
-    filename = f"Stonex_Moliya_{datetime.now().strftime('%Y_%m_%d')}.csv"
+    filename = f"Kafel_Moliya_{datetime.now().strftime('%Y_%m_%d')}.csv"
 
     return Response(
         content=csv_content,
@@ -631,7 +640,7 @@ def get_currency_rate():
     try:
         req = urllib.request.Request(
             "https://cbu.uz/uz/arkhiv-kursov-valyut/json/",
-            headers={"User-Agent": "StonexERP/1.0"}
+            headers={"User-Agent": "NamunaKafelERP/1.0"}
         )
         with urllib.request.urlopen(req, timeout=4) as resp:
             data = json.loads(resp.read().decode("utf-8"))

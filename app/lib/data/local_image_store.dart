@@ -3,7 +3,9 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'app_data_root.dart';
+import '../core/brand.dart';
 import 'api_client.dart';
+import 'local_session_store.dart';
 import 'local_storage_service.dart';
 
 /// Mahsulot va mijoz rasmlarini lokal xotirada keshda saqlash va sinxronlash.
@@ -21,7 +23,7 @@ class LocalImageStore {
     if (kIsWeb) return null;
     try {
       if (Platform.isAndroid || Platform.isIOS) {
-        final dir = Directory('${Directory.systemTemp.path}/stonex_erp');
+        final dir = Directory('${Directory.systemTemp.path}/${Brand.storageFolder}');
         if (!dir.existsSync()) {
           try {
             dir.createSync(recursive: true);
@@ -30,7 +32,7 @@ class LocalImageStore {
         return dir.existsSync() ? dir : Directory.systemTemp;
       }
       final appData = appDataRoot();
-      final dir = Directory('$appData/stonex_erp');
+      final dir = Directory('$appData/${Brand.storageFolder}');
       if (!dir.existsSync()) {
         try {
           dir.createSync(recursive: true);
@@ -145,7 +147,14 @@ class LocalImageStore {
 
     try {
       final client = http.Client();
-      final res = await client.get(Uri.parse(resolved)).timeout(const Duration(seconds: 15));
+      final headers = <String, String>{};
+      if (resolved.contains('/uploads/customers/')) {
+        final tok = LocalSessionStore.loadSession()?.token;
+        if (tok != null && tok.isNotEmpty) {
+          headers['Authorization'] = 'Bearer $tok';
+        }
+      }
+      final res = await client.get(Uri.parse(resolved), headers: headers).timeout(const Duration(seconds: 15));
       client.close();
       if (res.statusCode == 200 && res.bodyBytes.length > 50) {
         final filename = _urlToFilename(resolved);

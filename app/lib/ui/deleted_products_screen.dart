@@ -381,20 +381,11 @@ class _DeletedProductsScreenState extends State<DeletedProductsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Rasm yoki belgi
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    width: 56,
-                    height: 56,
-                    color: context.isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                    child: (p.imageUrl != null && p.imageUrl!.isNotEmpty)
-                        ? Image.network(
-                            p.imageUrl!,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const Icon(Icons.inventory_2_outlined, color: AppColors.muted),
-                          )
-                        : const Icon(Icons.inventory_2_outlined, color: AppColors.muted),
-                  ),
+                ProductThumbnail(
+                  imageUrl: p.imageUrl,
+                  name: p.name,
+                  size: 56,
+                  borderRadius: 12,
                 ),
                 const SizedBox(width: 12),
                 // Nomi va kategoriyasi
