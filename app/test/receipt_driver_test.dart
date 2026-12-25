@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/pdf.dart';
+import 'package:stonex_erp/core/brand.dart';
 import 'package:stonex_erp/core/config.dart';
 import 'package:stonex_erp/data/local_printer_store.dart';
 import 'package:stonex_erp/domain/models.dart';
@@ -177,5 +178,29 @@ void main() {
       expect(LocalPrinterStore.getSavedPaperWidth(), 58);
       LocalPrinterStore.clearPrinter();
     });
+  });
+
+  test('Dollar chekda faqat brend ruxsat bersa chiqadi (Kafel: chiqmaydi)', () {
+    final sale = SaleResult(
+      id: 90,
+      items: const [
+        SaleItemRecord(
+            productId: 1, productName: 'Kafel', quantity: 2, unitPrice: 125000, lineTotal: 250000),
+      ],
+      total: 250000,
+      paid: 250000,
+      debt: 0,
+      paymentMethod: 'cash',
+      currencyRate: 12500,
+      paidUzs: 125000,
+      paidUsd: 10,
+    );
+    final plain = ReceiptDialogTestHelper.buildPlainText(sale);
+    final html = ReceiptDialogTestHelper.buildHtml(sale);
+    final hasUsd = Brand.receiptShowsUsd ? isTrue : isFalse;
+    expect(plain.contains('USD'), hasUsd);
+    expect(plain.contains('Kurs'), hasUsd);
+    expect(html.contains('USD'), hasUsd);
+    expect(plain, contains('250 000'));
   });
 }
