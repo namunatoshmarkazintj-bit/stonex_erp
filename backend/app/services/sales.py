@@ -98,6 +98,19 @@ def _som(value: Decimal) -> str:
     return f"{int(Decimal(value).quantize(Decimal('1'), rounding=ROUND_HALF_UP)):,}".replace(",", " ")
 
 
+def _ensure_not_blocked(c: m.Customer | None, sold_at) -> None:
+    """Bloklangan mijozga savdo/buyurtma qilinmaydi. Bloklashdan oldin oflayn qilingan savdo
+    keyin yuborilsa qabul qilinadi (aks holda navbatda qolib ketadi)."""
+    if c is None or not getattr(c, "is_blocked", False):
+        return
+    if sold_at is not None and c.blocked_at is not None:
+        sold = sold_at.replace(tzinfo=None) if getattr(sold_at, "tzinfo", None) else sold_at
+        if sold < c.blocked_at:
+            return
+    reason = f" Sabab: {c.blocked_reason}" if c.blocked_reason else ""
+    raise HTTPException(400, f"«{c.name}» mijozi bloklangan: unga savdo qilib bo'lmaydi.{reason}")
+
+
 def create_sale(db: Session, cashier: m.User, data: SaleIn) -> m.Sale:
     sync_key: m.SaleSyncKey | None = None
     # Takrorlanishdan himoya: qoldiq tekshiruvidan OLDIN, aks holda saqlangan savdo
@@ -213,6 +226,8 @@ def create_sale(db: Session, cashier: m.User, data: SaleIn) -> m.Sale:
                 c.photo_url = data.customer_photo_url
             if data.customer_phone and not c.phone:
                 c.phone = data.customer_phone
+    if customer_id is not None:
+        _ensure_not_blocked(db.get(m.Customer, customer_id), data.created_at)
     if (debt > 0 or is_order) and customer_id is None:
         raise HTTPException(400, "Buyurtma yoki nasiya uchun mijoz ko'rsatilishi shart")
 

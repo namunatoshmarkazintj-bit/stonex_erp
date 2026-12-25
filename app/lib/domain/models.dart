@@ -1105,6 +1105,11 @@ class Customer {
   final double totalSpent;
   final double totalDebt;
   final int salesCount;
+  /// Bloklangan mijozga savdo va buyurtma qilib bo'lmaydi
+  final bool isBlocked;
+  final String? blockedReason;
+  final DateTime? blockedAt;
+  final String? blockedByName;
 
   const Customer({
     required this.id,
@@ -1116,6 +1121,10 @@ class Customer {
     this.totalSpent = 0,
     this.totalDebt = 0,
     this.salesCount = 0,
+    this.isBlocked = false,
+    this.blockedReason,
+    this.blockedAt,
+    this.blockedByName,
   });
 
   factory Customer.fromJson(Map<String, dynamic> j) => Customer(
@@ -1128,6 +1137,10 @@ class Customer {
         totalSpent: parseNum(j['total_spent']),
         totalDebt: parseNum(j['total_debt']),
         salesCount: (j['sales_count'] as num?)?.toInt() ?? 0,
+        isBlocked: j['is_blocked'] == true,
+        blockedReason: j['blocked_reason'] as String?,
+        blockedAt: parseDate(j['blocked_at']),
+        blockedByName: j['blocked_by_name'] as String?,
       );
 
   Map<String, dynamic> toJson() => {
@@ -1147,6 +1160,10 @@ class Customer {
     double? totalSpent,
     double? totalDebt,
     int? salesCount,
+    bool? isBlocked,
+    String? blockedReason,
+    DateTime? blockedAt,
+    String? blockedByName,
   }) =>
       Customer(
         id: id ?? this.id,
@@ -1158,6 +1175,10 @@ class Customer {
         totalSpent: totalSpent ?? this.totalSpent,
         totalDebt: totalDebt ?? this.totalDebt,
         salesCount: salesCount ?? this.salesCount,
+        isBlocked: isBlocked ?? this.isBlocked,
+        blockedReason: blockedReason ?? this.blockedReason,
+        blockedAt: blockedAt ?? this.blockedAt,
+        blockedByName: blockedByName ?? this.blockedByName,
       );
 
   @override

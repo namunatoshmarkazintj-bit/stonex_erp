@@ -45,6 +45,7 @@ const Map<String, IconData> _filterIcons = {
   'Barchasi': Icons.people_alt_rounded,
   'Qarzdorlar': Icons.account_balance_wallet_rounded,
   'Faol xaridorlar': Icons.shopping_bag_rounded,
+  'Bloklanganlar': Icons.block_rounded,
 };
 
 /// Ko'pdan kamga: eng ko'p xarid qilgan (summa) birinchi; teng bo'lsa savdolar
@@ -109,6 +110,29 @@ class _CustomersScreenState extends State<CustomersScreen> {
     );
     if (updated == true) {
       _reload();
+    }
+  }
+
+  Future<void> _toggleBlock(Customer c) async {
+    // null - bekor qilindi; aks holda sabab (bo'sh bo'lishi mumkin)
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (_) => _BlockDialog(customer: c),
+    );
+    if (reason == null || !mounted) return;
+    try {
+      if (c.isBlocked) {
+        await _repo.unblockCustomer(c.id);
+      } else {
+        await _repo.blockCustomer(c.id,
+            reason: reason.trim().isEmpty ? null : reason.trim());
+      }
+      if (!mounted) return;
+      showMessage(context,
+          c.isBlocked ? '«${c.name}» blokdan chiqarildi' : '«${c.name}» bloklandi');
+      _reload();
+    } catch (e) {
+      if (mounted) showMessage(context, 'Xatolik: $e', error: true);
     }
   }
 
@@ -239,7 +263,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
             scrollDirection: Axis.horizontal,
             child: Row(
               children:
-                  ['Barchasi', 'Qarzdorlar', 'Faol xaridorlar'].map((cat) {
+                  ['Barchasi', 'Qarzdorlar', 'Faol xaridorlar', 'Bloklanganlar']
+                    .map((cat) {
                 final sel = _selectedFilter == cat;
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
@@ -352,6 +377,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
                   list = list.where((c) => c.totalDebt > 0.5).toList();
                 } else if (_selectedFilter == 'Faol xaridorlar') {
                   list = list.where((c) => c.salesCount > 0).toList();
+                } else if (_selectedFilter == 'Bloklanganlar') {
+                  list = list.where((c) => c.isBlocked).toList();
                 }
                 list = sortCustomers(list, _sort);
 
@@ -397,6 +424,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
                           ?.role;
                 } catch (_) {}
                 final isCashier = currentRole == Role.kassir;
+                final isAdmin =
+                    currentRole == Role.admin || currentRole == Role.master;
 
                 final totalDebtSum =
                     list.fold<double>(0, (sum, c) => sum + c.totalDebt);
@@ -477,10 +506,13 @@ class _CustomersScreenState extends State<CustomersScreen> {
                                 color: context.cardColor,
                                 borderRadius: BorderRadius.circular(18),
                                 border: Border.all(
-                                    color: hasDebt
+                                    color: c.isBlocked
                                         ? AppColors.danger
-                                            .withValues(alpha: 0.3)
-                                        : context.borderColor),
+                                        : hasDebt
+                                            ? AppColors.danger
+                                                .withValues(alpha: 0.3)
+                                            : context.borderColor,
+                                    width: c.isBlocked ? 1.6 : 1),
                               ),
                               child: Row(
                                 children: [
@@ -515,6 +547,10 @@ class _CustomersScreenState extends State<CustomersScreen> {
                                           children: [
                                             if (rank != null) ...[
                                               _RankBadge(rank: rank),
+                                              const SizedBox(width: 6),
+                                            ],
+                                            if (c.isBlocked) ...[
+                                              const _BlockedBadge(),
                                               const SizedBox(width: 6),
                                             ],
                                             Expanded(
@@ -584,6 +620,18 @@ class _CustomersScreenState extends State<CustomersScreen> {
                                             ),
                                           ],
                                         ),
+                                        if (c.isBlocked) ...[
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            'Bloklangan${c.blockedReason != null && c.blockedReason!.isNotEmpty ? ': ${c.blockedReason}' : ''} — savdo qilib bo‘lmaydi',
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.danger),
+                                          ),
+                                        ],
                                         const SizedBox(height: 6),
                                         Wrap(
                                           spacing: 8,
@@ -665,6 +713,28 @@ class _CustomersScreenState extends State<CustomersScreen> {
 
                                   const SizedBox(width: 6),
 
+                                  // Bloklash / blokdan chiqarish (faqat admin)
+                                  if (isAdmin)
+                                    IconButton(
+                                      key: ValueKey('block_${c.id}'),
+                                      icon: Icon(
+                                          c.isBlocked
+                                              ? Icons.lock_open_rounded
+                                              : Icons.block_rounded,
+                                          size: 19),
+                                      color: c.isBlocked
+                                          ? AppColors.green
+                                          : AppColors.danger,
+                                      tooltip: c.isBlocked
+                                          ? 'Blokdan chiqarish'
+                                          : 'Bloklash',
+                                      visualDensity: VisualDensity.compact,
+                                      padding: const EdgeInsets.all(6),
+                                      constraints: const BoxConstraints(
+                                          minWidth: 32, minHeight: 32),
+                                      onPressed: () => _toggleBlock(c),
+                                    ),
+
                                   // Tahrirlash tugmasi
                                   IconButton(
                                     icon: const Icon(Icons.edit_outlined,
@@ -689,6 +759,95 @@ class _CustomersScreenState extends State<CustomersScreen> {
               },
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bloklash / blokdan chiqarishni tasdiqlash oynasi (sabab maydoni bilan)
+class _BlockDialog extends StatefulWidget {
+  const _BlockDialog({required this.customer});
+  final Customer customer;
+
+  @override
+  State<_BlockDialog> createState() => _BlockDialogState();
+}
+
+class _BlockDialogState extends State<_BlockDialog> {
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.customer;
+    return AlertDialog(
+      title: Text(c.isBlocked ? 'Blokdan chiqarish' : 'Mijozni bloklash'),
+      content: SizedBox(
+        width: 380,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(c.isBlocked
+                ? '«${c.name}» blokdan chiqarilsinmi? Unga yana savdo qilish mumkin bo‘ladi.'
+                : '«${c.name}» bloklansinmi? Bloklangan mijozga savdo va buyurtma qilib bo‘lmaydi (qarzini to‘lashi mumkin).'),
+            if (!c.isBlocked) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _reason,
+                maxLength: 200,
+                decoration: const InputDecoration(
+                    labelText: 'Sabab (ixtiyoriy)',
+                    hintText: 'masalan: qarzini to‘lamadi'),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Bekor qilish')),
+        FilledButton(
+          style: FilledButton.styleFrom(
+              backgroundColor: c.isBlocked ? AppColors.green : AppColors.danger),
+          onPressed: () => Navigator.pop(context, _reason.text),
+          child: Text(c.isBlocked ? 'Blokdan chiqarish' : 'Bloklash'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Bloklangan mijoz belgisi
+class _BlockedBadge extends StatelessWidget {
+  const _BlockedBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppColors.danger.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.danger.withValues(alpha: 0.6)),
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.block_rounded, size: 12, color: AppColors.danger),
+          SizedBox(width: 3),
+          Text('Bloklangan',
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.danger)),
         ],
       ),
     );

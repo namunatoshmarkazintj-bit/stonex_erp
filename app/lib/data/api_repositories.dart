@@ -1108,6 +1108,19 @@ class ApiCustomerRepository implements CustomerRepository {
     LocalImageStore.saveCustomerImage(id, null);
     await _api.delete('/customers/$id');
   }
+
+  @override
+  Future<Customer> blockCustomer(int id, {String? reason}) async {
+    final j = await _api.post('/customers/$id/block',
+        body: {if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim()});
+    return Customer.fromJson(j as Map<String, dynamic>);
+  }
+
+  @override
+  Future<Customer> unblockCustomer(int id) async {
+    final j = await _api.post('/customers/$id/unblock');
+    return Customer.fromJson(j as Map<String, dynamic>);
+  }
 }
 
 class ApiDeliveryRepository implements DeliveryRepository {

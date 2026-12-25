@@ -140,7 +140,7 @@ Manba: `backend/app/services/namuna_ai.py`, `backend/app/routers/ai.py`.
 
 <!-- AVTOMATIK QISM: BOSHI -->
 
-_Koddan avtomatik yig'ildi: 2026-12-24T17:37:16+00:00 (server versiyasi 4.0-unified). Qo'lda tahrirlamang — `python scripts/build_ai_knowledge.py` qayta yozadi._
+_Koddan avtomatik yig'ildi: 2026-12-25T09:37:31+00:00 (server versiyasi 4.0-unified). Qo'lda tahrirlamang — `python scripts/build_ai_knowledge.py` qayta yozadi._
 
 ### Modullar (17 ta)
 
@@ -163,7 +163,7 @@ Chek yaratish: mahsulot tanlash yoki QR skanerlash, miqdor (m2/dona/pachka), sor
 
 - **Menyu ruxsat kaliti:** `pos`
 - **Ekranlar:** `app/lib/ui/pos_screen.dart`, `app/lib/ui/stone_services_dialog.dart`, `app/lib/ui/receipt_dialog.dart`, `app/lib/ui/qr_scanner_screen.dart`
-- **Server routerlari:** sales, products, customers, settings (38 ta yo'l)
+- **Server routerlari:** sales, products, customers, settings (40 ta yo'l)
 - **Jadvallar:** sales, sale_items, payments, stock_movements, customers, notifications, sale_sync_keys
 - **Bog'liq bo'limlar:** Ombor, Mijozlar, Nasiyalar (mijozlar qarzi), Buyurtmalar, Moliya
 - Nasiya yoki buyurtma uchun mijoz majburiy (server 400 qaytaradi).
@@ -217,7 +217,7 @@ Mijoz kartasi: ism, telefon, pasport, rasm; xaridlar tarixi va qarzi.
 
 - **Menyu ruxsat kaliti:** `customers`
 - **Ekranlar:** `app/lib/ui/customers_screen.dart`
-- **Server routerlari:** customers (6 ta yo'l)
+- **Server routerlari:** customers (8 ta yo'l)
 - **Jadvallar:** customers, sales
 - **Bog'liq bo'limlar:** Savdolar (cheklar tarixi), Nasiyalar (mijozlar qarzi), AI Reklama Studio
 - Mijozni o'chirish faqat admin.
@@ -559,7 +559,7 @@ Ma'lumot: app_settings, ai_user_prefs. Manba: `backend/app/routers/settings.py, 
 - **Xarajat keskin oshishi:** tur bo'yicha oxirgi 30 kun vs oldingi 30 kun: +50% va kamida 100 000 so'm — ogohlantirish, +100% — jiddiy
 - **Haftalik:** «haftalik» = oxirgi 7 kun (Asosiy oyna kabi); «shu hafta» = dushanbadan bugungacha
 
-### API yo'llari (163 ta)
+### API yo'llari (165 ta)
 
 
 **auth**
@@ -624,6 +624,8 @@ Ma'lumot: app_settings, ai_user_prefs. Manba: `backend/app/routers/settings.py, 
 | GET | `/customers/{id}` | admin, boshliq, kassir, master |  |
 | POST | `/customers` | admin, boshliq, kassir, master |  |
 | PUT | `/customers/{id}` | admin, boshliq, kassir, master |  |
+| POST | `/customers/{id}/block` | admin, master | Mijozni bloklash: unga savdo va buyurtma qilib bo'lmaydi (faqat admin). |
+| POST | `/customers/{id}/unblock` | admin, master | Mijozni blokdan chiqarish (faqat admin). |
 | POST | `/customers/upload-image` | admin, boshliq, kassir, master |  |
 | DELETE | `/customers/{id}` | admin, master |  |
 
@@ -817,7 +819,7 @@ Ma'lumot: app_settings, ai_user_prefs. Manba: `backend/app/routers/settings.py, 
 - **products** (31 ustun): id, name, category, sku, qr_code, unit, dona_m2, thickness, tile_length, tile_width, box_pieces, box_m2, min_stock, price, cost_price, sort, has_sorts, color, price_sort1, price_sort1_5, price_sort2, reserved_qty, raw_material_id →products.id, waste_ratio, cutting_rate, image_url, stock, is_active, deleted_at, deleted_by_name, created_at
 - **stock_movements** (14 ustun): id, product_id →products.id, qty_delta, kind, ref_type, ref_id, note, created_by →users.id, created_at, unit_cost, supplier, payment_method, paid_amount, due_date
 - **purchase_payments** (6 ustun): id, movement_id →stock_movements.id, amount, method, created_by →users.id, created_at
-- **customers** (6 ustun): id, name, phone, passport, photo_url, created_at
+- **customers** (10 ustun): id, name, phone, passport, photo_url, created_at, is_blocked, blocked_reason, blocked_at, blocked_by_name
 - **sales** (18 ustun): id, customer_id →customers.id, cashier_id →users.id, total, total_cost, paid, currency_rate, paid_uzs, paid_usd, status, note, received_by_name, received_by_phone, delivery_type, receiver_doc_or_car, fulfilled_by_name, fulfilled_at, created_at
 - **sale_sync_keys** (2 ustun): offline_id, sale_id
 - **sale_items** (8 ustun): id, sale_id →sales.id, product_id →products.id, product_name, quantity, unit_price, unit_cost, line_total

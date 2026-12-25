@@ -315,6 +315,14 @@ class CustomerOut(ORM):
     total_spent: Decimal | None = None
     total_debt: Decimal | None = None
     sales_count: int | None = None
+    is_blocked: bool = False
+    blocked_reason: str | None = None
+    blocked_at: datetime | None = None
+    blocked_by_name: str | None = None
+
+
+class CustomerBlockIn(BaseModel):
+    reason: str | None = Field(default=None, max_length=500)
 
 
 # ---------- sales ----------

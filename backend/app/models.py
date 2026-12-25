@@ -154,6 +154,11 @@ class Customer(Base):
     passport: Mapped[str | None] = mapped_column(String(64), nullable=True)
     photo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    # Bloklangan mijozga savdo va buyurtma qilib bo'lmaydi (qarzini to'lashi mumkin)
+    is_blocked: Mapped[bool] = mapped_column(Boolean, default=False)
+    blocked_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    blocked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    blocked_by_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
 
     sales: Mapped[list["Sale"]] = relationship(back_populates="customer")
 

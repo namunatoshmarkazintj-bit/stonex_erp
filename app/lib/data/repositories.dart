@@ -80,6 +80,10 @@ abstract class CustomerRepository {
   Future<Customer> updateCustomer(Customer customer);
   Future<String> uploadCustomerImage(List<int> bytes, String filename);
   Future<void> deleteCustomer(int id);
+
+  /// Bloklash: mijozga savdo/buyurtma taqiqlanadi (faqat admin)
+  Future<Customer> blockCustomer(int id, {String? reason});
+  Future<Customer> unblockCustomer(int id);
 }
 
 abstract class FinanceRepository {

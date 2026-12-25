@@ -2730,7 +2730,34 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
     });
   }
 
+  /// Bloklangan mijozga savdo qilib bo'lmaydi (server ham tekshiradi)
+  String _blockedText(Customer c) =>
+      '«${c.name}» mijozi bloklangan: unga savdo qilib bo‘lmaydi'
+      '${c.blockedReason != null && c.blockedReason!.isNotEmpty ? ' (sabab: ${c.blockedReason})' : ''}.';
+
+  /// Tanlangan yoki ismi/telefoni yozilgan mijoz bloklanganmi
+  Customer? _blockedCustomer() {
+    final name = _name.text.trim().toLowerCase();
+    final phone = _phone.text.trim();
+    for (final c in _existingCustomers) {
+      if (!c.isBlocked) continue;
+      if (_selectedCustomerId != null) {
+        if (c.id == _selectedCustomerId) return c;
+        continue;
+      }
+      if ((phone.isNotEmpty && c.phone == phone) ||
+          (name.isNotEmpty && c.name.trim().toLowerCase() == name)) {
+        return c;
+      }
+    }
+    return null;
+  }
+
   void _selectCustomer(Customer c) {
+    if (c.isBlocked) {
+      setState(() => _error = _blockedText(c));
+      return;
+    }
     setState(() {
       _selectedCustomerId = c.id;
       _name.text = c.name;
@@ -2802,6 +2829,11 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
   }
 
   void _ok() {
+    final blocked = _blockedCustomer();
+    if (blocked != null) {
+      setState(() => _error = _blockedText(blocked));
+      return;
+    }
     final rate = context.read<CurrencyController>().usdRate;
     final paidUzsVal = (parseInput(_paidUzs.text) ?? 0.0).roundToDouble();
     final paidUsdVal = parseInput(_paidUsd.text) ?? 0.0;

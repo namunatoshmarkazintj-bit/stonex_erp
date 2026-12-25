@@ -3,7 +3,7 @@ import uuid
 from decimal import Decimal
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -11,8 +11,8 @@ from .. import models as m
 from .. import roles
 from ..config import settings
 from ..database import get_db
-from ..deps import require_roles
-from ..schemas import CustomerIn, CustomerOut
+from ..deps import get_client_ip, log_audit, require_roles
+from ..schemas import CustomerBlockIn, CustomerIn, CustomerOut
 from ..security import create_file_signature
 
 router = APIRouter(prefix="/customers", tags=["customers"])
@@ -72,6 +72,10 @@ def _to_out(c: m.Customer, stats: tuple[int, Decimal, Decimal] | None = None) ->
         total_spent=spent,
         total_debt=spent - paid,
         sales_count=count,
+        is_blocked=bool(getattr(c, "is_blocked", False)),
+        blocked_reason=c.blocked_reason,
+        blocked_at=c.blocked_at,
+        blocked_by_name=c.blocked_by_name,
     )
 
 
@@ -129,6 +133,53 @@ def update_customer(id: int, data: CustomerIn, db: Session = Depends(get_db), _:
     c.passport = data.passport.strip() if data.passport else None
     if data.photo_url is not None:
         c.photo_url = _sanitize_photo_url(data.photo_url)
+    db.commit()
+    db.refresh(c)
+    return _to_out(c, _sales_stats(db, id).get(id))
+
+
+_admins = require_roles(roles.ADMIN)
+
+
+@router.post("/{id}/block", response_model=CustomerOut)
+def block_customer(
+    id: int,
+    data: CustomerBlockIn,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: m.User = Depends(_admins),
+):
+    """Mijozni bloklash: unga savdo va buyurtma qilib bo'lmaydi (faqat admin)."""
+    c = db.get(m.Customer, id)
+    if not c:
+        raise HTTPException(404, "Mijoz topilmadi")
+    c.is_blocked = True
+    c.blocked_reason = (data.reason or "").strip() or None
+    c.blocked_at = m.get_server_now()
+    c.blocked_by_name = user.full_name or user.username
+    log_audit(db, action="customer_block", actor=user, target=c.name[:128],
+              ip=get_client_ip(request), details=c.blocked_reason)
+    db.commit()
+    db.refresh(c)
+    return _to_out(c, _sales_stats(db, id).get(id))
+
+
+@router.post("/{id}/unblock", response_model=CustomerOut)
+def unblock_customer(
+    id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: m.User = Depends(_admins),
+):
+    """Mijozni blokdan chiqarish (faqat admin)."""
+    c = db.get(m.Customer, id)
+    if not c:
+        raise HTTPException(404, "Mijoz topilmadi")
+    c.is_blocked = False
+    c.blocked_reason = None
+    c.blocked_at = None
+    c.blocked_by_name = None
+    log_audit(db, action="customer_unblock", actor=user, target=c.name[:128], ip=get_client_ip(request))
     db.commit()
     db.refresh(c)
     return _to_out(c, _sales_stats(db, id).get(id))

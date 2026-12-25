@@ -154,6 +154,15 @@ def ensure_migrations():
                 conn.execute(text("ALTER TABLE customers ADD COLUMN passport VARCHAR(64) NULL"))
             if "photo_url" not in c_columns:
                 conn.execute(text("ALTER TABLE customers ADD COLUMN photo_url MEDIUMTEXT NULL"))
+            if "is_blocked" not in c_columns:
+                conn.execute(text("ALTER TABLE customers ADD COLUMN is_blocked BOOLEAN DEFAULT FALSE"))
+                conn.execute(text("UPDATE customers SET is_blocked = FALSE WHERE is_blocked IS NULL"))
+            if "blocked_reason" not in c_columns:
+                conn.execute(text("ALTER TABLE customers ADD COLUMN blocked_reason TEXT NULL"))
+            if "blocked_at" not in c_columns:
+                conn.execute(text("ALTER TABLE customers ADD COLUMN blocked_at TIMESTAMP NULL"))
+            if "blocked_by_name" not in c_columns:
+                conn.execute(text("ALTER TABLE customers ADD COLUMN blocked_by_name VARCHAR(128) NULL"))
     if "sales" in table_names:
         s_columns = [c["name"] for c in inspector.get_columns("sales")]
         with engine.begin() as conn:

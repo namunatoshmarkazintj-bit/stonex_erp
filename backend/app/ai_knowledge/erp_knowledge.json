@@ -1,6 +1,6 @@
 {
  "schema_version": 2,
- "generated_at": "2026-12-24T17:37:16+00:00",
+ "generated_at": "2026-12-25T09:37:31+00:00",
  "server_version": "4.0-unified",
  "roles": [
   {
@@ -184,6 +184,8 @@
     "GET /customers/{id}",
     "POST /customers",
     "PUT /customers/{id}",
+    "POST /customers/{id}/block",
+    "POST /customers/{id}/unblock",
     "POST /customers/upload-image",
     "DELETE /customers/{id}",
     "POST /sales",
@@ -374,6 +376,8 @@
     "GET /customers/{id}",
     "POST /customers",
     "PUT /customers/{id}",
+    "POST /customers/{id}/block",
+    "POST /customers/{id}/unblock",
     "POST /customers/upload-image",
     "DELETE /customers/{id}"
    ]
@@ -1447,6 +1451,32 @@
      "admin",
      "boshliq",
      "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "customers",
+   "method": "POST",
+   "path": "/customers/{id}/block",
+   "summary": "Mijozni bloklash: unga savdo va buyurtma qilib bo'lmaydi (faqat admin).",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "customers",
+   "method": "POST",
+   "path": "/customers/{id}/unblock",
+   "summary": "Mijozni blokdan chiqarish (faqat admin).",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
      "master"
     ]
    }
@@ -3766,6 +3796,34 @@
      "name": "created_at",
      "type": "DATETIME",
      "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "is_blocked",
+     "type": "BOOLEAN",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "blocked_reason",
+     "type": "TEXT",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "blocked_at",
+     "type": "DATETIME",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "blocked_by_name",
+     "type": "VARCHAR(128)",
+     "nullable": true,
      "primary_key": false,
      "fk": []
     }
@@ -6691,11 +6749,11 @@
   }
  ],
  "stats": {
-  "api": 163,
+  "api": 165,
   "tables": 35,
   "modules": 17,
   "domains": 12
  },
- "fingerprint": "44062f6f4c923825",
+ "fingerprint": "75c906e4f324e777",
  "unverified": []
 }

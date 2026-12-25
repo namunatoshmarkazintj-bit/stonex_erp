@@ -817,6 +817,18 @@ class MockSalesRepository implements SalesRepository {
     double? serviceFee,
   }) async {
     if (lines.isEmpty) throw ApiException('Savat bo‘sh', 400);
+    // Server kabi: bloklangan mijozga (tanlab yoki ism/telefon bilan) savdo yo'q
+    final nameQ = customerName?.trim().toLowerCase() ?? '';
+    final phoneQ = customerPhone?.trim() ?? '';
+    for (final c in _s.customers) {
+      final same = (customerId != null && c.id == customerId) ||
+          (customerId == null &&
+              ((phoneQ.isNotEmpty && c.phone == phoneQ) ||
+                  (nameQ.isNotEmpty && c.name.toLowerCase() == nameQ)));
+      if (same && c.isBlocked) {
+        throw ApiException('«${c.name}» mijozi bloklangan: unga savdo qilib bo‘lmaydi.', 400);
+      }
+    }
     final isOrder = status == 'order';
     if (isOrder && (customerName == null || customerName.trim().isEmpty)) {
       throw ApiException(
@@ -2333,6 +2345,36 @@ class MockCustomerRepository implements CustomerRepository {
       _s.customers.removeAt(idx);
     }
   }
+
+  Customer _setBlocked(int id, bool blocked, String? reason) {
+    final idx = _s.customers.indexWhere((x) => x.id == id);
+    if (idx < 0) throw ApiException('Mijoz topilmadi', 404);
+    final c = _s.customers[idx];
+    final next = Customer(
+      id: c.id,
+      name: c.name,
+      phone: c.phone,
+      passport: c.passport,
+      photoUrl: c.photoUrl,
+      createdAt: c.createdAt,
+      totalSpent: c.totalSpent,
+      totalDebt: c.totalDebt,
+      salesCount: c.salesCount,
+      isBlocked: blocked,
+      blockedReason: blocked ? reason : null,
+      blockedAt: blocked ? DateTime.now() : null,
+      blockedByName: blocked ? 'Xo‘jayin' : null,
+    );
+    _s.customers[idx] = next;
+    return next;
+  }
+
+  @override
+  Future<Customer> blockCustomer(int id, {String? reason}) async =>
+      _setBlocked(id, true, reason);
+
+  @override
+  Future<Customer> unblockCustomer(int id) async => _setBlocked(id, false, null);
 }
 
 class MockDeliveryRepository implements DeliveryRepository {
