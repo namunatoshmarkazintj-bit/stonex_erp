@@ -134,8 +134,10 @@ def list_transactions(
     if date_to:
         stmt_exp = stmt_exp.where(m.Expense.created_at <= datetime.combine(date_to, time.max))
     if real_type == "expense":
-        # Mijozga qaytarilgan pul ham kassadan chiqim sifatida ko'rinadi
-        stmt_exp = stmt_exp.where(m.Expense.type.in_(("expense", "refund")))
+        # Mijozga qaytarilgan pul chiqim emas: u savdo tushumidan ayiriladi (pastda)
+        stmt_exp = stmt_exp.where(m.Expense.type == "expense")
+    elif real_type == "income":
+        stmt_exp = stmt_exp.where(m.Expense.type.in_(("income", "refund")))
     elif real_type:
         stmt_exp = stmt_exp.where(m.Expense.type == real_type)
     if real_cat:
@@ -144,12 +146,14 @@ def list_transactions(
     expenses = db.scalars(stmt_exp.order_by(m.Expense.created_at.desc()).limit(limit)).all()
     for e in expenses:
         user_name = e.creator.full_name if e.creator else "Boshqaruvchi"
+        is_refund = e.type == "refund"
         items.append(
             FinanceTransactionOut(
                 id=e.id,
-                type="expense" if e.type == "refund" else (e.type or "expense"),
+                # Qaytarilgan pul: savdo tushumidan ayiriladigan manfiy kirim
+                type="income" if is_refund else (e.type or "expense"),
                 category=e.category,
-                amount=e.amount,
+                amount=-e.amount if is_refund else e.amount,
                 payment_method=e.payment_method or "cash",
                 note=e.note,
                 date=e.created_at,

@@ -229,7 +229,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
       final t = _transactions[i];
       final dt =
           '${t.date.day.toString().padLeft(2, '0')}.${t.date.month.toString().padLeft(2, '0')}.${t.date.year} ${t.date.hour.toString().padLeft(2, '0')}:${t.date.minute.toString().padLeft(2, '0')}';
-      final typeStr = t.isIncome ? 'Kirim' : 'Chiqim';
+      final typeStr = t.isIncome ? (t.amount < 0 ? 'Qaytarilgan' : 'Kirim') : 'Chiqim';
       final methodStr = t.paymentMethod == 'cash'
           ? 'Naqd'
           : (t.paymentMethod == 'card' ? 'Karta' : 'Bank');
@@ -3312,7 +3312,9 @@ class _FinanceScreenState extends State<FinanceScreen> {
                   height: 1, thickness: 0.8, color: context.borderColor),
               itemBuilder: (context, idx) {
                 final t = filtered[idx];
-                final isInc = t.isIncome;
+                // Mijozga qaytarilgan pul: savdodan ayiriladigan manfiy kirim
+                final isRefund = t.isIncome && t.amount < 0;
+                final isInc = t.isIncome && !isRefund;
                 final dt =
                     '${t.date.day.toString().padLeft(2, '0')}.${t.date.month.toString().padLeft(2, '0')}.${t.date.year} ${t.date.hour.toString().padLeft(2, '0')}:${t.date.minute.toString().padLeft(2, '0')}';
                 final methodLabel = t.paymentMethod == 'cash'
@@ -3336,9 +3338,11 @@ class _FinanceScreenState extends State<FinanceScreen> {
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Icon(
-                          isInc
-                              ? Icons.arrow_downward_rounded
-                              : Icons.arrow_upward_rounded,
+                          isRefund
+                              ? Icons.undo_rounded
+                              : (isInc
+                                  ? Icons.arrow_downward_rounded
+                                  : Icons.arrow_upward_rounded),
                           color: isInc
                               ? const Color(0xFF10B981)
                               : const Color(0xFFEF4444),
@@ -3399,7 +3403,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Text(
-                            '${isInc ? '+' : '-'} ${money(t.amount)}',
+                            '${isInc ? '+' : '-'} ${money(t.amount.abs())}',
                             style: TextStyle(
                               fontSize: 14.5,
                               fontWeight: FontWeight.w900,

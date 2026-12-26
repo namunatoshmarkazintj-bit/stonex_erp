@@ -64,9 +64,12 @@ class RefundsTest(unittest.TestCase):
         self.assertAlmostEqual(float(after["revenue"]), float(before["revenue"]), places=2)
         self.assertAlmostEqual(float(after["cogs"]), float(before["cogs"]), places=2)
         self.assertAlmostEqual(float(after["refunds"]) - float(before["refunds"]), 300, places=2)
+        # Qaytarilgan pul chiqim emas: jurnalda savdo tushumidan ayiriladigan manfiy kirim
         tx = self.c.get("/finance/transactions?type=expense", headers=self.h).json()
-        self.assertTrue(any(t["category"] == "Mijozga qaytarilgan pul" and f"#{sid}" in (t["note"] or "")
-                            for t in tx))
+        self.assertFalse(any(t["category"] == "Mijozga qaytarilgan pul" for t in tx))
+        tx = self.c.get("/finance/transactions?type=income", headers=self.h).json()
+        mine = [t for t in tx if t["category"] == "Mijozga qaytarilgan pul" and f"#{sid}" in (t["note"] or "")]
+        self.assertEqual([(t["type"], float(t["amount"])) for t in mine], [("income", -300.0)])
 
         # Tiklanganda qaytarilgan pul yozuvi o'chadi va tannarx qaytadi
         r = self.c.post(f"/sales/{sid}/restore", headers=self.h)
