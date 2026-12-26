@@ -45,6 +45,13 @@ def record_refund(db: Session, sale: m.Sale, amount: Decimal, kind: str, user: m
     return e
 
 
+def returned_cash(db: Session, sale_id: int) -> Decimal:
+    """Chekdan tovar qaytarilganda (bekor qilish emas) mijozga berilgan pul."""
+    total = db.scalar(select(func.coalesce(func.sum(m.Expense.amount), 0)).where(
+        m.Expense.type == REFUND_TYPE, m.Expense.note.like(f"%{_marker('return', sale_id)}%")))
+    return Decimal(str(total or 0))
+
+
 def remove_cancel_refunds(db: Session, sale_id: int) -> None:
     """Bekor qilish tiklanganda o'sha bekor qilishdagi qaytarilgan pul yozuvi o'chiriladi."""
     for kind in ("cancel", "backfill"):

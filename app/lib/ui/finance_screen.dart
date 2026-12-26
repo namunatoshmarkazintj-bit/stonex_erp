@@ -3152,6 +3152,46 @@ class _FinanceScreenState extends State<FinanceScreen> {
     );
   }
 
+  bool _isAdmin(BuildContext context) =>
+      context.read<AuthController?>()?.user?.role == Role.admin;
+
+  /// Xato kiritilgan kirim/chiqimni o'chirish: tasdiqlash so'raladi, serverda iz (bildirishnoma) qoladi
+  Future<void> _deleteTransaction(FinanceTransaction t) async {
+    final kind = t.isIncome ? 'kirim' : 'chiqim';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Bu $kind o‘chirilsinmi?'),
+        content: Text(
+            '${t.category} — ${money(t.amount.abs())}\n${t.note ?? ''}\n\nO‘chirilgan yozuvni qaytarib bo‘lmaydi. '
+            'Kim o‘chirgani bildirishnomalarda saqlanadi.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Yo‘q')),
+          FilledButton(
+            style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444)),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('O‘chirish'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await context.read<AppRepositories>().finance.deleteTransaction(t.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${t.category} o‘chirildi')));
+      await _loadData();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('O‘chirib bo‘lmadi: $e')));
+    }
+  }
+
   // TAB 2: KIRIM-CHIQIMLAR JURNALI
   Widget _buildTransactionsTab(BuildContext context, bool isDark) {
     final query = _searchCtrl.text.trim().toLowerCase();
@@ -3418,6 +3458,14 @@ class _FinanceScreenState extends State<FinanceScreen> {
                                   fontSize: 11, color: context.mutedColor)),
                         ],
                       ),
+                      // Faqat qo'lda kiritilgan yozuvni admin o'chira oladi
+                      if (t.isManual && _isAdmin(context))
+                        IconButton(
+                          tooltip: 'O‘chirish',
+                          onPressed: () => _deleteTransaction(t),
+                          icon: const Icon(Icons.delete_outline_rounded,
+                              size: 20, color: Color(0xFFEF4444)),
+                        ),
                     ],
                   ),
                 );

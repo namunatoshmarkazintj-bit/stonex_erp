@@ -1738,6 +1738,10 @@ class FinanceTransaction {
   final DateTime date;
   final String? createdByName;
 
+  /// 'expense' — qo'lda kiritilgan kirim/chiqim (admin o'chira oladi),
+  /// 'refund' — mijozga qaytarilgan pul, 'payment' — chek to'lovi
+  final String? source;
+
   const FinanceTransaction({
     required this.id,
     required this.type,
@@ -1747,10 +1751,12 @@ class FinanceTransaction {
     this.note,
     required this.date,
     this.createdByName,
+    this.source,
   });
 
   bool get isIncome => type == 'income';
   bool get isExpense => type == 'expense';
+  bool get isManual => source == 'expense';
 
   factory FinanceTransaction.fromJson(Map<String, dynamic> j) =>
       FinanceTransaction(
@@ -1762,6 +1768,7 @@ class FinanceTransaction {
         note: j['note']?.toString(),
         date: parseDate(j['date']) ?? DateTime.now(),
         createdByName: j['created_by_name']?.toString(),
+        source: j['source']?.toString(),
       );
 
   Map<String, dynamic> toJson() => {

@@ -184,7 +184,8 @@ class Sale(Base):
     fulfilled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # Topshirilgan vaqt
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
-    items: Mapped[list["SaleItem"]] = relationship(cascade="all, delete-orphan")
+    # Qatorlar chekdagi tartibda: qaytarishda qator raqami (line) shu tartibga tayanadi
+    items: Mapped[list["SaleItem"]] = relationship(cascade="all, delete-orphan", order_by="SaleItem.id")
     payments: Mapped[list["Payment"]] = relationship(cascade="all, delete-orphan")
     customer: Mapped["Customer | None"] = relationship(back_populates="sales")
     cashier: Mapped["User"] = relationship()

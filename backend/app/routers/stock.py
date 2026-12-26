@@ -202,18 +202,27 @@ def adjust(data: AdjustIn, db: Session = Depends(get_db), admin: m.User = Depend
 def _remove_movements(db: Session, mvs) -> None:
     """Harakatlarni o'chiradi va products.stock ni moslaydi. Qoldiq manfiy bo'lsa hech narsa o'chirilmaydi."""
     totals: dict[int, Decimal] = {}
+    # O'chirilayotgan xaridlar qiymati: o'rtacha tannarx xaridgacha bo'lgan holatga qaytariladi
+    values: dict[int, Decimal] = {}
     for mv in mvs:
         totals[mv.product_id] = totals.get(mv.product_id, Decimal(0)) + mv.qty_delta
+        if mv.kind == m.MV_PURCHASE and mv.unit_cost is not None:
+            values[mv.product_id] = values.get(mv.product_id, Decimal(0)) + mv.qty_delta * mv.unit_cost
     short = []
     for pid, total in sorted(totals.items()):
         # Qulf olingandan keyingi eng so'nggi qoldiqni o'qiymiz
         p = db.get(m.Product, pid, with_for_update=True, populate_existing=True)
         if p is None:
             continue
-        new_stock = (p.stock or Decimal(0)) - total
+        old_stock = p.stock or Decimal(0)
+        new_stock = old_stock - total
         if new_stock < 0 and total > 0:
             short.append(f"{p.name} (qoldiq {p.stock}, kirim {total})")
         else:
+            if pid in values and new_stock > 0:
+                value = old_stock * (p.cost_price or Decimal(0)) - values[pid]
+                if value >= 0:
+                    p.cost_price = q2(value / new_stock)
             p.stock = new_stock
     if short:
         db.rollback()
@@ -360,6 +369,9 @@ def delete_movement(
     mv = db.get(m.StockMovement, movement_id)
     if mv is None:
         raise HTTPException(404, "Harakat topilmadi")
+    if mv.ref_type == "sale" or mv.kind in (m.MV_SALE, m.MV_RETURN):
+        # Chek harakati chekdan alohida o'chsa, ombor chek bilan mos kelmay qoladi
+        raise HTTPException(400, "Chekka tegishli harakatni o'chirib bo'lmaydi: chekni bekor qiling yoki qaytarish qiling")
     title = "Xarid o‘chirildi" if mv.kind == m.MV_PURCHASE else "Ombor harakati o‘chirildi"
     summary = _purchase_summary([mv])
     _remove_movements(db, [mv])

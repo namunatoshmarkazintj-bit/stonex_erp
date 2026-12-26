@@ -1138,7 +1138,7 @@ class MockSalesRepository implements SalesRepository {
   @override
   Future<SaleResult> returnSale(
     int saleId, {
-    required List<({int productId, double quantity})> items,
+    required List<({int productId, double quantity, int? line})> items,
     String? reason,
     bool force = false,
   }) async {
@@ -1159,14 +1159,22 @@ class MockSalesRepository implements SalesRepository {
       throw ApiException(
           'Ushbu savdo allaqachon bekor qilingan yoki qaytarilgan', 400);
     }
+    if (sale.status == 'order') {
+      throw ApiException(
+          'Buyurtma hali topshirilmagan: qaytarish emas, bekor qilishdan foydalaning', 400);
+    }
 
     double totalRefund = 0;
     final updatedItems = List<SaleItemRecord>.from(sale.items);
 
     for (final ret in items) {
       if (ret.quantity <= 0) continue;
-      final itemIdx =
-          updatedItems.indexWhere((it) => it.productId == ret.productId);
+      final line = ret.line;
+      final itemIdx = (line != null &&
+              line < updatedItems.length &&
+              updatedItems[line].productId == ret.productId)
+          ? line
+          : updatedItems.indexWhere((it) => it.productId == ret.productId);
       if (itemIdx < 0) {
         throw ApiException('Mahsulot ushbu chekda topilmadi', 400);
       }
@@ -1333,9 +1341,15 @@ class MockFinanceRepository implements FinanceRepository {
       note: tx.note,
       date: tx.date,
       createdByName: 'Admin',
+      source: 'expense',
     );
     _s.financeTransactions.insert(0, created);
     return created;
+  }
+
+  @override
+  Future<void> deleteTransaction(int id) async {
+    _s.financeTransactions.removeWhere((t) => t.id == id);
   }
 
   @override

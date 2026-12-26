@@ -523,7 +523,11 @@ def restore_cancelled(db: Session, user: m.User, sale_id: int) -> m.Sale:
                              ref_type="sale", ref_id=sale.id, user_id=user.id,
                              note=f"Chek #{sale.id} tiklandi")
         items_total = sum((it.line_total or Decimal(0) for it in sale.items), Decimal(0))
-        paid_total = sum((pm.amount or Decimal(0) for pm in sale.payments), Decimal(0))
+        from .refunds import returned_cash
+        # Bekor qilishdan oldingi qisman qaytarishda mijozga berilgan pul to'lovlardan ayiriladi,
+        # aks holda tiklangan chek summasi qaytgan tovar narxiga oshib ketadi
+        paid_total = max(Decimal(0), sum((pm.amount or Decimal(0) for pm in sale.payments), Decimal(0))
+                         - returned_cash(db, sale.id))
         # Xizmat haqi alohida saqlanmaydi: to'lovlar qatorlardan ko'p bo'lsa, summa to'lovlar bo'yicha olinadi
         sale.total = q2(max(items_total, paid_total))
         sale.paid = q2(paid_total)
@@ -575,8 +579,14 @@ def process_return(db: Session, user: m.User, sale_id: int, return_items: list, 
 
     if sale.status in ("cancelled", "returned"):
         raise HTTPException(400, "Ushbu savdo allaqachon bekor qilingan yoki to‘liq qaytarilgan")
+    if sale.status == "order":
+        # Buyurtma tovari hali ombordan chiqmagan: "qaytarish" omborga yo'q tovar qo'shib yuborardi
+        raise HTTPException(400, "Buyurtma hali topshirilmagan: qaytarish emas, bekor qilishdan foydalaning")
 
-    sale_item_map = {item.product_id: item for item in sale.items}
+    # Bir mahsulot chekda bir necha qatorda bo'lishi mumkin (har xil sort yoki narx)
+    sale_item_map: dict[int, list] = {}
+    for item in sale.items:
+        sale_item_map.setdefault(item.product_id, []).append(item)
     total_refund = Decimal(0)
     total_cost_refund = Decimal(0)
 
@@ -589,30 +599,34 @@ def process_return(db: Session, user: m.User, sale_id: int, return_items: list, 
 
         if p_id not in sale_item_map:
             raise HTTPException(400, f"Mahsulot (ID: {p_id}) ushbu chekda topilmadi")
-        s_item = sale_item_map[p_id]
+        line = getattr(ret, "line", None) if not isinstance(ret, dict) else ret.get("line")
+        if line is not None:
+            if line >= len(sale.items) or sale.items[line].product_id != p_id:
+                raise HTTPException(400, f"Chekda {line + 1}-qator bu mahsulotga tegishli emas")
+            s_items = [sale.items[line]]
+        else:
+            s_items = [it for it in sale_item_map[p_id] if it.quantity > 0]
+        sold_qty = sum((it.quantity for it in s_items), Decimal(0))
 
         # 2. Toshga ishlov berilgan / kesilgan tosh tekshiruvi
-        p_name = s_item.product_name
-        if is_stone_processed(p_name) and not force:
+        for it in s_items:
+            if is_stone_processed(it.product_name) and not force:
+                raise HTTPException(
+                    400,
+                    f"'{it.product_name}' maxsus razmerda kesib/ishlov berilgan! Kesilgan kafellar qaytarib olinmaydi.",
+                )
+
+        if qty > sold_qty:
             raise HTTPException(
                 400,
-                f"'{p_name}' maxsus razmerda kesib/ishlov berilgan! Kesilgan kafellar qaytarib olinmaydi.",
+                f"Qaytarish miqdori ({qty}) sotilgan miqdordan ({sold_qty}) ko‘p bo‘lishi mumkin emas",
             )
-
-        if qty > s_item.quantity:
-            raise HTTPException(
-                400,
-                f"Qaytarish miqdori ({qty}) sotilgan miqdordan ({s_item.quantity}) ko‘p bo‘lishi mumkin emas",
-            )
-
-        line_refund = qty * s_item.unit_price
-        total_refund += line_refund
 
         # Omborga qaytarish (MV_RETURN = 'return'); xizmat omborga qaytmaydi
-        if not _is_service_id(db, s_item.product_id):
+        if not _is_service_id(db, p_id):
             add_movement(
                 db,
-                product_id=s_item.product_id,
+                product_id=p_id,
                 qty_delta=qty,
                 kind=m.MV_RETURN,
                 ref_type="sale",
@@ -621,10 +635,18 @@ def process_return(db: Session, user: m.User, sale_id: int, return_items: list, 
                 user_id=user.id,
             )
 
-        s_item.quantity -= qty
-        s_item.line_total = s_item.quantity * s_item.unit_price
-        # Qaytgan tovar tannarxi ham savdo tannarxidan chiqariladi, aks holda foyda kam ko'rinadi
-        total_cost_refund += q2(qty * (s_item.unit_cost or Decimal(0)))
+        # Miqdor qatorlarga chekdagi tartibda taqsimlanadi
+        left = qty
+        for s_item in s_items:
+            if left <= 0:
+                break
+            take = min(left, s_item.quantity)
+            total_refund += take * s_item.unit_price
+            s_item.quantity -= take
+            s_item.line_total = s_item.quantity * s_item.unit_price
+            # Qaytgan tovar tannarxi ham savdo tannarxidan chiqariladi, aks holda foyda kam ko'rinadi
+            total_cost_refund += q2(take * (s_item.unit_cost or Decimal(0)))
+            left -= take
 
     if total_refund <= Decimal(0):
         raise HTTPException(400, "Qaytarish uchun kamida bitta mahsulot miqdori tanlanishi kerak")

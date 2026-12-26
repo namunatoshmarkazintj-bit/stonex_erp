@@ -176,7 +176,7 @@ void main() {
     // 2. Butun plitadan 4 dona qaytarish (muddat ichida) -> muvaffaqiyatli
     final updated1 = await salesRepo.returnSale(
       sale1.id,
-      items: [(productId: pWhole.id, quantity: 4)],
+      items: [(productId: pWhole.id, quantity: 4, line: null)],
       reason: 'Ortib qolgan butun plitalar',
     );
     expect(updated1.status, 'partially_returned');
@@ -193,7 +193,7 @@ void main() {
       paidAmount: 200000,
     );
     expect(
-      () => salesRepo.returnSale(saleCut.id, items: [(productId: pWhole.id, quantity: 1)]),
+      () => salesRepo.returnSale(saleCut.id, items: [(productId: pWhole.id, quantity: 1, line: null)]),
       throwsA(isA<Exception>()),
     );
 
@@ -204,7 +204,7 @@ void main() {
     );
     s.sales.add(MockSaleEntry(result: oldSale, cost: 400000));
     expect(
-      () => salesRepo.returnSale(9999, items: [(productId: pWhole.id, quantity: 1)]),
+      () => salesRepo.returnSale(9999, items: [(productId: pWhole.id, quantity: 1, line: null)]),
       throwsA(isA<Exception>()),
     );
   });
@@ -682,7 +682,7 @@ void main() {
     // 2.88 m2 (2 pachka) qaytarish
     final retResult = await salesRepo.returnSale(
       sale.id,
-      items: [(productId: tile.id, quantity: 2.88)],
+      items: [(productId: tile.id, quantity: 2.88, line: null)],
       reason: '2 pachka ortib qoldi',
     );
     expect(retResult.total, 770000 - 288000);
@@ -704,7 +704,7 @@ void main() {
     expect(
       () => salesRepo.returnSale(
         saleCut.id,
-        items: [(productId: tile.id, quantity: 1)],
+        items: [(productId: tile.id, quantity: 1, line: null)],
         force: false,
       ),
       throwsA(isA<Exception>()),
@@ -713,7 +713,7 @@ void main() {
     // Majburlab tanlanganda (force = true) muvaffaqiyatli qaytishi kerak
     final forcedRet = await salesRepo.returnSale(
       saleCut.id,
-      items: [(productId: tile.id, quantity: 1)],
+      items: [(productId: tile.id, quantity: 1, line: null)],
       force: true,
       reason: 'Rahbar ruxsati bilan',
     );

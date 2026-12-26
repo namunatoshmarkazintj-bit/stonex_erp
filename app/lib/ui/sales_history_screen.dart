@@ -1011,7 +1011,8 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                     icon: const Icon(Icons.restore_rounded, size: 16),
                     label: const Text('Tiklash', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
                   ),
-                if (sale.status != 'cancelled' && sale.status != 'returned' && sale.total > 0)
+                // Topshirilmagan buyurtma ombordan chiqmagan: uni qaytarib bo'lmaydi, faqat bekor qilinadi
+                if (sale.status != 'cancelled' && sale.status != 'returned' && sale.status != 'order' && sale.total > 0)
                   OutlinedButton.icon(
                     onPressed: () => ReturnProductDialog.show(context, sale, onSuccess: _loadSales),
                     style: OutlinedButton.styleFrom(

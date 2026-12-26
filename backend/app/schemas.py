@@ -359,6 +359,8 @@ class SaleIn(BaseModel):
 class SaleReturnItemIn(BaseModel):
     product_id: int
     quantity: Decimal = Field(gt=0)
+    # Chekdagi qator raqami (0 dan): bir mahsulot bir necha qatorda bo'lsa aynan shu qatordan qaytadi
+    line: int | None = Field(default=None, ge=0)
 
 
 class SaleReturnIn(BaseModel):
@@ -498,6 +500,8 @@ class FinanceTransactionOut(BaseModel):
     note: str | None = None
     date: datetime
     created_by_name: str | None = None
+    # expense: qo'lda kiritilgan kirim/chiqim (o'chirsa bo'ladi), refund: qaytarilgan pul, payment: chek to'lovi
+    source: str | None = None
 
 
 class MonthStats(BaseModel):

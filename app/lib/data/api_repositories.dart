@@ -495,7 +495,7 @@ class ApiSalesRepository implements SalesRepository {
   @override
   Future<SaleResult> returnSale(
     int saleId, {
-    required List<({int productId, double quantity})> items,
+    required List<({int productId, double quantity, int? line})> items,
     String? reason,
     bool force = false,
   }) async {
@@ -505,6 +505,7 @@ class ApiSalesRepository implements SalesRepository {
           {
             'product_id': it.productId,
             'quantity': it.quantity,
+            if (it.line != null) 'line': it.line,
           }
       ],
       if (reason != null && reason.isNotEmpty) 'reason': reason,
@@ -545,6 +546,11 @@ class ApiFinanceRepository implements FinanceRepository {
   Future<FinanceTransaction> addTransaction(FinanceTransaction tx) async {
     final res = await _api.post('/finance/transactions', body: tx.toJson()) as Map<String, dynamic>;
     return FinanceTransaction.fromJson(res);
+  }
+
+  @override
+  Future<void> deleteTransaction(int id) async {
+    await _api.delete('/finance/transactions/$id');
   }
 
   @override

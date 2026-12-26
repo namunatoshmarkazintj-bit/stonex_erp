@@ -1,6 +1,6 @@
 {
  "schema_version": 2,
- "generated_at": "2026-12-26T18:01:39+00:00",
+ "generated_at": "2026-12-26T19:14:25+00:00",
  "server_version": "4.0.2-audit",
  "roles": [
   {
@@ -112,6 +112,7 @@
     "GET /expenses",
     "GET /finance/transactions",
     "POST /finance/transactions",
+    "DELETE /finance/transactions/{expense_id}",
     "GET /finance/monthly-comparison",
     "GET /finance/revenue-breakdown",
     "GET /finance/export",
@@ -512,6 +513,7 @@
     "GET /expenses",
     "GET /finance/transactions",
     "POST /finance/transactions",
+    "DELETE /finance/transactions/{expense_id}",
     "GET /finance/monthly-comparison",
     "GET /finance/revenue-breakdown",
     "GET /finance/export",
@@ -547,6 +549,7 @@
     "GET /expenses",
     "GET /finance/transactions",
     "POST /finance/transactions",
+    "DELETE /finance/transactions/{expense_id}",
     "GET /finance/monthly-comparison",
     "GET /finance/revenue-breakdown",
     "GET /finance/export",
@@ -1846,6 +1849,19 @@
      "admin",
      "boshliq",
      "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "finance",
+   "method": "DELETE",
+   "path": "/finance/transactions/{expense_id}",
+   "summary": "Xato kiritilgan kirim/chiqimni o'chirish (faqat admin). Qaytarilgan pul va chek to'lovlari",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
      "master"
     ]
    }
@@ -6779,11 +6795,11 @@
   }
  ],
  "stats": {
-  "api": 167,
+  "api": 168,
   "tables": 35,
   "modules": 17,
   "domains": 12
  },
- "fingerprint": "7b429413506ef0df",
+ "fingerprint": "b871ebf1056c2d53",
  "unverified": []
 }

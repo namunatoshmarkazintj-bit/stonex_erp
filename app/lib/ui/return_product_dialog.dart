@@ -40,8 +40,8 @@ class _ReturnProductDialogState extends State<ReturnProductDialog> {
     super.initState();
     _returnQuantities = {};
     for (final it in widget.sale.items) {
-      _returnQuantities[it.productId] = 0.0;
-      _qtyCtrls[it.productId] = TextEditingController(text: '0');
+      _returnQuantities[_k(it)] = 0.0;
+      _qtyCtrls[_k(it)] = TextEditingController(text: '0');
     }
     _loadProducts();
   }
@@ -54,7 +54,7 @@ class _ReturnProductDialogState extends State<ReturnProductDialog> {
         _productsById = {for (final p in prods) p.id: p};
         for (final it in widget.sale.items) {
           final p = _productsById[it.productId];
-          _selectedUnits.putIfAbsent(it.productId, () => p?.unit ?? 'm2');
+          _selectedUnits.putIfAbsent(_k(it), () => p?.unit ?? 'm2');
         }
       });
     } catch (_) {}
@@ -87,16 +87,20 @@ class _ReturnProductDialogState extends State<ReturnProductDialog> {
     return p?.unit == 'm2' ? 'm²' : (p?.unit ?? unit);
   }
 
-  void _setReturnBaseQty(int productId, double baseQty, double maxQty, {bool updateText = true}) {
+  /// Holat kaliti — chekdagi qator raqami: bir mahsulot bir necha qatorda bo'lsa (har xil sort/narx)
+  /// har biri alohida qaytariladi va pul o'sha qator narxida hisoblanadi.
+  int _k(SaleItemRecord it) => widget.sale.items.indexOf(it);
+
+  void _setReturnBaseQty(int line, double baseQty, double maxQty, {bool updateText = true}) {
     final clamped = baseQty.clamp(0.0, maxQty);
     final roundedBase = double.parse(clamped.toStringAsFixed(3));
-    _returnQuantities[productId] = roundedBase;
+    _returnQuantities[line] = roundedBase;
     if (updateText) {
-      final p = _productsById[productId];
-      final unit = _selectedUnits[productId] ?? p?.unit ?? 'm2';
+      final p = _productsById[widget.sale.items[line].productId];
+      final unit = _selectedUnits[line] ?? p?.unit ?? 'm2';
       final factor = _unitFactor(p, unit);
       final displayVal = factor > 0 ? roundedBase / factor : roundedBase;
-      final ctrl = _qtyCtrls[productId];
+      final ctrl = _qtyCtrls[line];
       if (ctrl != null) {
         final formatted = qty(double.parse(displayVal.toStringAsFixed(3)));
         ctrl.value = TextEditingValue(
@@ -114,8 +118,8 @@ class _ReturnProductDialogState extends State<ReturnProductDialog> {
   double get _totalRefund {
     double sum = 0;
     for (final it in widget.sale.items) {
-      if (it.isStoneProcessed && !_forcedCutReturnIds.contains(it.productId)) continue;
-      final q = _returnQuantities[it.productId] ?? 0.0;
+      if (it.isStoneProcessed && !_forcedCutReturnIds.contains(_k(it))) continue;
+      final q = _returnQuantities[_k(it)] ?? 0.0;
       sum += q * it.unitPrice;
     }
     return sum;
@@ -143,12 +147,12 @@ class _ReturnProductDialogState extends State<ReturnProductDialog> {
     });
 
     try {
-      final itemsToReturn = <({int productId, double quantity})>[];
+      final itemsToReturn = <({int productId, double quantity, int? line})>[];
       for (final it in widget.sale.items) {
-        if (it.isStoneProcessed && !_forcedCutReturnIds.contains(it.productId)) continue;
-        final q = _returnQuantities[it.productId] ?? 0.0;
+        if (it.isStoneProcessed && !_forcedCutReturnIds.contains(_k(it))) continue;
+        final q = _returnQuantities[_k(it)] ?? 0.0;
         if (q > 0) {
-          itemsToReturn.add((productId: it.productId, quantity: q));
+          itemsToReturn.add((productId: it.productId, quantity: q, line: _k(it)));
         }
       }
 
@@ -161,7 +165,7 @@ class _ReturnProductDialogState extends State<ReturnProductDialog> {
       }
 
       final hasForced = widget.sale.items.any(
-        (it) => it.isStoneProcessed && _forcedCutReturnIds.contains(it.productId) && (_returnQuantities[it.productId] ?? 0) > 0,
+        (it) => it.isStoneProcessed && _forcedCutReturnIds.contains(_k(it)) && (_returnQuantities[_k(it)] ?? 0) > 0,
       );
 
       final repo = context.read<AppRepositories>().sales;
@@ -469,8 +473,8 @@ class _ReturnProductDialogState extends State<ReturnProductDialog> {
   Widget _buildItemReturnCard(BuildContext context, SaleItemRecord it) {
     final isDark = context.isDark;
     final isCut = it.isStoneProcessed;
-    final isForced = _forcedCutReturnIds.contains(it.productId);
-    final selectedQty = _returnQuantities[it.productId] ?? 0.0;
+    final isForced = _forcedCutReturnIds.contains(_k(it));
+    final selectedQty = _returnQuantities[_k(it)] ?? 0.0;
 
     Color cardBg;
     Color borderColor;
@@ -550,8 +554,8 @@ class _ReturnProductDialogState extends State<ReturnProductDialog> {
                 InkWell(
                   onTap: () {
                     setState(() {
-                      _forcedCutReturnIds.remove(it.productId);
-                      _setReturnBaseQty(it.productId, 0.0, it.quantity);
+                      _forcedCutReturnIds.remove(_k(it));
+                      _setReturnBaseQty(_k(it), 0.0, it.quantity);
                     });
                   },
                   borderRadius: BorderRadius.circular(6),
@@ -600,9 +604,9 @@ class _ReturnProductDialogState extends State<ReturnProductDialog> {
             InkWell(
               onTap: () {
                 setState(() {
-                  _forcedCutReturnIds.add(it.productId);
-                  if ((_returnQuantities[it.productId] ?? 0) == 0) {
-                    _setReturnBaseQty(it.productId, it.quantity, it.quantity);
+                  _forcedCutReturnIds.add(_k(it));
+                  if ((_returnQuantities[_k(it)] ?? 0) == 0) {
+                    _setReturnBaseQty(_k(it), it.quantity, it.quantity);
                   }
                 });
               },
@@ -654,7 +658,7 @@ class _ReturnProductDialogState extends State<ReturnProductDialog> {
               builder: (context) {
                 final prod = _productsById[it.productId];
                 final baseUnit = prod?.unit ?? 'm2';
-                final currentUnit = _selectedUnits[it.productId] ?? baseUnit;
+                final currentUnit = _selectedUnits[_k(it)] ?? baseUnit;
                 final factor = _unitFactor(prod, currentUnit);
                 final availableUnits = <String>[
                   baseUnit,
@@ -662,7 +666,7 @@ class _ReturnProductDialogState extends State<ReturnProductDialog> {
                   if (prod != null && prod.hasPachka && baseUnit != 'pachka') 'pachka',
                 ];
                 final ctrl = _qtyCtrls.putIfAbsent(
-                  it.productId,
+                  _k(it),
                   () => TextEditingController(text: qty(selectedQty / (factor > 0 ? factor : 1))),
                 );
 
@@ -690,8 +694,8 @@ class _ReturnProductDialogState extends State<ReturnProductDialog> {
                             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             onSelected: (_) {
                               setState(() {
-                                _selectedUnits[it.productId] = u;
-                                _setReturnBaseQty(it.productId, selectedQty, it.quantity);
+                                _selectedUnits[_k(it)] = u;
+                                _setReturnBaseQty(_k(it), selectedQty, it.quantity);
                               });
                             },
                           );
@@ -740,7 +744,7 @@ class _ReturnProductDialogState extends State<ReturnProductDialog> {
                                       onPressed: selectedQty > 0
                                           ? () {
                                               setState(() {
-                                                _setReturnBaseQty(it.productId, selectedQty - factor, it.quantity);
+                                                _setReturnBaseQty(_k(it), selectedQty - factor, it.quantity);
                                               });
                                             }
                                           : null,
@@ -765,7 +769,7 @@ class _ReturnProductDialogState extends State<ReturnProductDialog> {
                                           final parsed = parseInput(val) ?? 0.0;
                                           setState(() {
                                             _setReturnBaseQty(
-                                              it.productId,
+                                              _k(it),
                                               parsed * factor,
                                               it.quantity,
                                               updateText: false,
@@ -781,7 +785,7 @@ class _ReturnProductDialogState extends State<ReturnProductDialog> {
                                       onPressed: selectedQty < it.quantity
                                           ? () {
                                               setState(() {
-                                                _setReturnBaseQty(it.productId, selectedQty + factor, it.quantity);
+                                                _setReturnBaseQty(_k(it), selectedQty + factor, it.quantity);
                                               });
                                             }
                                           : null,
@@ -799,7 +803,7 @@ class _ReturnProductDialogState extends State<ReturnProductDialog> {
                                 ),
                                 onPressed: () {
                                   setState(() {
-                                    _setReturnBaseQty(it.productId, it.quantity, it.quantity);
+                                    _setReturnBaseQty(_k(it), it.quantity, it.quantity);
                                   });
                                 },
                                 child: const Text('Barchasi', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),

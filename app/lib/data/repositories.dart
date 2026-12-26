@@ -67,7 +67,7 @@ abstract class SalesRepository {
   Future<SaleResult> restoreSale(int saleId);
   Future<SaleResult> returnSale(
     int saleId, {
-    required List<({int productId, double quantity})> items,
+    required List<({int productId, double quantity, int? line})> items,
     String? reason,
     bool force = false,
   });
@@ -96,6 +96,8 @@ abstract class FinanceRepository {
     int limit = 300,
   });
   Future<FinanceTransaction> addTransaction(FinanceTransaction tx);
+  /// Xato kiritilgan kirim/chiqimni o'chirish (faqat admin; qaytarilgan pul va chek to'lovi o'chmaydi)
+  Future<void> deleteTransaction(int id);
   Future<MonthlyComparison> monthlyComparison({
     DateTime? curDateFrom,
     DateTime? curDateTo,
