@@ -140,7 +140,7 @@ Manba: `backend/app/services/namuna_ai.py`, `backend/app/routers/ai.py`.
 
 <!-- AVTOMATIK QISM: BOSHI -->
 
-_Koddan avtomatik yig'ildi: 2026-12-26T13:45:49+00:00 (server versiyasi 4.0.1-purchases). Qo'lda tahrirlamang — `python scripts/build_ai_knowledge.py` qayta yozadi._
+_Koddan avtomatik yig'ildi: 2026-12-26T18:01:39+00:00 (server versiyasi 4.0.2-audit). Qo'lda tahrirlamang — `python scripts/build_ai_knowledge.py` qayta yozadi._
 
 ### Modullar (17 ta)
 
@@ -559,7 +559,7 @@ Ma'lumot: app_settings, ai_user_prefs. Manba: `backend/app/routers/settings.py, 
 - **Xarajat keskin oshishi:** tur bo'yicha oxirgi 30 kun vs oldingi 30 kun: +50% va kamida 100 000 so'm — ogohlantirish, +100% — jiddiy
 - **Haftalik:** «haftalik» = oxirgi 7 kun (Asosiy oyna kabi); «shu hafta» = dushanbadan bugungacha
 
-### API yo'llari (166 ta)
+### API yo'llari (167 ta)
 
 
 **auth**
@@ -733,6 +733,7 @@ Ma'lumot: app_settings, ai_user_prefs. Manba: `backend/app/routers/settings.py, 
 | Usul | Yo'l | Kim ishlata oladi | Izoh |
 |---|---|---|---|
 | POST | `/maintenance/recalc-return-costs` | admin, master | Qaytarilgan savdolarning tannarxini qolgan tovarlar bo'yicha qayta hisoblaydi. |
+| POST | `/maintenance/reset-all-data` | admin, master | Cheklar, to'lovlar, nasiyalar, chiqimlar, xaridlar, mijozlar, davomat, bildirishnomalarni |
 
 **studio**
 

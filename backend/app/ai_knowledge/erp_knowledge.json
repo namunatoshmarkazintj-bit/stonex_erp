@@ -1,7 +1,7 @@
 {
  "schema_version": 2,
- "generated_at": "2026-12-26T13:45:49+00:00",
- "server_version": "4.0.1-purchases",
+ "generated_at": "2026-12-26T18:01:39+00:00",
+ "server_version": "4.0.2-audit",
  "roles": [
   {
    "code": "master",
@@ -2318,6 +2318,19 @@
    "method": "POST",
    "path": "/maintenance/recalc-return-costs",
    "summary": "Qaytarilgan savdolarning tannarxini qolgan tovarlar bo'yicha qayta hisoblaydi.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "maintenance",
+   "method": "POST",
+   "path": "/maintenance/reset-all-data",
+   "summary": "Cheklar, to'lovlar, nasiyalar, chiqimlar, xaridlar, mijozlar, davomat, bildirishnomalarni",
    "access": {
     "level": "roles",
     "roles": [
@@ -6766,11 +6779,11 @@
   }
  ],
  "stats": {
-  "api": 166,
+  "api": 167,
   "tables": 35,
   "modules": 17,
   "domains": 12
  },
- "fingerprint": "b4881a16e0028256",
+ "fingerprint": "7b429413506ef0df",
  "unverified": []
 }
