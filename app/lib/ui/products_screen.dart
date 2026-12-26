@@ -992,27 +992,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                             ),
                                           ),
                                           // Kategoriya yorlig'i ko'rsatilmaydi
-                                          if (p.hasDona &&
-                                              p.donaM2Formatted.isNotEmpty) ...[
-                                            const SizedBox(width: 8),
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                      horizontal: 7,
-                                                      vertical: 2),
-                                              decoration: BoxDecoration(
-                                                color: context.pillColor,
-                                                borderRadius:
-                                                    BorderRadius.circular(10),
-                                              ),
-                                              child: Text(
-                                                  '1 dona = ${p.donaM2Formatted}',
-                                                  style: const TextStyle(
-                                                      fontSize: 10,
-                                                      fontWeight:
-                                                          FontWeight.w700)),
-                                            ),
-                                          ],
+                                          // Avval sort, keyin «1 dona = … m²»
                                           if (p.sortLabel.isNotEmpty) ...[
                                             const SizedBox(width: 8),
                                             Container(
@@ -1056,6 +1036,27 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                                       fontWeight:
                                                           FontWeight.w700,
                                                       color: AppColors.green)),
+                                            ),
+                                          ],
+                                          if (p.hasDona &&
+                                              p.donaM2Formatted.isNotEmpty) ...[
+                                            const SizedBox(width: 8),
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 7,
+                                                      vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: context.pillColor,
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                              ),
+                                              child: Text(
+                                                  '1 dona = ${p.donaM2Formatted}',
+                                                  style: const TextStyle(
+                                                      fontSize: 10,
+                                                      fontWeight:
+                                                          FontWeight.w700)),
                                             ),
                                           ],
                                           if (p.thickness != null) ...[
