@@ -166,7 +166,7 @@ def root():
         "title": brand.API_TITLE,
         "status": "online",
         "ping": "/ping",
-        "version": "4.0-unified",
+        "version": "4.0.1-purchases",
     }
 
 
