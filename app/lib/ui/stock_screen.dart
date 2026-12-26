@@ -7,7 +7,6 @@ import '../core/theme.dart';
 import '../data/repositories.dart';
 import '../domain/models.dart';
 import 'common.dart';
-import 'stock_audit_dialog.dart';
 
 class StockScreen extends StatefulWidget {
   const StockScreen({super.key, this.currentUser});
@@ -277,18 +276,6 @@ class _StockScreenState extends State<StockScreen> {
           return Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Kirim-chiqim tekshiruvi (faqat rahbariyat; hech narsani o'zgartirmaydi)
-              if (_isOwner) ...[
-                FloatingActionButton(
-                  heroTag: 'audit_btn',
-                  backgroundColor: context.cardColor,
-                  foregroundColor: context.inkColor,
-                  tooltip: 'Kirim-chiqim tekshiruvi',
-                  onPressed: () => StockAuditDialog.show(context),
-                  child: const Icon(Icons.fact_check_rounded),
-                ),
-                const SizedBox(width: 10),
-              ],
               if (isNarrow)
                 FloatingActionButton(
                   heroTag: 'adjust_btn',
@@ -1127,14 +1114,20 @@ class _StockScreenState extends State<StockScreen> {
           ),
           child: Row(
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: statusColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(14),
+              // Mahsulot rasmi (bosilsa kattalashadi); rasmi yo'q bo'lsa — bosh harf
+              GestureDetector(
+                onTap: () => showProductImagePreview(
+                  context,
+                  imageUrl: p.imageUrl,
+                  name: p.name,
+                  subtitle: 'Qoldiq: ${qty(p.stock)} ${p.unit}',
                 ),
-                child: Icon(Icons.layers_rounded, color: statusColor, size: 22),
+                child: ProductThumbnail(
+                  imageUrl: p.imageUrl,
+                  name: p.name,
+                  size: 52,
+                  borderRadius: 14,
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -1171,17 +1164,19 @@ class _StockScreenState extends State<StockScreen> {
                       spacing: 6,
                       runSpacing: 4,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: context.isDark ? const Color(0xFF22262B) : const Color(0xFFE2E8F0),
-                            borderRadius: BorderRadius.circular(6),
+                        // Kategoriya o'rniga mahsulot kodi
+                        if (p.sku.isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: context.isDark ? const Color(0xFF22262B) : const Color(0xFFE2E8F0),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              'Kod: ${p.sku}',
+                              style: TextStyle(color: context.mutedColor, fontSize: 10.5, fontWeight: FontWeight.w600),
+                            ),
                           ),
-                          child: Text(
-                            p.category ?? 'Material',
-                            style: TextStyle(color: context.mutedColor, fontSize: 10.5, fontWeight: FontWeight.w600),
-                          ),
-                        ),
                         if (sizeStr != null)
                           Text(
                             sizeStr,
