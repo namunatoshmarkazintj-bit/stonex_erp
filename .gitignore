@@ -31,3 +31,9 @@ apk/
 
 # Maxfiy hujjatlar (parollar) repozitoriyga yuklanmaydi
 CREDENTIALS_AND_HANDOVER.md
+
+# Haqiqiy server ma'lumotlari va jurnallar ochiq omborga tushmasin
+remote_*.json
+anomalies.json
+run*.log
+*.log

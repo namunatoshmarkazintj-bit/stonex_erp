@@ -369,15 +369,23 @@ def fulfill_order(db: Session, user: m.User, sale_id: int, fulfill_data: SaleFul
     if sale.status == "cancelled":
         raise HTTPException(400, "Bekor qilingan buyurtmani topshirib bo'lmaydi")
 
+    # Mahsulotlar AVVAL qulflanadi, keyin qoldiq tekshiriladi: bir vaqtda ikki buyurtma topshirilsa
+    # ikkinchisi birinchisi tugashini kutadi va qoldiq manfiyga tushmaydi
+    locked = lock_products(db, (it.product_id for it in sale.items))
+    need: dict[int, Decimal] = {}
     for it in sale.items:
-        if _is_service_id(db, it.product_id):
+        if is_service_product(locked.get(it.product_id)):
             continue
-        available = get_stock(db, it.product_id)
-        if it.quantity > available:
-            raise HTTPException(400, f"{it.product_name}: omborda yetarli emas (mavjud: {available})")
+        need[it.product_id] = need.get(it.product_id, Decimal(0)) + it.quantity
+    for pid, qty in need.items():
+        p = locked.get(pid)
+        available = _current_stock(db, p) if p is not None else Decimal(0)
+        if qty > available:
+            name = p.name if p is not None else f"#{pid}"
+            raise HTTPException(400, f"{name}: omborda yetarli emas (mavjud: {available})")
 
     for it in sale.items:
-        p = db.get(m.Product, it.product_id, with_for_update=True)
+        p = locked.get(it.product_id)
         if p and getattr(p, "reserved_qty", None):
             p.reserved_qty = max(Decimal(0), p.reserved_qty - it.quantity)
         if is_service_product(p):

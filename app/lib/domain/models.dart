@@ -1701,6 +1701,9 @@ class FinanceSummary {
       stockCostValue,
       refunds;
 
+  /// Tannarx ko'rish ruxsati yo'q: server tannarx va foydani bermagan (kartalar yashiriladi)
+  final bool costHidden;
+
   const FinanceSummary({
     required this.revenue,
     required this.cashCollected,
@@ -1712,6 +1715,7 @@ class FinanceSummary {
     this.stockValue = 0,
     this.stockCostValue = 0,
     this.refunds = 0,
+    this.costHidden = false,
   });
 
   factory FinanceSummary.fromJson(Map<String, dynamic> j) => FinanceSummary(
@@ -1725,6 +1729,7 @@ class FinanceSummary {
         refunds: parseNum(j['refunds']),
         stockValue: parseNum(j['stock_value']),
         stockCostValue: parseNum(j['stock_cost_value']),
+        costHidden: j['cost_hidden'] == true,
       );
 }
 

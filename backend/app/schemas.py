@@ -544,6 +544,8 @@ class FinanceSummary(BaseModel):
     receivables: Decimal  # umumiy qarzdorlik (nasiya)
     stock_value: Decimal = Decimal(0)  # ombordagi tovarlar qiymati (sotuv narxida)
     stock_cost_value: Decimal = Decimal(0)  # ombordagi tovarlar qiymati (tannarxda)
+    # True: foydalanuvchida tannarx ko'rish ruxsati yo'q, tannarx/foyda maydonlari 0 qilib berilgan
+    cost_hidden: bool = False
     refunds: Decimal = Decimal(0)  # mijozlarga qaytarilgan pul (bekor qilish / qaytarish)
 
 

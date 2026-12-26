@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from .. import brand
 from .. import models as m
 from .. import roles
 from ..database import get_db
@@ -32,6 +33,28 @@ _admin_or_cashier = require_roles(roles.ADMIN, roles.HEAD, roles.CASHIER)
 _admin = require_roles(roles.ADMIN)
 
 
+def _perm(db: Session, user: m.User, key: str) -> bool:
+    """Rollar oynasidagi ruxsat (admin va master hamisha ruxsatli: o'zini bloklab qo'ymasin)."""
+    if user.role in (roles.ADMIN, roles.MASTER):
+        return True
+    from .settings import has_permission
+    return has_permission(db, user, key)
+
+
+def _finance_access(db: Session = Depends(get_db), user: m.User = Depends(_admin_or_cashier)) -> m.User:
+    """Moliya bo'limi: rollar oynasida «Moliya» o'chirilgan bo'lsa server ham bermaydi."""
+    if not _perm(db, user, "finance"):
+        raise HTTPException(403, "Moliya bo'limiga ruxsatingiz yo'q")
+    return user
+
+
+def _summary_access(db: Session = Depends(get_db), user: m.User = Depends(_admin_or_cashier)) -> m.User:
+    """Qisqa moliya ko'rsatkichlari: Moliya yoki Asosiy oyna ruxsati bilan."""
+    if not (_perm(db, user, "finance") or _perm(db, user, "dashboard")):
+        raise HTTPException(403, "Moliya bo'limiga ruxsatingiz yo'q")
+    return user
+
+
 def _sum(db: Session, col, *conds) -> Decimal:
     return q2(db.scalar(select(func.coalesce(func.sum(col), 0)).where(*conds)) or 0)
 
@@ -41,7 +64,7 @@ def summary(
     date_from: date | None = None,
     date_to: date | None = None,
     db: Session = Depends(get_db),
-    _: m.User = Depends(_admin_or_cashier),
+    user: m.User = Depends(_summary_access),
 ):
     def rng(col):
         c = []
@@ -75,22 +98,26 @@ def summary(
             stock_value += (p.price or Decimal(0)) * stk
             stock_cost_value += (p.cost_price or Decimal(0)) * stk
 
+    # Tannarx ko'rish ruxsati bo'lmasa tannarx va undan chiqadigan foyda berilmaydi
+    hidden = not _perm(db, user, "view_cost_price")
+    zero = Decimal(0)
     return FinanceSummary(
         revenue=revenue,
         cash_collected=cash,
-        cogs=cogs,
-        gross_profit=gross,
+        cogs=zero if hidden else cogs,
+        gross_profit=zero if hidden else gross,
         expenses=expenses,
-        net_profit=gross - expenses,
+        net_profit=zero if hidden else gross - expenses,
         receivables=receivables,
         stock_value=q2(stock_value),
-        stock_cost_value=q2(stock_cost_value),
+        stock_cost_value=zero if hidden else q2(stock_cost_value),
         refunds=refunds,
+        cost_hidden=hidden,
     )
 
 
 @router.post("/expenses", response_model=ExpenseOut, status_code=201)
-def add_expense(data: ExpenseIn, db: Session = Depends(get_db), user: m.User = Depends(_admin_or_cashier)):
+def add_expense(data: ExpenseIn, db: Session = Depends(get_db), user: m.User = Depends(_finance_access)):
     created_at = data.date or _utcnow()
     e = m.Expense(
         category=data.category,
@@ -108,7 +135,7 @@ def add_expense(data: ExpenseIn, db: Session = Depends(get_db), user: m.User = D
 
 
 @router.get("/expenses", response_model=list[ExpenseOut])
-def list_expenses(limit: int = 200, db: Session = Depends(get_db), _: m.User = Depends(_admin_or_cashier)):
+def list_expenses(limit: int = 200, db: Session = Depends(get_db), _: m.User = Depends(_finance_access)):
     return db.scalars(select(m.Expense).order_by(m.Expense.id.desc()).limit(min(limit, 1000))).all()
 
 
@@ -120,7 +147,7 @@ def list_transactions(
     date_to: date | None = None,
     limit: int = 300,
     db: Session = Depends(get_db),
-    _: m.User = Depends(_admin_or_cashier),
+    _: m.User = Depends(_finance_access),
 ):
     """Barcha kirim va chiqim operatsiyalari jurnali."""
     real_type = type if isinstance(type, str) and type in ("income", "expense") else None
@@ -203,7 +230,7 @@ def list_transactions(
 def add_transaction(
     data: FinanceTransactionIn,
     db: Session = Depends(get_db),
-    user: m.User = Depends(_admin_or_cashier),
+    user: m.User = Depends(_finance_access),
 ):
     """Yangi kirim yoki chiqim yozuvini kiritish."""
     created_at = data.date or _utcnow()
@@ -266,7 +293,7 @@ def monthly_comparison(
     cur_label: str | None = None,
     prev_label: str | None = None,
     db: Session = Depends(get_db),
-    _: m.User = Depends(_admin_or_cashier),
+    user: m.User = Depends(_finance_access),
 ):
     """Davrlarni (oylik yoki ixtiyoriy tanlangan davr) o'rtasida solishtirish."""
     today = date.today()
@@ -330,6 +357,12 @@ def monthly_comparison(
 
     cur_stats = calc_period(c_start, c_end, c_label, c_year)
     prev_stats = calc_period(p_start, p_end, p_label, p_year)
+    if not _perm(db, user, "view_cost_price"):
+        # Tannarx ko'rish ruxsati yo'q: tannarx va foyda berilmaydi, xarajat faqat operatsion
+        for st in (cur_stats, prev_stats):
+            st.cogs = Decimal(0)
+            st.expenses = st.operational_expenses
+            st.net_profit = Decimal(0)
 
     def calc_growth(cur: Decimal, prev: Decimal) -> float:
         if prev == 0:
@@ -356,7 +389,7 @@ def revenue_breakdown(
     date_to: date | None = None,
     group_by: str = "categories",
     db: Session = Depends(get_db),
-    _: m.User = Depends(_admin_or_cashier),
+    user: m.User = Depends(_finance_access),
 ):
     """Nimadan ko'p pul tushdi (Kategoriyalar, mahsulotlar, xizmatlar va to'lov turlari bo'yicha)."""
     conds = [m.Sale.status != "cancelled"]  # bekor qilingan cheklar tushum emas
@@ -482,6 +515,9 @@ def revenue_breakdown(
                 )
             )
         result.sort(key=lambda x: x.amount, reverse=True)
+        if not _perm(db, user, "view_cost_price"):
+            for it in result:
+                it.profit = Decimal(0)
         return result
 
     stmt = (
@@ -592,6 +628,9 @@ def revenue_breakdown(
                     product_code=v.get("product_code", ""),
                 )
             )
+    if not _perm(db, user, "view_cost_price"):
+        for it in result:
+            it.profit = Decimal(0)
     return result
 
 
@@ -607,13 +646,13 @@ def export_transactions_csv(
     date_from: date | None = None,
     date_to: date | None = None,
     db: Session = Depends(get_db),
-    user: m.User = Depends(_admin_or_cashier),
+    user: m.User = Depends(_finance_access),
 ):
     """Excel formatidagi CSV hisobot fayli (UTF-8 BOM bilan)."""
     txs = list_transactions(date_from=date_from, date_to=date_to, limit=1000, db=db, _=user)
 
     lines = [
-        "MOLIYA VA KIRIM-CHIQIM HISOBOTI (StoneX ERP)",
+        f"MOLIYA VA KIRIM-CHIQIM HISOBOTI ({brand.COMPANY_SHORT})",
         f"Eksport vaqti: {datetime.now().strftime('%d.%m.%Y %H:%M')}",
         "",
         "#;Sana;Turi;Kategoriya;To'lov usuli;Summa (so'm);Izoh;Mas'ul",
@@ -644,7 +683,7 @@ def export_transactions_csv(
 
     # UTF-8 with BOM (\ufeff) allows Microsoft Excel to open without UTF-8 encoding problems
     csv_content = "\ufeff" + "\r\n".join(lines)
-    filename = f"Kafel_Moliya_{datetime.now().strftime('%Y_%m_%d')}.csv"
+    filename = f"{brand.ID}_moliya_{datetime.now().strftime('%Y_%m_%d')}.csv"
 
     return Response(
         content=csv_content,
