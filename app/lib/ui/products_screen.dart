@@ -991,35 +991,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                                   fontSize: 15),
                                             ),
                                           ),
-                                          if (p.effectiveCategory
-                                              .isNotEmpty) ...[
-                                            const SizedBox(width: 6),
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                      horizontal: 7,
-                                                      vertical: 2),
-                                              decoration: BoxDecoration(
-                                                color: (context.isDark
-                                                        ? AppColors.neonLime
-                                                        : const Color(
-                                                            0xFF0D9488))
-                                                    .withOpacity(0.14),
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
-                                              ),
-                                              child: Text(
-                                                p.effectiveCategory,
-                                                style: TextStyle(
-                                                  fontSize: 10,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: context.isDark
-                                                      ? AppColors.neonLime
-                                                      : const Color(0xFF0F766E),
-                                                ),
-                                              ),
-                                            ),
-                                          ],
+                                          // Kategoriya yorlig'i ko'rsatilmaydi
                                           if (p.hasDona &&
                                               p.donaM2Formatted.isNotEmpty) ...[
                                             const SizedBox(width: 8),
@@ -1112,8 +1084,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                               ),
                                             ),
                                           ],
+                                          // Rang maydoniga sort yozilgan bo'lsa ikkinchi marta chiqmaydi
                                           if (p.color != null &&
-                                              p.color!.isNotEmpty) ...[
+                                              p.color!.isNotEmpty &&
+                                              p.color != p.sort) ...[
                                             const SizedBox(width: 6),
                                             StoneColorBadge(
                                                 colorName: p.color!),
@@ -1126,12 +1100,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                             WrapCrossAlignment.center,
                                         spacing: 8,
                                         children: [
-                                          Text(
-                                            'SKU: ${p.sku.isNotEmpty ? p.sku : 'Yo‘q'}',
-                                            style: const TextStyle(
-                                                color: AppColors.muted,
-                                                fontSize: 11),
-                                          ),
+                                          // Kod faqat QR yorliqda (SKU matni ikkinchi marta yozilmaydi)
                                           InkWell(
                                             onTap: () => _showQrLabel(p),
                                             borderRadius:
