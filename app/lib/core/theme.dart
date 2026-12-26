@@ -1,22 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'brand.dart';
 
-/// Namuna Kafel dizayn tizimi (zamonaviy quyuq grafit menyu + och kulrang panel + neon-laym urg‘ular).
+/// Dizayn tizimi: quyuq menyu + och kulrang panel + urg'u rangi.
+/// Menyu va urg'u ranglari brendga qarab (fayl ikkala dasturda bir xil):
+///  * NTJ — grafit menyu va neon-laym (sariq-yashil) urg'u — asl NTJ ranglari;
+///  * Namuna Kafel — to'q dengiz-firuza menyu va firuza urg'u.
 class AppColors {
-  // To'q dengiz-firuza menyu
-  static const sidebar = Color(0xFF0B1F2A);
-  static const sidebarSelected = Color(0xFF12303F);
-  static const sidebarText = Color(0xFF8FA7B3);
+  static const bool _ntj = Brand.id == 'ntj';
+
+  static const sidebar = _ntj ? Color(0xFF131517) : Color(0xFF0B1F2A);
+  static const sidebarSelected = _ntj ? Color(0xFF1E2124) : Color(0xFF12303F);
+  static const sidebarText = _ntj ? Color(0xFF8E959E) : Color(0xFF8FA7B3);
   static const panel = Color(0xFFF5F6F8);
-  static const darkCard = Color(0xFF0B1F2A);
+  static const darkCard = _ntj ? Color(0xFF131517) : Color(0xFF0B1F2A);
   static const cardBg = Colors.white;
 
-  // Vault dizaynidagi xos Neon-Laym (sariq-yashil) urg‘u
-  // Asosiy urg'u rangi: firuza
-  static const neonLime = Color(0xFF2DD4BF);
-  static const neonLimeSoft = Color(0xFFCCFBF1);
-  static const neonLimeDark = Color(0xFF134E4A);
+  // Asosiy urg'u rangi: NTJ — neon-laym, Kafel — firuza
+  static const neonLime = _ntj ? Color(0xFFD4F638) : Color(0xFF2DD4BF);
+  static const neonLimeSoft = _ntj ? Color(0xFFF4FCD3) : Color(0xFFCCFBF1);
+  static const neonLimeDark = _ntj ? Color(0xFF3C4800) : Color(0xFF134E4A);
 
   // Standart yashil va ko‘rsatkichlar
   static const green = Color(0xFF10B981);
