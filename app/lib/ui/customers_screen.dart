@@ -128,8 +128,11 @@ class _CustomersScreenState extends State<CustomersScreen> {
             reason: reason.trim().isEmpty ? null : reason.trim());
       }
       if (!mounted) return;
-      showMessage(context,
-          c.isBlocked ? '«${c.name}» blokdan chiqarildi' : '«${c.name}» bloklandi');
+      showMessage(
+          context,
+          c.isBlocked
+              ? '«${c.name}» blokdan chiqarildi'
+              : '«${c.name}» bloklandi');
       _reload();
     } catch (e) {
       if (mounted) showMessage(context, 'Xatolik: $e', error: true);
@@ -219,21 +222,19 @@ class _CustomersScreenState extends State<CustomersScreen> {
                             ?.user
                             ?.role;
                   } catch (_) {}
-                  if (currentRole == Role.boshliq)
+                  if (currentRole == Role.boshliq) {
                     return const SizedBox.shrink();
+                  }
                   return Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const SizedBox(width: 10),
                       SizedBox(
                         height: 44,
-                        child: FilledButton.icon(
+                        // Tor ekranda faqat belgi: belgining o'zida «+» bor,
+                        // alohida «+» yozuvi ikkinchi plyus bo'lib chiqardi
+                        child: FilledButton(
                           onPressed: () => _openCustomerDialog(),
-                          icon: const Icon(Icons.person_add_alt_1_rounded,
-                              size: 18),
-                          label: Text(wide ? 'Yangi Mijoz' : '+',
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w700, fontSize: 13)),
                           style: FilledButton.styleFrom(
                             backgroundColor: context.isDark
                                 ? AppColors.neonLime
@@ -245,6 +246,16 @@ class _CustomersScreenState extends State<CustomersScreen> {
                             padding: EdgeInsets.symmetric(
                                 horizontal: wide ? 18 : 14),
                           ),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                            if (wide) ...[
+                              const SizedBox(width: 8),
+                              const Text('Yangi Mijoz',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13)),
+                            ],
+                          ]),
                         ),
                       ),
                     ],
@@ -260,41 +271,48 @@ class _CustomersScreenState extends State<CustomersScreen> {
             children: [
               Expanded(
                 child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children:
-                  ['Barchasi', 'Qarzdorlar', 'Faol xaridorlar', 'Bloklanganlar']
-                    .map((cat) {
-                final sel = _selectedFilter == cat;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    avatar: Icon(_filterIcons[cat],
-                        size: 16,
-                        color: sel ? Colors.white : AppColors.ink),
-                    label: Text(
-                      cat,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
-                        color: sel ? Colors.white : AppColors.ink,
-                      ),
-                    ),
-                    selected: sel,
-                    selectedColor: AppColors.darkCard,
-                    backgroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
-                      side: BorderSide(
-                          color: sel ? AppColors.darkCard : AppColors.border),
-                    ),
-                    showCheckmark: false,
-                    onSelected: (_) => setState(() => _selectedFilter = cat),
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      'Barchasi',
+                      'Qarzdorlar',
+                      'Faol xaridorlar',
+                      'Bloklanganlar'
+                    ].map((cat) {
+                      final sel = _selectedFilter == cat;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          avatar: Icon(_filterIcons[cat],
+                              size: 16,
+                              color: sel ? Colors.white : AppColors.ink),
+                          label: Text(
+                            cat,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight:
+                                  sel ? FontWeight.w700 : FontWeight.w500,
+                              color: sel ? Colors.white : AppColors.ink,
+                            ),
+                          ),
+                          selected: sel,
+                          selectedColor: AppColors.darkCard,
+                          backgroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                            side: BorderSide(
+                                color: sel
+                                    ? AppColors.darkCard
+                                    : AppColors.border),
+                          ),
+                          showCheckmark: false,
+                          onSelected: (_) =>
+                              setState(() => _selectedFilter = cat),
+                        ),
+                      );
+                    }).toList(),
                   ),
-                );
-              }).toList(),
-            ),
-          ),
+                ),
               ),
               const SizedBox(width: 8),
               // Saralash (Nasiyalar bo'limidagi kabi ochiladigan menyu)
@@ -492,10 +510,10 @@ class _CustomersScreenState extends State<CustomersScreen> {
                           final c = list[i];
                           final hasDebt = c.totalDebt > 0.5;
                           // Eng ko'p xarid qilganlar reytingi (faqat "Ko'pdan kamga" da)
-                          final rank = _sort == CustomerSort.most &&
-                                  c.totalSpent > 0
-                              ? i + 1
-                              : null;
+                          final rank =
+                              _sort == CustomerSort.most && c.totalSpent > 0
+                                  ? i + 1
+                                  : null;
 
                           return InkWell(
                             borderRadius: BorderRadius.circular(18),
@@ -816,7 +834,8 @@ class _BlockDialogState extends State<_BlockDialog> {
             child: const Text('Bekor qilish')),
         FilledButton(
           style: FilledButton.styleFrom(
-              backgroundColor: c.isBlocked ? AppColors.green : AppColors.danger),
+              backgroundColor:
+                  c.isBlocked ? AppColors.green : AppColors.danger),
           onPressed: () => Navigator.pop(context, _reason.text),
           child: Text(c.isBlocked ? 'Blokdan chiqarish' : 'Bloklash'),
         ),
