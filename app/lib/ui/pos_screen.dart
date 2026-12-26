@@ -3250,34 +3250,64 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
                 ),
                 const SizedBox(height: 10),
 
-                // Tezkor to'lov tugmalari
-                Wrap(spacing: 8, runSpacing: 6, children: [
-                  ActionChip(
-                    avatar: const Icon(Icons.payments_rounded, size: 14),
-                    label: Text(
-                        _isOrder ? 'To‘liq avans (So‘m)' : 'To‘liq so‘mda'),
-                    onPressed: () => _setPaidUzs(effTotal),
-                  ),
-                  if (Brand.usesUsd) ...[
-                  ActionChip(
-                    avatar: const Icon(Icons.attach_money_rounded,
-                        size: 14, color: Color(0xFF10B981)),
-                    label: Text(_isOrder
-                        ? 'To‘liq (\$ USD)'
-                        : 'To‘liq dollarda (${moneyUsd(totalUsd)})'),
-                    onPressed: () => _setPaidUsd(totalUsd),
-                  ),
-                  ActionChip(
-                    label: const Text('50% / 50% aralash'),
-                    onPressed: () =>
-                        _setSplit(effTotal / 2, (effTotal / 2) / rate),
-                  ),
-                  ],
-                  ActionChip(
-                    label: Text(_isOrder ? 'Avanssiz (0)' : 'Hammasi nasiya'),
-                    onPressed: () => _setSplit(0, 0),
-                  ),
-                ]),
+                // Tezkor to'lov tugmalari: ikki ustunli to'r — «To'liq so'mda» va «To'liq dollarda» yonma-yon
+                Builder(builder: (context) {
+                  Widget quick(String label, VoidCallback onTap,
+                          {IconData? icon, Color? iconColor}) =>
+                      OutlinedButton(
+                        onPressed: onTap,
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 10),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10)),
+                        ),
+                        // Tor ekranda uzun yozuv qatorga sig'ishi uchun kichrayadi
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            if (icon != null) ...[
+                              Icon(icon, size: 16, color: iconColor),
+                              const SizedBox(width: 6),
+                            ],
+                            Text(label),
+                          ]),
+                        ),
+                      );
+                  final buttons = <Widget>[
+                    quick(_isOrder ? 'To‘liq avans (So‘m)' : 'To‘liq so‘mda',
+                        () => _setPaidUzs(effTotal),
+                        icon: Icons.payments_rounded),
+                    if (Brand.usesUsd) ...[
+                      quick(
+                          _isOrder
+                              ? 'To‘liq (\$ USD)'
+                              : 'To‘liq dollarda (${moneyUsd(totalUsd)})',
+                          () => _setPaidUsd(totalUsd),
+                          icon: Icons.attach_money_rounded,
+                          iconColor: const Color(0xFF10B981)),
+                      quick('50% / 50% aralash',
+                          () => _setSplit(effTotal / 2, (effTotal / 2) / rate)),
+                    ],
+                    quick(_isOrder ? 'Avanssiz (0)' : 'Hammasi nasiya',
+                        () => _setSplit(0, 0)),
+                  ];
+                  return Column(children: [
+                    for (var i = 0; i < buttons.length; i += 2)
+                      Padding(
+                        padding: EdgeInsets.only(
+                            bottom: i + 2 < buttons.length ? 8 : 0),
+                        child: Row(children: [
+                          Expanded(child: buttons[i]),
+                          const SizedBox(width: 8),
+                          Expanded(
+                              child: i + 1 < buttons.length
+                                  ? buttons[i + 1]
+                                  : const SizedBox()),
+                        ]),
+                      ),
+                  ]);
+                }),
                 const SizedBox(height: 12),
 
                 // Holat va hisob-kitob ko'rsatkichi
