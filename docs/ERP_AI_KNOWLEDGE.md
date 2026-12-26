@@ -140,7 +140,7 @@ Manba: `backend/app/services/namuna_ai.py`, `backend/app/routers/ai.py`.
 
 <!-- AVTOMATIK QISM: BOSHI -->
 
-_Koddan avtomatik yig'ildi: 2026-12-25T09:37:31+00:00 (server versiyasi 4.0-unified). Qo'lda tahrirlamang — `python scripts/build_ai_knowledge.py` qayta yozadi._
+_Koddan avtomatik yig'ildi: 2026-12-26T13:13:39+00:00 (server versiyasi 4.0-unified). Qo'lda tahrirlamang — `python scripts/build_ai_knowledge.py` qayta yozadi._
 
 ### Modullar (17 ta)
 
@@ -608,7 +608,7 @@ Ma'lumot: app_settings, ai_user_prefs. Manba: `backend/app/routers/settings.py, 
 
 | Usul | Yo'l | Kim ishlata oladi | Izoh |
 |---|---|---|---|
-| GET | `/stock/movements` | har qanday kirgan xodim |  |
+| GET | `/stock/movements` | har qanday kirgan xodim | Ombor harakatlari (eng yangisi birinchi). kind=purchase — faqat xaridlar: ular savdo harakatlari |
 | POST | `/stock/purchase` | admin, ish_boshqaruvchi, master | Xarid kirimi. Tannarx — o'rtacha tortilgan (weighted average) usulida yangilanadi. |
 | POST | `/stock/adjust` | admin, ish_boshqaruvchi, master |  |
 | POST | `/stock/clean-purchases` | admin, ish_boshqaruvchi, master | Barcha xarid (purchase) yozuvlarini o'chirish; kirim qilingan miqdor qoldiqdan ayiriladi. |

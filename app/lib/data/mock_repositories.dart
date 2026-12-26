@@ -2093,15 +2093,14 @@ class MockStockRepository implements StockRepository {
   final MockStore _s;
 
   @override
-  Future<List<StockMovementRecord>> movements({int? productId}) async {
-    if (productId != null) {
-      return _s.movements
-          .where((m) => m.productId == productId)
-          .toList()
-          .reversed
-          .toList();
-    }
-    return _s.movements.reversed.toList();
+  Future<List<StockMovementRecord>> movements({int? productId, String? kind}) async {
+    return _s.movements
+        .where((m) =>
+            (productId == null || m.productId == productId) &&
+            (kind == null || m.kind == kind))
+        .toList()
+        .reversed
+        .toList();
   }
 
   @override

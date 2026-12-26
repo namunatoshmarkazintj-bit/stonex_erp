@@ -845,10 +845,14 @@ class ApiStockRepository implements StockRepository {
   final ApiClient _api;
 
   @override
-  Future<List<StockMovementRecord>> movements({int? productId}) async {
+  Future<List<StockMovementRecord>> movements({int? productId, String? kind}) async {
     final j = await _api.get(
       '/stock/movements',
-      query: productId != null ? {'product_id': productId.toString()} : null,
+      query: {
+        if (productId != null) 'product_id': productId.toString(),
+        if (kind != null) 'kind': kind,
+        if (kind != null) 'limit': '5000',
+      },
     ) as List;
     return j.map((e) => StockMovementRecord.fromJson(e as Map<String, dynamic>)).toList();
   }

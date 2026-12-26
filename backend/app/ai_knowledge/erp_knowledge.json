@@ -1,6 +1,6 @@
 {
  "schema_version": 2,
- "generated_at": "2026-12-25T09:37:31+00:00",
+ "generated_at": "2026-12-26T13:13:39+00:00",
  "server_version": "4.0-unified",
  "roles": [
   {
@@ -1305,7 +1305,7 @@
    "module": "stock",
    "method": "GET",
    "path": "/stock/movements",
-   "summary": "",
+   "summary": "Ombor harakatlari (eng yangisi birinchi). kind=purchase — faqat xaridlar: ular savdo harakatlari",
    "access": {
     "level": "login",
     "roles": []

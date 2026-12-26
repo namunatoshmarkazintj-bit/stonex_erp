@@ -78,7 +78,8 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
 
   void _loadData() {
     setState(() {
-      _movementsFuture = _stockRepo.movements();
+      // Faqat xaridlar: aks holda savdo harakatlari orasida «oxirgi 500 ta» dan chiqib yo'qolardi
+      _movementsFuture = _stockRepo.movements(kind: 'purchase');
       _productsFuture = _productRepo.list();
     });
   }

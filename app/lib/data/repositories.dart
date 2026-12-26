@@ -178,7 +178,8 @@ abstract class AttendanceRepository {
 }
 
 abstract class StockRepository {
-  Future<List<StockMovementRecord>> movements({int? productId});
+  /// [kind] — faqat shu turdagi harakatlar (masalan 'purchase'), server o'zi filtrlaydi.
+  Future<List<StockMovementRecord>> movements({int? productId, String? kind});
   Future<void> purchase({
     required int productId,
     required double quantity,

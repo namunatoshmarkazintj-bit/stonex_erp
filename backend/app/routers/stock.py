@@ -109,15 +109,19 @@ def _mv_to_out(mv: m.StockMovement) -> MovementOut:
 
 
 @router.get("/movements", response_model=list[MovementOut])
-def movements(product_id: int | None = None, limit: int = 500, db: Session = Depends(get_db),
-              _: m.User = Depends(get_current_user)):
+def movements(product_id: int | None = None, limit: int = 500, kind: str | None = None,
+              db: Session = Depends(get_db), _: m.User = Depends(get_current_user)):
+    """Ombor harakatlari (eng yangisi birinchi). kind=purchase — faqat xaridlar: ular savdo harakatlari
+    orasida «oxirgi N ta» chegarasidan chiqib, Xaridlar oynasidan yo'qolib qolmasin."""
     stmt = (
         select(m.StockMovement)
         .options(selectinload(m.StockMovement.product), selectinload(m.StockMovement.user),
                  selectinload(m.StockMovement.payments).selectinload(m.PurchasePayment.user))
         .order_by(m.StockMovement.id.desc())
-        .limit(min(limit, 1000))
+        .limit(min(limit, 5000 if kind else 1000))
     )
+    if kind:
+        stmt = stmt.where(m.StockMovement.kind == kind)
     if product_id:
         stmt = stmt.where(m.StockMovement.product_id == product_id)
     return [_mv_to_out(mv) for mv in db.scalars(stmt).all()]
@@ -216,8 +220,16 @@ def clean_all_purchases(
     admin: m.User = Depends(_stock_access),
 ):
     """Barcha xarid (purchase) yozuvlarini o'chirish; kirim qilingan miqdor qoldiqdan ayiriladi."""
-    mvs = db.scalars(select(m.StockMovement).where(m.StockMovement.kind == m.MV_PURCHASE)).all()
+    mvs = db.scalars(select(m.StockMovement).options(selectinload(m.StockMovement.product))
+                     .where(m.StockMovement.kind == m.MV_PURCHASE)).all()
+    summary = _purchase_summary(mvs)
     _remove_movements(db, mvs)
+    # Iz qoladi: kim, qachon, qaysi xaridlarni o'chirgani
+    db.add(m.Notification(
+        title="Barcha xaridlar o‘chirildi",
+        message=f"{admin.full_name or admin.username} barcha {len(mvs)} ta xarid yozuvini o‘chirdi. {summary}",
+        kind="warning",
+    ))
     db.commit()
     return {
         "status": "ok",
@@ -339,6 +351,26 @@ def delete_movement(
     mv = db.get(m.StockMovement, movement_id)
     if mv is None:
         raise HTTPException(404, "Harakat topilmadi")
+    title = "Xarid o‘chirildi" if mv.kind == m.MV_PURCHASE else "Ombor harakati o‘chirildi"
+    summary = _purchase_summary([mv])
     _remove_movements(db, [mv])
+    db.add(m.Notification(
+        title=title,
+        message=f"{admin.full_name or admin.username} o‘chirdi: {summary}",
+        kind="warning",
+    ))
     db.commit()
     return None
+
+
+def _purchase_summary(mvs) -> str:
+    """«Krea 044 — 100 m2 (25.12.2026); ...» — bildirishnoma uchun qisqa ro'yxat."""
+    parts = []
+    for mv in mvs[:10]:
+        name = mv.product.name if mv.product else f"#{mv.product_id}"
+        unit = mv.product.unit if mv.product else ""
+        when = mv.created_at.strftime("%d.%m.%Y") if mv.created_at else ""
+        sup = f", {mv.supplier}" if getattr(mv, "supplier", None) else ""
+        parts.append(f"{name} — {mv.qty_delta.normalize():f} {unit} ({when}{sup})")
+    more = f" va yana {len(mvs) - 10} ta" if len(mvs) > 10 else ""
+    return "; ".join(parts) + more + "." if parts else "yozuv yo‘q."
