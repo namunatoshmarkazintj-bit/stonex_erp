@@ -403,6 +403,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
                             height: 44,
                             child: TextField(
                               controller: _search,
+                              // Ramka 44 px ni to'liq egallasin (aks holda 40 px bo'lib, tugmalardan qisqa qolardi)
+                              expands: true,
+                              maxLines: null,
                               style: TextStyle(
                                   fontSize: 13,
                                   color: context.inkColor,
