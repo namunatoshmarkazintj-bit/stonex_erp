@@ -462,11 +462,14 @@ class _ProductsScreenState extends State<ProductsScreen> {
                           const SizedBox(width: 8),
                           Tooltip(
                             message: 'Narx o‘zgarishlari tarixi',
-                            child: OutlinedButton(
+                            // Qidiruv maydoni bilan bir xil balandlik (44 px)
+                            child: SizedBox(
+                              height: 44,
+                              child: OutlinedButton(
                               onPressed: () => PriceHistoryDialog.show(context),
                               style: OutlinedButton.styleFrom(
                                 padding: EdgeInsets.symmetric(
-                                    horizontal: isNarrow ? 10 : 14, vertical: 12),
+                                    horizontal: isNarrow ? 10 : 14, vertical: 0),
                                 shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(12)),
                               ),
@@ -484,12 +487,15 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                 ],
                               ),
                             ),
+                            ),
                           ),
                         ],
                         const SizedBox(width: 8),
                         Tooltip(
                           message: 'O‘chirilgan mahsulotlar',
-                          child: OutlinedButton(
+                          child: SizedBox(
+                            height: 44,
+                            child: OutlinedButton(
                             onPressed: _openDeletedProducts,
                             style: OutlinedButton.styleFrom(
                               foregroundColor: AppColors.danger,
@@ -497,7 +503,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                   color:
                                       AppColors.danger.withValues(alpha: 0.45)),
                               padding: EdgeInsets.symmetric(
-                                  horizontal: isNarrow ? 10 : 14, vertical: 12),
+                                  horizontal: isNarrow ? 10 : 14, vertical: 0),
                               shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12)),
                             ),
@@ -515,6 +521,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                 ],
                               ],
                             ),
+                          ),
                           ),
                         ),
                         if (!isHead) ...[
@@ -543,7 +550,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
                               ),
                             )
                           else
-                            FilledButton.icon(
+                            SizedBox(
+                              height: 44,
+                              child: FilledButton.icon(
                               onPressed: () => _edit(),
                               style: FilledButton.styleFrom(
                                 backgroundColor: context.isDark
@@ -553,7 +562,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                     ? AppColors.ink
                                     : Colors.white,
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 16, vertical: 12),
+                                    horizontal: 16, vertical: 0),
                               ),
                               icon: Icon(Icons.add,
                                   size: 18,
@@ -563,6 +572,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                               label: const Text('Qo‘shish',
                                   style:
                                       TextStyle(fontWeight: FontWeight.w700)),
+                            ),
                             ),
                         ],
                       ],
