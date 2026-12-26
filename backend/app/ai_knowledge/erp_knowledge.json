@@ -1,7 +1,7 @@
 {
  "schema_version": 2,
- "generated_at": "2026-12-26T13:13:39+00:00",
- "server_version": "4.0-unified",
+ "generated_at": "2026-12-26T13:45:49+00:00",
+ "server_version": "4.0.1-purchases",
  "roles": [
   {
    "code": "master",
@@ -462,6 +462,7 @@
    ],
    "source": "backend/app/routers/stock.py (purchase, pay_purchase_debt, clean_all_purchases)",
    "api": [
+    "GET /stock/audit",
     "GET /stock/movements",
     "POST /stock/purchase",
     "POST /stock/adjust",
@@ -682,6 +683,7 @@
    ],
    "source": "backend/app/models.py (MV_*), backend/app/services/stock.py, backend/app/routers/stock.py",
    "api": [
+    "GET /stock/audit",
     "GET /stock/movements",
     "POST /stock/purchase",
     "POST /stock/adjust",
@@ -1297,6 +1299,21 @@
     "level": "roles",
     "roles": [
      "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "stock",
+   "method": "GET",
+   "path": "/stock/audit",
+   "summary": "Kirim-chiqim tekshiruvi (faqat o'qiydi): mahsulot qoldig'i harakatlarga, cheklar omborga mosmi,",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "ish_boshqaruvchi",
      "master"
     ]
    }
@@ -6749,11 +6766,11 @@
   }
  ],
  "stats": {
-  "api": 165,
+  "api": 166,
   "tables": 35,
   "modules": 17,
   "domains": 12
  },
- "fingerprint": "75c906e4f324e777",
+ "fingerprint": "b4881a16e0028256",
  "unverified": []
 }

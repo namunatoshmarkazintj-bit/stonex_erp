@@ -108,6 +108,15 @@ def _mv_to_out(mv: m.StockMovement) -> MovementOut:
     return out
 
 
+@router.get("/audit")
+def stock_audit(db: Session = Depends(get_db),
+                _: m.User = Depends(require_roles(roles.ADMIN, roles.HEAD, roles.FOREMAN))):
+    """Kirim-chiqim tekshiruvi (faqat o'qiydi): mahsulot qoldig'i harakatlarga, cheklar omborga mosmi,
+    shubhali xaridlar, egasiz harakatlar, manfiy qoldiq."""
+    from ..services.stock_audit import audit
+    return audit(db)
+
+
 @router.get("/movements", response_model=list[MovementOut])
 def movements(product_id: int | None = None, limit: int = 500, kind: str | None = None,
               db: Session = Depends(get_db), _: m.User = Depends(get_current_user)):

@@ -7,6 +7,7 @@ import '../core/theme.dart';
 import '../data/repositories.dart';
 import '../domain/models.dart';
 import 'common.dart';
+import 'stock_audit_dialog.dart';
 
 class StockScreen extends StatefulWidget {
   const StockScreen({super.key, this.currentUser});
@@ -276,6 +277,18 @@ class _StockScreenState extends State<StockScreen> {
           return Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // Kirim-chiqim tekshiruvi (faqat rahbariyat; hech narsani o'zgartirmaydi)
+              if (_isOwner) ...[
+                FloatingActionButton(
+                  heroTag: 'audit_btn',
+                  backgroundColor: context.cardColor,
+                  foregroundColor: context.inkColor,
+                  tooltip: 'Kirim-chiqim tekshiruvi',
+                  onPressed: () => StockAuditDialog.show(context),
+                  child: const Icon(Icons.fact_check_rounded),
+                ),
+                const SizedBox(width: 10),
+              ],
               if (isNarrow)
                 FloatingActionButton(
                   heroTag: 'adjust_btn',
