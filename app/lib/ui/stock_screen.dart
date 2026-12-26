@@ -1136,7 +1136,8 @@ class _StockScreenState extends State<StockScreen> {
                   children: [
                     Row(
                       children: [
-                        Expanded(
+                        // Nom va uning o'ng tomonida sort — bitta qatorda, orasi 20 px
+                        Flexible(
                           child: Text(
                             p.name,
                             maxLines: 1,
@@ -1144,6 +1145,17 @@ class _StockScreenState extends State<StockScreen> {
                             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
                           ),
                         ),
+                        if (_sortLabel(p.sort) != null) ...[
+                          const SizedBox(width: 20),
+                          Text(
+                            _sortLabel(p.sort)!,
+                            style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                                color: context.mutedColor),
+                          ),
+                        ],
+                        const Spacer(),
                         const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -1662,3 +1674,12 @@ class _StockPurchaseDialogState extends State<StockPurchaseDialog> {
   }
 }
 
+/// Sort yozuvi: «1», «sort 1», «1-sort», «1.5» → «1-sort», «1.5-sort»; boshqa qiymatlar (kod, rang) — o'zicha.
+String? _sortLabel(String? raw) {
+  final v = (raw ?? '').trim();
+  if (v.isEmpty) return null;
+  final m = RegExp(r'^(?:sort\s*)?(1[.,]5|[1-3]|oliy)(?:\s*-?\s*sort)?$', caseSensitive: false)
+      .firstMatch(v);
+  if (m != null) return '${m.group(1)!.replaceAll(',', '.').toLowerCase()}-sort';
+  return v;
+}
