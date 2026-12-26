@@ -1136,26 +1136,32 @@ class _StockScreenState extends State<StockScreen> {
                   children: [
                     Row(
                       children: [
-                        // Nom va uning o'ng tomonida sort — bitta qatorda, orasi 20 px
-                        Flexible(
-                          child: Text(
-                            p.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                        // Nom va uning o'ng tomonida sort — bitta qatorda, orasi 20 px.
+                        // Ular qolgan kenglikni egallaydi, holat yorlig'i doim o'ng chetda (hamma kartochkada bir xil joyda).
+                        Expanded(
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  p.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                                ),
+                              ),
+                              if (_sortLabel(p.sort) != null) ...[
+                                const SizedBox(width: 20),
+                                Text(
+                                  _sortLabel(p.sort)!,
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13,
+                                      color: context.mutedColor),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
-                        if (_sortLabel(p.sort) != null) ...[
-                          const SizedBox(width: 20),
-                          Text(
-                            _sortLabel(p.sort)!,
-                            style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13,
-                                color: context.mutedColor),
-                          ),
-                        ],
-                        const Spacer(),
                         const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
