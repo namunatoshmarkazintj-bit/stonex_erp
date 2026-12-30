@@ -218,6 +218,120 @@ class AttendanceRecord {
       );
 }
 
+/// Xodim kabineti: shu oydagi o'z davomati, ishlab topgani, ish orasida olgan pullari va qoldig'i.
+class MySalary {
+  final SalaryReportItem report;
+  final List<SalaryMoveItem> payments; // avans / oylik sifatida olingan pullar
+  final List<SalaryMoveItem> bonuses; // mukofotlar
+  final List<AttendanceRecord> days;
+
+  const MySalary({
+    required this.report,
+    this.payments = const [],
+    this.bonuses = const [],
+    this.days = const [],
+  });
+
+  factory MySalary.fromJson(Map<String, dynamic> j) {
+    List<SalaryMoveItem> moves(dynamic v) => (v as List? ?? const [])
+        .map((e) => SalaryMoveItem.fromJson(e as Map<String, dynamic>))
+        .toList();
+    return MySalary(
+      report: SalaryReportItem.fromJson(j['report'] as Map<String, dynamic>),
+      payments: moves(j['payments']),
+      bonuses: moves(j['bonuses']),
+      days: (j['days'] as List? ?? const [])
+          .map((e) => AttendanceRecord.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+}
+
+/// Eshikdagi skaner natijasi
+class ScanResult {
+  final int userId;
+  final String fullName;
+  final String kind; // in | out
+  final String result; // confirmed_later | cancelled_pair | repeat
+  final DateTime? scannedAt;
+  final DateTime? confirmAt;
+  final String message;
+  const ScanResult({
+    required this.userId,
+    required this.fullName,
+    required this.kind,
+    required this.result,
+    this.scannedAt,
+    this.confirmAt,
+    this.message = '',
+  });
+  factory ScanResult.fromJson(Map<String, dynamic> j) => ScanResult(
+        userId: (j['user_id'] as num?)?.toInt() ?? 0,
+        fullName: (j['full_name'] ?? '').toString(),
+        kind: (j['kind'] ?? 'in').toString(),
+        result: (j['result'] ?? '').toString(),
+        scannedAt: parseDate(j['scanned_at']),
+        confirmAt: parseDate(j['confirm_at']),
+        message: (j['message'] ?? '').toString(),
+      );
+}
+
+class ScanRow {
+  final int id;
+  final int userId;
+  final String fullName;
+  final String kind;
+  final DateTime? scannedAt;
+  final bool cancelled;
+  final bool pending;
+  const ScanRow({
+    required this.id,
+    required this.userId,
+    required this.fullName,
+    required this.kind,
+    this.scannedAt,
+    this.cancelled = false,
+    this.pending = false,
+  });
+  factory ScanRow.fromJson(Map<String, dynamic> j) => ScanRow(
+        id: (j['id'] as num?)?.toInt() ?? 0,
+        userId: (j['user_id'] as num?)?.toInt() ?? 0,
+        fullName: (j['full_name'] ?? '').toString(),
+        kind: (j['kind'] ?? 'in').toString(),
+        scannedAt: parseDate(j['scanned_at']),
+        cancelled: j['cancelled'] == true,
+        pending: j['pending'] == true,
+      );
+}
+
+class StaffBadgeInfo {
+  final int userId;
+  final String fullName;
+  final String role;
+  final String code;
+  const StaffBadgeInfo(
+      {required this.userId, required this.fullName, required this.role, required this.code});
+  factory StaffBadgeInfo.fromJson(Map<String, dynamic> j) => StaffBadgeInfo(
+        userId: (j['user_id'] as num?)?.toInt() ?? 0,
+        fullName: (j['full_name'] ?? '').toString(),
+        role: (j['role'] ?? '').toString(),
+        code: (j['code'] ?? '').toString(),
+      );
+}
+
+class SalaryMoveItem {
+  final DateTime? date;
+  final double amount;
+  final String? note;
+  const SalaryMoveItem({this.date, required this.amount, this.note});
+
+  factory SalaryMoveItem.fromJson(Map<String, dynamic> j) => SalaryMoveItem(
+        date: parseDate(j['date']),
+        amount: parseNum(j['amount']),
+        note: j['note']?.toString(),
+      );
+}
+
 class SalaryReportItem {
   final int userId;
   final String fullName;

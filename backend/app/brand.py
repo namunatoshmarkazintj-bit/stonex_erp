@@ -16,3 +16,5 @@ DEFAULT_MASTER_HASH = "pbkdf2_sha256$240000$BcrBlmDfsN76J1w2WxQvmQ$oMsGSQ2UmI2Gm
 DEFAULT_ADMIN_HASH = "pbkdf2_sha256$240000$UBs_7nYhayRnhR3mHR7tzQ$Q8zA8U81twr9EhrHjKWrjlq_OJVFmaaxfxMV5lqzaIg"
 # Bo'sh bazada namunaviy mahsulot va bildirishnomalar (SEED_SAMPLE_DATA=0/1 ustun turadi)
 SEED_SAMPLE_DATA = True
+# AI Reklama Studio: NTJ'da yoqiq (Kafel'da o'chiq)
+STUDIO_ENABLED = True

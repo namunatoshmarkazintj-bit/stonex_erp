@@ -7,6 +7,7 @@ import '../core/theme.dart';
 import '../data/repositories.dart';
 import '../domain/models.dart';
 import 'common.dart';
+import 'qty_unit_menu.dart';
 
 class StockScreen extends StatefulWidget {
   const StockScreen({super.key, this.currentUser});
@@ -147,6 +148,8 @@ class _StockScreenState extends State<StockScreen> {
     final noteCtrl = TextEditingController();
     String? error;
     bool busy = false;
+    var units = qtyUnitsFor(selected);
+    var unit = units.first;
 
     final ok = await showDialog<bool>(
       context: context,
@@ -170,6 +173,8 @@ class _StockScreenState extends State<StockScreen> {
                       if (v != null) {
                         setS(() {
                           selected = v;
+                          units = qtyUnitsFor(v);
+                          unit = units.first;
                         });
                       }
                     },
@@ -181,11 +186,24 @@ class _StockScreenState extends State<StockScreen> {
                   ),
                   const SizedBox(height: 12),
                   TextField(
+                    key: const ValueKey('adjust_qty'),
                     controller: deltaCtrl,
                     keyboardType: const TextInputType.numberWithOptions(signed: true, decimal: true),
+                    onChanged: (_) => setS(() {}),
                     decoration: InputDecoration(
-                      labelText: 'O‘zgarish miqdori (+ yoki -)',
-                      hintText: '+10 yoki -5 (${selected.unit})',
+                      labelText: 'O‘zgarish miqdori (+ yoki -), ${unit.label}',
+                      hintText: '+10 yoki -5 (${unit.label})',
+                      // ☰ — kafel/kerama granitda m², dona yoki pachkada kiritish
+                      suffixIcon: QtyUnitMenu(
+                        units: units,
+                        selected: unit,
+                        onSelected: (u) => setS(() => unit = u),
+                      ),
+                      helperText: () {
+                        final d = parseInput(deltaCtrl.text);
+                        if (unit.code == 'base' || d == null) return null;
+                        return '= ${toBaseQty(d, unit) > 0 ? '+' : ''}${qty(toBaseQty(d, unit))} ${units.first.label}';
+                      }(),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -214,7 +232,8 @@ class _StockScreenState extends State<StockScreen> {
               onPressed: busy
                   ? null
                   : () async {
-                      final d = parseInput(deltaCtrl.text);
+                      final entered = parseInput(deltaCtrl.text);
+                      final d = entered == null ? null : toBaseQty(entered, unit);
                       final note = noteCtrl.text.trim();
                       if (d == null || d == 0) {
                         setS(() {
@@ -255,8 +274,11 @@ class _StockScreenState extends State<StockScreen> {
       ),
     );
 
-    deltaCtrl.dispose();
-    noteCtrl.dispose();
+    // Oyna yopilish animatsiyasi tugagach (aks holda maydonlar o'chirilgan controller'ni ishlatadi)
+    Future.delayed(const Duration(milliseconds: 500), () {
+      deltaCtrl.dispose();
+      noteCtrl.dispose();
+    });
 
     if (ok == true && mounted) {
       showMessage(context, 'Ombor qoldig‘i muvaffaqiyatli tuzatildi');

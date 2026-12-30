@@ -32,6 +32,9 @@ import 'price_history_dialog.dart';
 import 'qr_scanner_screen.dart';
 import 'receipt_html_printer.dart';
 
+/// Mahsulot rasmining eng uzun tomoni (piksel). Oldin 360 edi — rasmlar xira chiqardi.
+const int productImageMaxSide = 800;
+
 String generateUniqueProductCode({
   required String name,
   required String sort,
@@ -1623,7 +1626,16 @@ class _ProductDialogState extends State<ProductDialog> {
     setState(() {});
   }
 
+  /// Kafel / kerama granit — pachka va m² bilan; xomashyo va boshqalar o'z birligida (dona, kg ...)
+  bool get _isTileCategory {
+    final c = (_category ?? '').trim().toLowerCase();
+    return c == 'kafel' || c == 'kerama granit';
+  }
+
   double? _effectiveBoxM2() {
+    // Pachka faqat kafel/kerama granit va m² da: xomashyo (dona) mahsulotida pachka/m² chiqmasin
+    if (_category != null && !_isTileCategory) return null;
+    if (_unit != 'm2') return null;
     return _calcTileBoxM2() ?? widget.product?.effectiveBoxM2;
   }
 
@@ -2165,20 +2177,21 @@ class _ProductDialogState extends State<ProductDialog> {
         return;
       }
 
-      // Rasmni ixcham (360px, 78% JPEG) qilib siqish — Data URI sifatida to'g'ridan-to'g'ri
-      // PostgreSQL bazada saqlanadi va Render qayta yuklanganda ham o'chib ketmaydi.
+      // Rasm uzun tomoni 800px, 85% JPEG: kartochkada tiniq ko'rinadi, hajmi ~60-120 KB.
+      // Data URI sifatida PostgreSQL bazada saqlanadi va Render qayta yuklanganda ham o'chib ketmaydi.
       String finalImageValue;
       try {
         final decoded = img.decodeImage(Uint8List.fromList(fileBytes));
         if (decoded != null) {
-          final resized = (decoded.width > 360 || decoded.height > 360)
+          final resized = (decoded.width > productImageMaxSide || decoded.height > productImageMaxSide)
               ? img.copyResize(
                   decoded,
-                  width: decoded.width >= decoded.height ? 360 : null,
-                  height: decoded.height > decoded.width ? 360 : null,
+                  width: decoded.width >= decoded.height ? productImageMaxSide : null,
+                  height: decoded.height > decoded.width ? productImageMaxSide : null,
+                  interpolation: img.Interpolation.average,
                 )
               : decoded;
-          final jpgBytes = img.encodeJpg(resized, quality: 78);
+          final jpgBytes = img.encodeJpg(resized, quality: 85);
           finalImageValue = 'data:image/jpeg;base64,${base64Encode(jpgBytes)}';
         } else {
           finalImageValue = 'data:image/jpeg;base64,${base64Encode(fileBytes)}';
@@ -2993,6 +3006,9 @@ class _ProductDialogState extends State<ProductDialog> {
                           lower.contains('granit') ||
                           lower.contains('kafel')) {
                         _unit = 'm2';
+                      } else if (_unit == 'm2') {
+                        // Xomashyo, qo'shimcha va h.k. odatda donada sotiladi
+                        _unit = 'dona';
                       }
                     }
                   });

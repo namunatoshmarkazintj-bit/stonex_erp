@@ -39,6 +39,8 @@ BACKUP_TABLES = [
     "deliveries",
     "delivery_items",
     "attendance",
+    "staff_badges",
+    "attendance_scans",
     "notifications",
     # Narxlar tarixi, nasiya eslatmalari va AI Reklama Studio (ota jadvallardan keyin)
     "product_price_logs",

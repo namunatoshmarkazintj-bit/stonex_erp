@@ -279,13 +279,14 @@ def delete_delivery(
 def accept_delivery(
     delivery_id: int,
     db: Session = Depends(get_db),
-    current_user: m.User = Depends(get_current_user),
+    # Faqat haydovchi o'zini yetkazuvchi qilib biriktira oladi (boshqa rollar emas)
+    current_user: m.User = Depends(require_roles(roles.DRIVER)),
 ):
     # Race condition'ni bartaraf etish uchun qatorni qulflash (Pessimistic Locking)
     stmt = (
         select(m.Delivery)
         .options(selectinload(m.Delivery.items))
-        .where(m.Delivery.id == delivery_id)
+        .where(m.Delivery.id == delivery_id, m.Delivery.is_deleted.is_(False))
         .with_for_update()
     )
     delivery = db.scalars(stmt).first()

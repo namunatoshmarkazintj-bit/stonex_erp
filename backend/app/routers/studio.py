@@ -36,7 +36,13 @@ from ..services.ai_studio import build_professional_prompt, get_ai_provider
 from ..services.sales import create_sale
 from ..services.stock import stock_map
 
-router = APIRouter(prefix="/studio", tags=["studio"])
+def _studio_enabled() -> None:
+    """Studiya o'chirilgan brendda (Kafel) barcha /studio yo'llari yopiq: tashqi AI xizmatiga hech narsa ketmaydi."""
+    if not getattr(brand, "STUDIO_ENABLED", True):
+        raise HTTPException(404, "Not Found")
+
+
+router = APIRouter(prefix="/studio", tags=["studio"], dependencies=[Depends(_studio_enabled)])
 
 STUDIO_UPLOADS = Path(__file__).resolve().parent.parent.parent / "uploads" / "studio"
 ALLOWED_FOLDERS = {"products", "rooms", "finished", "posters"}

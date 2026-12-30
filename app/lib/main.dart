@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import 'core/enter_confirm.dart';
 import 'core/theme.dart';
 import 'data/auto_backup_service.dart';
 import 'data/local_company_store.dart';
@@ -23,6 +24,8 @@ import 'core/brand.dart';
 
 void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Enter — ochiq oynadagi asosiy tugma («Saqlash», «Tasdiqlash», «OK»)
+  HardwareKeyboard.instance.addHandler(enterConfirmHandler);
   await LocalStorageService.init();
   SystemChrome.setEnabledSystemUIMode(
     SystemUiMode.manual,

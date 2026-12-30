@@ -73,6 +73,30 @@ class Attendance(Base):
     user: Mapped["User"] = relationship(lazy="joined")
 
 
+class StaffBadge(Base):
+    """Xodimning QR kartasi: kod tasodifiy va takrorlanmas (taxmin qilib bo'lmaydi).
+    Karta yo'qolsa admin yangisini chiqaradi — eski kod darhol ishlamay qoladi."""
+    __tablename__ = "staff_badges"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    code: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class AttendanceScan(Base):
+    """Eshikdagi skaner yozuvi. Toq skan — kirdi, juft — chiqdi. 15 daqiqa ichidagi teskari skan
+    bilan juftlikda ikkalasi ham bekor (cancelled) bo'ladi va hisobga olinmaydi."""
+    __tablename__ = "attendance_scans"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    scanned_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    kind: Mapped[str] = mapped_column(String(8))  # in | out
+    cancelled: Mapped[bool] = mapped_column(Boolean, default=False)
+    device: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Telefon QR kodining imzosi: bir kod faqat bir marta ishlaydi (server qayta ishga tushsa ham)
+    token_sig: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+
+
 class Product(Base):
     __tablename__ = "products"
     id: Mapped[int] = mapped_column(primary_key=True)

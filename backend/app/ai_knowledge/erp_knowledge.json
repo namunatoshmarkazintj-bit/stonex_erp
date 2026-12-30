@@ -1,6 +1,6 @@
 {
  "schema_version": 2,
- "generated_at": "2026-12-26T19:42:06+00:00",
+ "generated_at": "2026-12-30T07:07:32+00:00",
  "server_version": "4.0.2-audit",
  "roles": [
   {
@@ -788,7 +788,14 @@
     "GET /attendance/shift-config",
     "POST /attendance/shift-config",
     "POST /attendance/pay-salary",
-    "GET /attendance/salary-report"
+    "GET /attendance/salary-report",
+    "GET /attendance/my-salary",
+    "GET /attendance/my-qr",
+    "GET /attendance/my-qr-key",
+    "POST /attendance/scan",
+    "GET /attendance/scans",
+    "GET /attendance/badge/{user_id}",
+    "POST /attendance/badge/{user_id}/renew"
    ]
   },
   {
@@ -2083,6 +2090,94 @@
    }
   },
   {
+   "module": "attendance",
+   "method": "GET",
+   "path": "/attendance/my-salary",
+   "summary": "Xodim kabineti: faqat O'ZINING shu oydagi davomati, ishlab topgani, ish orasida olgan pullari",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "attendance",
+   "method": "GET",
+   "path": "/attendance/my-qr",
+   "summary": "Xodim telefonidagi kirish QR kodi: 60 soniya yaroqli va bir martalik.",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "attendance",
+   "method": "GET",
+   "path": "/attendance/my-qr-key",
+   "summary": "Telefon internetsiz ham kirish kodini o'zi hosil qilishi uchun kalit (faqat o'ziga).",
+   "access": {
+    "level": "login",
+    "roles": []
+   }
+  },
+  {
+   "module": "attendance",
+   "method": "POST",
+   "path": "/attendance/scan",
+   "summary": "Eshikdagi skaner: toq skan — kirdi, juft — chiqdi. 15 daqiqa ichidagi teskari skan",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "ish_boshqaruvchi",
+     "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "attendance",
+   "method": "GET",
+   "path": "/attendance/scans",
+   "summary": "Shu kungi skanlar (yangisi birinchi): kim, qachon, kirdi/chiqdi, bekor bo'lganmi, kutilyaptimi.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "boshliq",
+     "ish_boshqaruvchi",
+     "kassir",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "attendance",
+   "method": "GET",
+   "path": "/attendance/badge/{user_id}",
+   "summary": "",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
+   "module": "attendance",
+   "method": "POST",
+   "path": "/attendance/badge/{user_id}/renew",
+   "summary": "Karta yo'qolsa: yangi kod beriladi, eski karta darhol ishlamay qoladi.",
+   "access": {
+    "level": "roles",
+    "roles": [
+     "admin",
+     "master"
+    ]
+   }
+  },
+  {
    "module": "deliveries",
    "method": "GET",
    "path": "/deliveries",
@@ -2184,8 +2279,11 @@
    "path": "/deliveries/{delivery_id}/accept",
    "summary": "",
    "access": {
-    "level": "login",
-    "roles": []
+    "level": "roles",
+    "roles": [
+     "haydovchi",
+     "master"
+    ]
    }
   },
   {
@@ -3413,6 +3511,97 @@
      "name": "created_at",
      "type": "DATETIME",
      "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "staff_badges",
+   "columns": [
+    {
+     "name": "user_id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": [
+      "users.id"
+     ]
+    },
+    {
+     "name": "code",
+     "type": "VARCHAR(64)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    }
+   ]
+  },
+  {
+   "name": "attendance_scans",
+   "columns": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": true,
+     "fk": []
+    },
+    {
+     "name": "user_id",
+     "type": "INTEGER",
+     "nullable": false,
+     "primary_key": false,
+     "fk": [
+      "users.id"
+     ]
+    },
+    {
+     "name": "scanned_at",
+     "type": "DATETIME",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "kind",
+     "type": "VARCHAR(8)",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "cancelled",
+     "type": "BOOLEAN",
+     "nullable": false,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "device",
+     "type": "VARCHAR(64)",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "created_by",
+     "type": "INTEGER",
+     "nullable": true,
+     "primary_key": false,
+     "fk": []
+    },
+    {
+     "name": "token_sig",
+     "type": "VARCHAR(32)",
+     "nullable": true,
      "primary_key": false,
      "fk": []
     }
@@ -6205,11 +6394,6 @@
    "title": "Ruxsat kaliti yo'q bo'lsa «ruxsat bor» deb olinadi",
    "detail": "RolePermissionsStore.can kalit topilmasa true qaytaradi: kassir va ish boshqaruvchida 'studio' kaliti yo'q, shuning uchun AI REKLAMA STUDIO menyusi ularga ko'rinadi.",
    "source": "app/lib/data/role_permissions_store.dart (can, _defaultPermissions)"
-  },
-  {
-   "title": "/setup-db ochiq",
-   "detail": "Baza bo'sh bo'lsagina ishlaydi va javobda boshlang'ich parollarni qaytaradi; ma'lumot bor bazada hech narsa qilmaydi.",
-   "source": "backend/app/main.py (setup_db)"
   }
  ],
  "business": {
@@ -6795,11 +6979,11 @@
   }
  ],
  "stats": {
-  "api": 168,
-  "tables": 35,
+  "api": 175,
+  "tables": 37,
   "modules": 17,
   "domains": 12
  },
- "fingerprint": "b871ebf1056c2d53",
+ "fingerprint": "74618c1949545cd0",
  "unverified": []
 }

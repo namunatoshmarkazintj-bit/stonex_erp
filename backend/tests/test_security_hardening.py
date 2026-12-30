@@ -105,11 +105,8 @@ class SecurityHardeningTest(unittest.TestCase):
         self.assertEqual(h.status_code, 200)
         self.assertEqual(h.json(), {"status": "ok"})
 
-        s = self.c.get("/setup-db")
-        self.assertEqual(s.status_code, 200)
-        body = s.json()
-        self.assertNotIn("accounts", body)
-        self.assertNotIn("trace", body)
+        # Tokensiz /setup-db yo'li olib tashlangan: baza server ishga tushganda tayyorlanadi
+        self.assertEqual(self.c.get("/setup-db").status_code, 404)
 
     def test_cost_price_hidden_for_non_authorized_roles_and_check_price_works(self):
         # Kassir tannarxni ko'ra olmaydi (0 qaytadi)

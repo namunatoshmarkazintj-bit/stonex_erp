@@ -10,6 +10,9 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-studio")
 
 from app.database import Base, get_db  # noqa: E402
 from app.main import app  # noqa: E402
+from app import brand  # noqa: E402
+
+brand.STUDIO_ENABLED = True  # studiya testlari ikkala brendda ham ishlaydi
 from app import models as m  # noqa: E402
 from app import roles  # noqa: E402
 from app.security import create_token, hash_password  # noqa: E402

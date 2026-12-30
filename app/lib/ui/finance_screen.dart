@@ -52,6 +52,88 @@ class _FinanceScreenState extends State<FinanceScreen> {
 
   // Jurnal filtrlari
   String _filterType = 'Barchasi'; // 'Barchasi', 'income', 'expense'
+
+  static const double _filterHeight = 44;
+
+  /// Jurnal filtri: belgili, yumaloq ochiladigan menyu (Mijozlar saralashi kabi)
+  Widget _filterMenu({
+    required Key menuKey,
+    required String tooltip,
+    required String value,
+    required List<(String, String, IconData, Color?)> options,
+    required ValueChanged<String> onSelected,
+  }) {
+    final isDark = context.isDark;
+    final cur = options.firstWhere((o) => o.$1 == value, orElse: () => options.first);
+    return PopupMenuButton<String>(
+      key: menuKey,
+      tooltip: tooltip,
+      initialValue: value,
+      position: PopupMenuPosition.under,
+      offset: const Offset(0, 6),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: context.borderColor),
+      ),
+      color: context.cardColor,
+      elevation: 6,
+      onSelected: onSelected,
+      itemBuilder: (ctx) => [
+        for (final o in options)
+          PopupMenuItem<String>(
+            value: o.$1,
+            height: 44,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(o.$3, size: 18, color: o.$4 ?? context.inkColor),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text(o.$2,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight:
+                              o.$1 == value ? FontWeight.w800 : FontWeight.w500,
+                          color: context.inkColor)),
+                ),
+                if (o.$1 == value) ...[
+                  const SizedBox(width: 10),
+                  Icon(Icons.check_rounded,
+                      size: 18,
+                      color: isDark ? AppColors.neonLime : AppColors.green),
+                ],
+              ],
+            ),
+          ),
+      ],
+      child: Container(
+        height: _filterHeight,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF1E232B) : const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: context.borderColor),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(cur.$3, size: 18, color: cur.$4 ?? context.mutedColor),
+            const SizedBox(width: 8),
+            Text(cur.$2,
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: context.inkColor)),
+            const SizedBox(width: 4),
+            Icon(Icons.keyboard_arrow_down_rounded,
+                size: 20, color: context.mutedColor),
+          ],
+        ),
+      ),
+    );
+  }
   String _filterCategory = 'Barchasi';
   String _dateFilter = 'bu_oy'; // 'bu_oy', 'hafta', 'bugun', 'barchasi'
   final _searchCtrl = TextEditingController();
@@ -505,24 +587,6 @@ class _FinanceScreenState extends State<FinanceScreen> {
               ),
             ),
             if (!isHead) ...[
-              FilledButton.icon(
-                onPressed: () => _openAddTransactionDialog(
-                  initialCategory: 'Ish haqi / Avans',
-                  initialType: 'expense',
-                ),
-                icon: const Icon(Icons.payments_rounded, size: 17),
-                label: const Text('Oylik to‘lash',
-                    style:
-                        TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF10B981),
-                  foregroundColor: Colors.white,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                ),
-              ),
               FilledButton.icon(
                 onPressed: () => _openAddTransactionDialog(),
                 icon: const Icon(Icons.add_circle_outline_rounded, size: 17),
@@ -3233,95 +3297,81 @@ class _FinanceScreenState extends State<FinanceScreen> {
             children: [
               Row(
                 children: [
-                  // Qidiruv
+                  // Qidiruv (balandligi tugmalar bilan bir xil: 44)
                   Expanded(
                     flex: 2,
-                    child: TextField(
-                      controller: _searchCtrl,
-                      decoration: InputDecoration(
-                        hintText:
-                            'Izoh, kategoriya yoki mas’ul bo‘yicha qidiruv...',
-                        prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                        isDense: true,
-                        filled: true,
-                        fillColor: isDark
-                            ? const Color(0xFF1E232B)
-                            : const Color(0xFFF8FAFC),
-                        border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(color: context.borderColor)),
-                        enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(color: context.borderColor)),
+                    child: SizedBox(
+                      height: _filterHeight,
+                      child: TextField(
+                        controller: _searchCtrl,
+                        // Chegara chizig'i ham butun 44 px ni to'ldirsin (tugmalar bilan teng)
+                        expands: true,
+                        maxLines: null,
+                        minLines: null,
+                        textAlignVertical: TextAlignVertical.center,
+                        decoration: InputDecoration(
+                          hintText:
+                              'Izoh, kategoriya yoki mas’ul bo‘yicha qidiruv...',
+                          prefixIcon:
+                              const Icon(Icons.search_rounded, size: 20),
+                          isDense: true,
+                          contentPadding:
+                              const EdgeInsets.symmetric(horizontal: 12),
+                          filled: true,
+                          fillColor: isDark
+                              ? const Color(0xFF1E232B)
+                              : const Color(0xFFF8FAFC),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide:
+                                  BorderSide(color: context.borderColor)),
+                          enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide:
+                                  BorderSide(color: context.borderColor)),
+                        ),
+                        onChanged: (_) => setState(() {}),
                       ),
-                      onChanged: (_) => setState(() {}),
                     ),
                   ),
                   const SizedBox(width: 10),
 
                   // Turi bo'yicha filter
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0xFF1E232B)
-                          : const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: context.borderColor),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<String>(
-                        value: _filterType,
-                        items: const [
-                          DropdownMenuItem(
-                              value: 'Barchasi', child: Text('Barcha amallar')),
-                          DropdownMenuItem(
-                              value: 'income', child: Text('Faqat Kirimlar')),
-                          DropdownMenuItem(
-                              value: 'expense', child: Text('Faqat Chiqimlar')),
-                        ],
-                        onChanged: (val) {
-                          if (val != null) {
-                            setState(() => _filterType = val);
-                            _loadData();
-                          }
-                        },
-                      ),
-                    ),
+                  _filterMenu(
+                    menuKey: const ValueKey('finance_type_menu'),
+                    tooltip: 'Amal turi',
+                    value: _filterType,
+                    options: const [
+                      ('Barchasi', 'Barcha amallar', Icons.swap_vert_rounded,
+                          null),
+                      ('income', 'Faqat Kirimlar', Icons.arrow_downward_rounded,
+                          Color(0xFF10B981)),
+                      ('expense', 'Faqat Chiqimlar', Icons.arrow_upward_rounded,
+                          Color(0xFFEF4444)),
+                    ],
+                    onSelected: (val) {
+                      setState(() => _filterType = val);
+                      _loadData();
+                    },
                   ),
                   const SizedBox(width: 10),
 
                   // Sana oralig'i
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0xFF1E232B)
-                          : const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: context.borderColor),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<String>(
-                        value: _dateFilter,
-                        items: const [
-                          DropdownMenuItem(
-                              value: 'bu_oy', child: Text('Shu oy')),
-                          DropdownMenuItem(
-                              value: 'hafta', child: Text('Shu hafta')),
-                          DropdownMenuItem(
-                              value: 'bugun', child: Text('Bugun')),
-                          DropdownMenuItem(
-                              value: 'barchasi', child: Text('Barcha davr')),
-                        ],
-                        onChanged: (val) {
-                          if (val != null) {
-                            setState(() => _dateFilter = val);
-                            _loadData();
-                          }
-                        },
-                      ),
-                    ),
+                  _filterMenu(
+                    menuKey: const ValueKey('finance_period_menu'),
+                    tooltip: 'Davr',
+                    value: _dateFilter,
+                    options: const [
+                      ('bu_oy', 'Shu oy', Icons.calendar_month_rounded, null),
+                      ('hafta', 'Shu hafta', Icons.date_range_rounded, null),
+                      ('bugun', 'Bugun', Icons.today_rounded, null),
+                      ('barchasi', 'Barcha davr', Icons.all_inclusive_rounded,
+                          null),
+                    ],
+                    onSelected: (val) {
+                      setState(() => _dateFilter = val);
+                      _loadData();
+                    },
                   ),
                 ],
               ),
@@ -3563,6 +3613,7 @@ class _FinanceTransactionDialogState extends State<FinanceTransactionDialog> {
   List<AppUser> _allEmployees = [];
   Map<int, SalaryReportItem> _salaryReportMap = {};
   final Set<int> _selectedUserIds = {};
+  int? _bonusUserId;
   bool _loadingEmployees = false;
 
   final List<String> _expenseCategories = [
@@ -3885,13 +3936,9 @@ class _FinanceTransactionDialogState extends State<FinanceTransactionDialog> {
               date: _date,
             ),
           );
-
-          // Oylik to'langandan keyin to'langan deb belgilash
-          try {
-            final mStr =
-                '${_date.year}-${_date.month.toString().padLeft(2, '0')}';
-            await repos.attendance.paySalary(user.id, mStr, empAmount);
-          } catch (_) {}
+          // Diqqat: bu yerda paySalary chaqirilmaydi — u serverda yana bitta chiqim yozardi va
+          // to'lov ikki marta hisoblanardi. «Ish haqi / Avans: Ism (oy)» izohli chiqimning o'zi
+          // oylik hisobotida «olgan puli» sifatida olinadi.
         }
 
         if (mounted) {
@@ -3906,6 +3953,19 @@ class _FinanceTransactionDialogState extends State<FinanceTransactionDialog> {
         }
       }
       return;
+    }
+
+    final isBonus =
+        _type == 'expense' && _category.toLowerCase().contains('mukofot');
+    AppUser? bonusUser;
+    if (isBonus) {
+      for (final u in _employees) {
+        if (u.id == _bonusUserId) bonusUser = u;
+      }
+      if (bonusUser == null) {
+        setState(() => _error = 'Mukofot kimga berilayotganini tanlang');
+        return;
+      }
     }
 
     // Standart yagona tranzaksiya
@@ -3923,7 +3983,14 @@ class _FinanceTransactionDialogState extends State<FinanceTransactionDialog> {
 
     try {
       final repos = context.read<AppRepositories>();
-      final noteText = _noteCtrl.text.trim();
+      var noteText = _noteCtrl.text.trim();
+      if (bonusUser != null) {
+        // Shu ko'rinishdagi izoh oylik hisobotida mukofot sifatida qo'shiladi
+        final mStr =
+            '${_date.year}-${_date.month.toString().padLeft(2, '0')}';
+        final base = 'Mukofot: ${bonusUser.fullName} ($mStr)';
+        noteText = noteText.isEmpty ? base : '$base — $noteText';
+      }
       await repos.finance.addTransaction(
         FinanceTransaction(
           id: 0,
@@ -3947,6 +4014,216 @@ class _FinanceTransactionDialogState extends State<FinanceTransactionDialog> {
         });
       }
     }
+  }
+
+  static (IconData, Color) _categoryStyle(String c) {
+    final l = c.toLowerCase();
+    if (l.contains('ish haqi')) {
+      return (Icons.payments_rounded, const Color(0xFF10B981));
+    }
+    if (l.contains('mukofot')) {
+      return (Icons.emoji_events_rounded, const Color(0xFFF59E0B));
+    }
+    if (l.contains('xom-ashyo')) {
+      return (Icons.inventory_2_rounded, const Color(0xFF8B5CF6));
+    }
+    if (l.contains('ijara')) return (Icons.store_rounded, const Color(0xFF3B82F6));
+    if (l.contains('kommunal')) {
+      return (Icons.bolt_rounded, const Color(0xFFEAB308));
+    }
+    if (l.contains('transport')) {
+      return (Icons.local_shipping_rounded, const Color(0xFF06B6D4));
+    }
+    if (l.contains('ta’mir') || l.contains('uskuna')) {
+      return (Icons.build_rounded, const Color(0xFFF97316));
+    }
+    if (l.contains('investitsiya')) {
+      return (Icons.trending_up_rounded, const Color(0xFF10B981));
+    }
+    if (l.contains('qarz')) {
+      return (Icons.assignment_return_rounded, const Color(0xFF3B82F6));
+    }
+    return (Icons.more_horiz_rounded, const Color(0xFF64748B));
+  }
+
+  Widget _menuBox(BuildContext context,
+      {required IconData icon, required Color color, required Widget label}) {
+    return Container(
+      height: 48,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: context.cardColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: context.borderColor),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, size: 16, color: color),
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: label),
+          Icon(Icons.keyboard_arrow_down_rounded, color: context.mutedColor),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCategoryMenu(BuildContext context, List<String> options) {
+    final (icon, color) = _categoryStyle(_category);
+    return PopupMenuButton<String>(
+      key: const ValueKey('finance_category_menu'),
+      tooltip: 'Kategoriya',
+      position: PopupMenuPosition.under,
+      constraints: const BoxConstraints(minWidth: 260),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      color: context.cardColor,
+      onSelected: (val) => setState(() => _category = val),
+      itemBuilder: (_) => [
+        for (final c in options)
+          PopupMenuItem<String>(
+            value: c,
+            child: Builder(builder: (ctx) {
+              final (i, col) = _categoryStyle(c);
+              final sel = c == _category;
+              return Row(
+                children: [
+                  Icon(i, size: 18, color: col),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Text(c,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontWeight:
+                                sel ? FontWeight.w900 : FontWeight.w600,
+                            color: ctx.inkColor)),
+                  ),
+                  if (sel) ...[
+                    const SizedBox(width: 8),
+                    Icon(Icons.check_rounded, size: 18, color: col),
+                  ],
+                ],
+              );
+            }),
+          ),
+      ],
+      child: _menuBox(context,
+          icon: icon,
+          color: color,
+          label: Text(_category,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontWeight: FontWeight.w800, color: context.inkColor))),
+    );
+  }
+
+  Widget _buildBonusEmployeePicker(BuildContext context) {
+    final list = _employees.where((u) => u.role != Role.master).toList();
+    AppUser? selected;
+    for (final u in list) {
+      if (u.id == _bonusUserId) selected = u;
+    }
+    const gold = Color(0xFFF59E0B);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Mukofot kimga beriladi:',
+            style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: context.mutedColor)),
+        const SizedBox(height: 6),
+        if (_loadingEmployees)
+          const Padding(
+            padding: EdgeInsets.all(12),
+            child: Center(
+                child: SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2))),
+          )
+        else
+          PopupMenuButton<int>(
+            key: const ValueKey('bonus_employee_menu'),
+            tooltip: 'Ishchini tanlash',
+            position: PopupMenuPosition.under,
+            constraints: const BoxConstraints(minWidth: 260, maxHeight: 360),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            color: context.cardColor,
+            onSelected: (id) => setState(() {
+              _bonusUserId = id;
+              _error = null;
+            }),
+            itemBuilder: (_) => [
+              for (final u in list)
+                PopupMenuItem<int>(
+                  value: u.id,
+                  child: Builder(builder: (ctx) {
+                    final sel = u.id == _bonusUserId;
+                    return Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 14,
+                          backgroundColor: gold.withValues(alpha: 0.15),
+                          child: Text(
+                            u.fullName.isEmpty
+                                ? '?'
+                                : u.fullName.characters.first.toUpperCase(),
+                            style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w900,
+                                color: gold),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(u.fullName,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontWeight: sel
+                                          ? FontWeight.w900
+                                          : FontWeight.w700,
+                                      color: ctx.inkColor)),
+                              Text(u.role.label,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontSize: 11, color: ctx.mutedColor)),
+                            ],
+                          ),
+                        ),
+                        if (sel)
+                          const Icon(Icons.check_rounded,
+                              size: 18, color: gold),
+                      ],
+                    );
+                  }),
+                ),
+            ],
+            child: _menuBox(context,
+                icon: selected == null
+                    ? Icons.person_search_rounded
+                    : Icons.person_rounded,
+                color: gold,
+                label: Text(selected?.fullName ?? 'Ishchini tanlang',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: selected == null
+                            ? context.mutedColor
+                            : context.inkColor))),
+          ),
+      ],
+    );
   }
 
   Widget _buildEmployeeSelector(BuildContext context, bool isDark) {
@@ -4685,6 +4962,7 @@ class _FinanceTransactionDialogState extends State<FinanceTransactionDialog> {
         (_category.toLowerCase().contains('ish haqi') ||
             _category.toLowerCase().contains('oylik') ||
             _category.toLowerCase().contains('avans'));
+    final isBonus = isExpense && _category.toLowerCase().contains('mukofot');
 
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -4875,37 +5153,15 @@ class _FinanceTransactionDialogState extends State<FinanceTransactionDialog> {
                             fontWeight: FontWeight.w700,
                             color: context.mutedColor)),
                     const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      decoration: BoxDecoration(
-                        color: context.cardColor,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: context.borderColor),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<String>(
-                          value: _category,
-                          isExpanded: true,
-                          items: (isExpense
-                                  ? _expenseCategories
-                                  : _incomeCategories)
-                              .map((c) {
-                            return DropdownMenuItem(
-                                value: c,
-                                child: Text(c,
-                                    style: TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        color: context.inkColor)));
-                          }).toList(),
-                          onChanged: (val) {
-                            if (val != null) setState(() => _category = val);
-                          },
-                        ),
-                      ),
-                    ),
+                    _buildCategoryMenu(context,
+                        isExpense ? _expenseCategories : _incomeCategories),
                     if (isSalary) ...[
                       const SizedBox(height: 16),
                       _buildEmployeeSelector(context, isDark),
+                    ],
+                    if (isBonus) ...[
+                      const SizedBox(height: 16),
+                      _buildBonusEmployeePicker(context),
                     ],
                     const SizedBox(height: 16),
 

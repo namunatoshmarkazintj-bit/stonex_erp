@@ -343,8 +343,4 @@ KNOWN_ISSUES: list[dict] = [
      "detail": "RolePermissionsStore.can kalit topilmasa true qaytaradi: kassir va ish boshqaruvchida "
                "'studio' kaliti yo'q, shuning uchun AI REKLAMA STUDIO menyusi ularga ko'rinadi.",
      "source": "app/lib/data/role_permissions_store.dart (can, _defaultPermissions)"},
-    {"title": "/setup-db ochiq",
-     "detail": "Baza bo'sh bo'lsagina ishlaydi va javobda boshlang'ich parollarni qaytaradi; ma'lumot "
-               "bor bazada hech narsa qilmaydi.",
-     "source": "backend/app/main.py (setup_db)"},
 ]

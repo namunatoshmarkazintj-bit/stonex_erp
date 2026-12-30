@@ -12,6 +12,7 @@ import '../core/theme.dart';
 import '../data/repositories.dart';
 import '../domain/models.dart';
 import '../state/auth_controller.dart';
+import 'staff_badge_dialog.dart';
 import 'common.dart';
 import 'archived_users_screen.dart';
 import 'finance_screen.dart';
@@ -1028,6 +1029,21 @@ class _UsersScreenState extends State<UsersScreen> {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                // Eshik skaneri uchun QR karta (faqat admin; xo'jayin va tizim muhandisiga kerak emas)
+                if (Provider.of<AuthController?>(context, listen: false)?.user?.role == Role.admin &&
+                    u.role != Role.admin &&
+                    u.role != Role.master) ...[
+                  IconButton(
+                    key: ValueKey('badge_${u.id}'),
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.all(6),
+                    constraints: const BoxConstraints(),
+                    icon: const Icon(Icons.qr_code_2_rounded, size: 18),
+                    onPressed: () => StaffBadgeDialog.show(context, u),
+                    tooltip: 'Kirish / chiqish kartasi (QR)',
+                  ),
+                  const SizedBox(width: 4),
+                ],
                 IconButton(
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.all(6),

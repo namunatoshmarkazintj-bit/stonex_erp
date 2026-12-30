@@ -1595,9 +1595,9 @@ void main() {
     await tester.pump();
     await tester.pumpAndSettle();
 
-    // 1. "Oylik to'lash" tugmasi mavjudligi va bosilishi
-    expect(find.text('Oylik to‘lash'), findsOneWidget);
-    await tester.tap(find.text('Oylik to‘lash'));
+    // 1. Sarlavhadagi "Oylik to'lash" tugmasi olib tashlangan; oylik "+ Chiqim / Kirim" orqali
+    expect(find.text('Oylik to‘lash'), findsNothing);
+    await tester.tap(find.text('+ Chiqim / Kirim'));
     await tester.pumpAndSettle();
 
     expect(find.text('Chiqim kiritish (Xarajat)'), findsOneWidget);

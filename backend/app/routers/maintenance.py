@@ -64,7 +64,7 @@ RESET_CONFIRM = "HAMMASINI O'CHIRISH"
 _RESET_MODELS = [
     m.DeliveryItem, m.Delivery, m.DebtReminder, m.Payment, m.SaleItem, m.SaleSyncKey,
     m.PurchasePayment, m.StockMovement, m.ProductPriceLog, m.StudioDesign, m.AiMessageDraft,
-    m.Sale, m.Customer, m.Expense, m.ProductionTask, m.Notification, m.Attendance,
+    m.Sale, m.Customer, m.Expense, m.ProductionTask, m.Notification, m.AttendanceScan, m.Attendance,
 ]
 
 

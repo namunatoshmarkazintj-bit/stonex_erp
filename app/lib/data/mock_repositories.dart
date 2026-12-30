@@ -2000,7 +2000,15 @@ class MockAttendanceRepository implements AttendanceRepository {
       final daysLate = uList.where((a) => a.status == 'late').length;
 
       final payKey = '${u.id}_$month';
-      final paidAmount = _s.paidSalaries[payKey] ?? 0.0;
+      // Server kabi: «Ish haqi» chiqimlari (izohida ism va oy) + paySalary bilan belgilanganlar
+      final paidFromFinance = _s.financeTransactions
+          .where((t) =>
+              t.type == 'expense' &&
+              t.category.toLowerCase().contains('ish haqi') &&
+              (t.note ?? '').contains(u.fullName) &&
+              (t.note ?? '').contains('($month)'))
+          .fold(0.0, (sum, t) => sum + t.amount);
+      final paidAmount = (_s.paidSalaries[payKey] ?? 0.0) + paidFromFinance;
 
       final baseSal = u.salary;
       final dayRate = totalWorkingDays > 0 ? (baseSal / totalWorkingDays) : 0.0;
@@ -2077,6 +2085,80 @@ class MockAttendanceRepository implements AttendanceRepository {
       ));
     }
     return reportItems;
+  }
+
+  final Map<int, String> _badges = {};
+  final List<ScanRow> _scans = [];
+
+  @override
+  Future<StaffBadgeInfo> badge(int userId) async {
+    final u = _s.users.values.map((e) => e.user).where((x) => x.id == userId).firstOrNull;
+    if (u == null) throw ApiException('Xodim topilmadi', 404);
+    final code = _badges.putIfAbsent(userId, () => 'NKX1-mock$userId');
+    return StaffBadgeInfo(userId: userId, fullName: u.fullName, role: u.role.code, code: code);
+  }
+
+  @override
+  Future<StaffBadgeInfo> renewBadge(int userId) async {
+    _badges[userId] = 'NKX1-mock$userId-${DateTime.now().microsecondsSinceEpoch}';
+    return badge(userId);
+  }
+
+  @override
+  Future<ScanResult> scan(String code, {String? device, DateTime? scannedAt}) async {
+    var uid = _badges.entries.where((e) => e.value == code).map((e) => e.key).firstOrNull;
+    if (uid == null && (code.startsWith('NKX3-') || code.startsWith('NKX4-'))) {
+      uid = int.tryParse(code.split('-')[1]); // sinov rejimi: telefon kodi imzosi tekshirilmaydi
+    }
+    if (uid == null) throw ApiException('QR karta tanilmadi', 404);
+    final u = _s.users.values.map((e) => e.user).firstWhere((x) => x.id == uid);
+    final now = scannedAt ?? DateTime.now();
+    final active = _scans.where((s) => s.userId == uid && !s.cancelled).toList();
+    final last = active.isEmpty ? null : active.last;
+    final kind = last?.kind == 'in' ? 'out' : 'in';
+    final pair = last != null && now.difference(last.scannedAt!).inMinutes < 15;
+    if (pair) {
+      _scans[_scans.indexOf(last)] = ScanRow(
+          id: last.id, userId: uid, fullName: u.fullName, kind: last.kind,
+          scannedAt: last.scannedAt, cancelled: true);
+    }
+    _scans.add(ScanRow(
+        id: _scans.length + 1, userId: uid, fullName: u.fullName, kind: kind,
+        scannedAt: now, cancelled: pair, pending: !pair));
+    return ScanResult(
+      userId: uid,
+      fullName: u.fullName,
+      kind: kind,
+      result: pair ? 'cancelled_pair' : 'confirmed_later',
+      scannedAt: now,
+      confirmAt: now.add(const Duration(minutes: 15)),
+      message: kind == 'in' ? 'Kirdi' : 'Chiqdi',
+    );
+  }
+
+  @override
+  Future<List<ScanRow>> scans({String? date}) async => _scans.reversed.toList();
+
+  @override
+  Future<String> myQr({required int userId}) async => (await badge(userId)).code;
+
+  @override
+  Future<String> myQrKey({required int userId}) async => 'mock-key-$userId';
+
+  @override
+  Future<MySalary> mySalary({required String month, required int userId}) async {
+    final all = await getSalaryReport(month: month);
+    final r = all.firstWhere((e) => e.userId == userId,
+        orElse: () => SalaryReportItem(
+            userId: userId, fullName: '', role: 'ishchi', baseSalary: 0,
+            calculatedSalary: 0, netSalary: 0));
+    final days = (await list(month: month)).where((a) => a.userId == userId).toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
+    return MySalary(
+      report: r,
+      payments: r.paidAmount > 0 ? [SalaryMoveItem(amount: r.paidAmount, note: 'Ish haqi / Avans')] : const [],
+      days: days,
+    );
   }
 
   @override

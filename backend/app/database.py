@@ -86,6 +86,16 @@ def ensure_migrations():
             if "token_version" not in u_columns:
                 conn.execute(text("ALTER TABLE users ADD COLUMN token_version INTEGER DEFAULT 1"))
                 conn.execute(text("UPDATE users SET token_version = 1 WHERE token_version IS NULL"))
+    if "attendance_scans" in table_names:
+        s_columns = [c["name"] for c in inspector.get_columns("attendance_scans")]
+        if "token_sig" not in s_columns:
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE attendance_scans ADD COLUMN token_sig VARCHAR(32) NULL"))
+        try:
+            with engine.begin() as conn:
+                conn.execute(text("CREATE INDEX ix_attendance_scans_token_sig ON attendance_scans (token_sig)"))
+        except Exception:
+            pass  # indeks allaqachon bor
     if "products" in table_names:
         columns = [c["name"] for c in inspector.get_columns("products")]
         with engine.begin() as conn:

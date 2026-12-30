@@ -179,30 +179,3 @@ def health():
 @app.get("/ping")
 def ping():
     return {"status": "awake"}
-
-
-@app.get("/setup-db")
-def setup_db():
-    try:
-        from .models import User
-        from sqlalchemy import select, func
-        Base.metadata.create_all(engine)
-        with engine.connect() as conn:
-            user_count = conn.scalar(select(func.count(User.id)))
-            if user_count and user_count > 0:
-                return {
-                    "status": "already_initialized",
-                    "message": "Baza allaqachon sozlangan! Mavjud ma'lumotlar xavfsizligi uchun qayta seed qilinmadi.",
-                }
-        from .seed import main as seed_db
-        seed_db()
-        return {
-            "status": "success",
-            "message": "Baza va boshlang'ich foydalanuvchilar muvaffaqiyatli tayyorlandi!",
-        }
-    except Exception:
-        return {
-            "status": "error",
-            "message": "Bazani sozlashda xatolik yuz berdi.",
-        }
-

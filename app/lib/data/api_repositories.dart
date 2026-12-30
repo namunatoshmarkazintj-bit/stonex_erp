@@ -803,6 +803,49 @@ class ApiAttendanceRepository implements AttendanceRepository {
   }
 
   @override
+  Future<ScanResult> scan(String code, {String? device, DateTime? scannedAt}) async {
+    final j = await _api.post('/attendance/scan', body: {
+      'code': code,
+      if (device != null) 'device': device,
+      if (scannedAt != null) 'scanned_at': scannedAt.toUtc().toIso8601String(),
+    }) as Map<String, dynamic>;
+    return ScanResult.fromJson(j);
+  }
+
+  @override
+  Future<String> myQrKey({required int userId}) async {
+    final j = await _api.get('/attendance/my-qr-key') as Map<String, dynamic>;
+    return (j['key'] ?? '').toString();
+  }
+
+  @override
+  Future<String> myQr({required int userId}) async {
+    final j = await _api.get('/attendance/my-qr') as Map<String, dynamic>;
+    return (j['code'] ?? '').toString();
+  }
+
+  @override
+  Future<List<ScanRow>> scans({String? date}) async {
+    final j = await _api.get('/attendance/scans', query: {if (date != null) 'date': date}) as List;
+    return j.map((e) => ScanRow.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  @override
+  Future<StaffBadgeInfo> badge(int userId) async =>
+      StaffBadgeInfo.fromJson(await _api.get('/attendance/badge/$userId') as Map<String, dynamic>);
+
+  @override
+  Future<StaffBadgeInfo> renewBadge(int userId) async => StaffBadgeInfo.fromJson(
+      await _api.post('/attendance/badge/$userId/renew') as Map<String, dynamic>);
+
+  @override
+  Future<MySalary> mySalary({required String month, required int userId}) async {
+    final j = await _api.get('/attendance/my-salary', query: {'month': month})
+        as Map<String, dynamic>;
+    return MySalary.fromJson(j);
+  }
+
+  @override
   Future<void> paySalary(int userId, String month, double amount) async {
     await _api.post('/attendance/pay-salary', body: {
       'user_id': userId,

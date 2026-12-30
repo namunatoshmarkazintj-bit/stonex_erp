@@ -21,6 +21,7 @@ import '../state/theme_controller.dart';
 import '../state/cart_controller.dart';
 import '../data/work_state_store.dart';
 import 'backup_restore_dialog.dart';
+import 'scanner_kiosk_screen.dart';
 import 'common.dart';
 import 'currency_badge.dart';
 import 'online_sync_badge.dart';
@@ -30,6 +31,7 @@ import 'dashboard_screen.dart';
 import 'debts_screen.dart';
 import 'deliveries_screen.dart';
 import 'finance_screen.dart';
+import 'my_attendance_screen.dart';
 import 'namuna_ai_screen.dart';
 import '../data/app_updater.dart';
 import 'orders_screen.dart';
@@ -211,6 +213,30 @@ List<_Dest> _destinationsFor(Role role,
 
   if (list.isEmpty) {
     list.add(role == Role.ishchi ? prod : pos);
+  }
+  // Eshik oldidagi kompyuter uchun QR skaner ekrani (kirish / chiqish)
+  if (role == Role.admin ||
+      role == Role.boshliq ||
+      role == Role.kassir ||
+      role == Role.ishBoshqaruvchi) {
+    list.add(const _Dest(
+      'Skaner (kirish-chiqish)',
+      Icons.qr_code_scanner_rounded,
+      ScannerKioskScreen.new,
+      isGeneral: true,
+      actionLabel: '',
+    ));
+  }
+  // Har bir xodim kabinetida (GENERAL qismida): o'z davomati, ishlab topgani, olgan pullari va qoldig'i.
+  // Xo'jayinga (admin) oylik yuritilmaydi.
+  if (role != Role.admin && currentUser != null) {
+    list.add(_Dest(
+      'Davomat',
+      Icons.event_available_rounded,
+      () => MyAttendanceScreen(user: currentUser),
+      isGeneral: true,
+      actionLabel: '',
+    ));
   }
   return list;
 }

@@ -128,6 +128,13 @@ def create_sale(db: Session, cashier: m.User, data: SaleIn) -> m.Sale:
     is_order = (getattr(data, "status", "completed") == "order")
 
     products = lock_products(db, (it.product_id for it in data.items))
+    if data.offline_id:
+        # Shu savdoning ikkinchi nusxasi qulfni kutib turgan bo'lsa: birinchisi allaqachon saqlangan.
+        # Qulf olingach kalit qayta o'qiladi, aks holda qoldiq qayta tekshirilib "omborda yetarli emas" chiqardi.
+        sync_key = db.get(m.SaleSyncKey, data.offline_id, populate_existing=True)
+        existing = db.get(m.Sale, sync_key.sale_id) if sync_key else None
+        if existing:
+            return existing
     for it in data.items:
         product = products.get(it.product_id)
         if product is None or not product.is_active:
